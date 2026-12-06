@@ -1,6 +1,7 @@
 import jwt from "jsonwebtoken";
 import { prisma } from "../config/database.js";
 import { ApiError } from "../utils/apiError.js";
+import { ADMIN_ROLES, STAFF_ROLES } from "../utils/staffRoles.js";
 
 const mapRequestUser = (user) => {
   const hasMenteeProfile = Boolean(user.menteeProfile);
@@ -9,7 +10,7 @@ const mapRequestUser = (user) => {
   const onboardingCompleted =
     (user.role === "MENTEE" && hasMenteeProfile) ||
     (user.role === "MENTOR" && hasMentorProfile) ||
-    user.role === "ADMIN";
+    STAFF_ROLES.includes(user.role);
 
   const { menteeProfile, mentorProfile, ...safeUser } = user;
 
@@ -168,7 +169,7 @@ const adminOnly = (req, res, next) => {
       );
   }
 
-  if (req.user.role !== "ADMIN") {
+  if (!ADMIN_ROLES.includes(req.user.role)) {
     return res
       .status(403)
       .json(

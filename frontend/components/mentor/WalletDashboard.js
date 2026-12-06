@@ -1,5 +1,6 @@
 "use client";
 
+import { useMaintenanceStore } from "../../store/useMaintenanceStore";
 import { useState, useEffect, useCallback } from "react";
 import { walletApi, payoutApi } from "../../lib/api";
 import {
@@ -55,6 +56,7 @@ const PAYOUT_STATUS_META = {
 };
 
 export default function WalletDashboard() {
+  const maintenance = useMaintenanceStore((state) => state.status?.active);
   const [wallet, setWallet] = useState(null);
   const [transactions, setTransactions] = useState([]);
   const [payouts, setPayouts] = useState([]);
@@ -279,9 +281,9 @@ export default function WalletDashboard() {
           </div>
           <button
             onClick={handleRequestPayout}
-            disabled={requestingPayout || !payoutAmount}
+            disabled={maintenance || requestingPayout || !payoutAmount}
             className={`rounded-xl border-[3px] border-black px-6 py-3 text-sm font-bold transition-all ${
-              requestingPayout || !payoutAmount
+              maintenance || requestingPayout || !payoutAmount
                 ? "bg-gray-200 text-gray-400 cursor-not-allowed border-gray-300"
                 : "bg-[#22C55E] text-black hover:bg-[#16A34A] cursor-pointer"
             }`}

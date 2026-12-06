@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import contentService from '../services/ContentService.js';
 import supportService from '../services/SupportService.js';
 import { respond } from '../utils/controllerResponse.js';
@@ -182,9 +183,7 @@ class ContentController {
     return respond(res, {
       message: 'Ticket fetched',
       action: () =>
-        supportService.getTicket(req.user.id, req.params.id, {
-          isAdmin: req.user.role === 'ADMIN',
-        }),
+        supportService.getTicket(req.user.id, req.params.id),
       data: (ticket) => ({ ticket }),
     });
   }
@@ -197,18 +196,55 @@ class ContentController {
         supportService.replyToTicket(
           req.user.id,
           req.params.id,
-          ticketReplySchema.parse(req.body).body,
-          { isAdmin: req.user.role === 'ADMIN' }
+          ticketReplySchema.parse(req.body).body
         ),
       data: (ticket) => ({ ticket }),
     });
   }
 
+  getStaffTicket(req, res) {
+    return respond(res, {
+      message: 'Ticket fetched',
+      action: () => supportService.getTicket(req.user.id, req.params.id, { staff: true }),
+      data: (ticket) => ({ ticket }),
+    });
+  }
+
+  replyAsStaff(req, res) {
+    return respond(res, {
+      statusCode: 201,
+      message: 'Reply sent',
+      action: () => supportService.replyToTicket(req.user.id, req.params.id,
+        ticketReplySchema.parse(req.body).body, { isAdmin: true }),
+      data: (ticket) => ({ ticket }),
+    });
+  }
+
+  listSupportAgents(_req, res) {
+    return respond(res, { message: 'Support agents fetched', action: () => supportService.listAgents() });
+  }
+
+  assignTicket(req, res) {
+    return respond(res, {
+      message: 'Ticket assignment saved',
+      action: () => supportService.assignTicket(req.params.id, req.user.id,
+        z.object({ assigneeId: z.uuid().nullable() }).parse(req.body).assigneeId),
+      data: (ticket) => ({ ticket }),
+    });
+  }
+
   listAllTickets(req, res) {
-    const { status, page, limit } = req.query;
     return respond(res, {
       message: 'Tickets fetched',
-      action: () => supportService.listAllTickets({ status, page, limit }),
+      action: () => supportService.listAllTickets({
+        ...z.object({
+          status: z.enum(['OPEN', 'IN_PROGRESS', 'RESOLVED', 'CLOSED']).optional(),
+          queue: z.enum(['mine', 'unassigned']).optional(),
+          page: z.coerce.number().int().positive().default(1),
+          limit: z.coerce.number().int().min(1).max(50).default(20),
+        }).parse(req.query),
+        staffId: req.user.id,
+      }),
     });
   }
 

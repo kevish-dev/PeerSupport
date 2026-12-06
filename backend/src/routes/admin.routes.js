@@ -2,18 +2,44 @@
  * Admin Routes (Unified)
  *
  * All admin endpoints under /api/admin.
- * Every route requires: authenticateJWT + authorizeRoles('ADMIN')
+ * Operational routes use admin access. Support and Super Admin routes have separate permissions.
  */
 
 import { Router } from 'express';
 import { authenticateJWT, authorizeRoles } from '../middleware/auth.js';
 import adminController from '../controllers/AdminController.js';
 import contentController from '../controllers/ContentController.js';
+import operations from '../controllers/OperationsController.js';
+import { ADMIN_ROLES, STAFF_ROLES } from '../utils/staffRoles.js';
 
 const router = Router();
 
-// All routes require admin auth
-router.use(authenticateJWT, authorizeRoles('ADMIN'));
+router.use(authenticateJWT);
+
+const staff = authorizeRoles(...STAFF_ROLES);
+const administrators = authorizeRoles(...ADMIN_ROLES);
+const superAdmin = authorizeRoles('SUPER_ADMIN');
+
+router.get('/support/agents', staff, contentController.listSupportAgents);
+router.get('/support/tickets', staff, contentController.listAllTickets);
+router.get('/support/tickets/:id', staff, contentController.getStaffTicket);
+router.patch('/support/tickets/:id/assignee', staff, contentController.assignTicket);
+router.post('/support/tickets/:id/reply', administrators, contentController.replyAsStaff);
+router.patch('/support/tickets/:id/status', administrators, contentController.updateTicketStatus);
+
+router.post('/users', superAdmin, operations.invite);
+router.patch('/users/:userId', superAdmin, operations.updateUser);
+router.delete('/users/:userId', superAdmin, operations.deleteUser);
+router.post('/users/:userId/invitation', superAdmin, operations.resendInvitation);
+router.get('/notifications/rules', superAdmin, operations.listRules);
+router.put('/notifications/rules/:event', superAdmin, operations.updateRule);
+router.get('/notifications/recipients', superAdmin, operations.searchRecipients);
+router.get('/notifications/deliveries', superAdmin, operations.listDeliveries);
+router.get('/maintenance', superAdmin, operations.maintenanceStatus);
+router.post('/maintenance', superAdmin, operations.startMaintenance);
+router.delete('/maintenance/:id', superAdmin, operations.stopMaintenance);
+
+router.use(administrators);
 
 // ─── Dashboard ────────────────────────────────────────────────────────────────
 router.get('/dashboard/stats', adminController.getDashboardStats);
@@ -21,7 +47,6 @@ router.get('/dashboard/stats', adminController.getDashboardStats);
 // ─── Users ────────────────────────────────────────────────────────────────────
 router.get('/users', adminController.listUsers);
 router.get('/users/:userId', adminController.getUserDetail);
-router.patch('/users/:userId', adminController.toggleUserActive);
 
 // ─── Mentors ──────────────────────────────────────────────────────────────────
 // Existing waitlist endpoints (preserved)
@@ -83,11 +108,5 @@ router.get('/content/testimonials', contentController.listAllTestimonials);
 router.post('/content/testimonials', contentController.createTestimonial);
 router.patch('/content/testimonials/:id', contentController.updateTestimonial);
 router.delete('/content/testimonials/:id', contentController.deleteTestimonial);
-
-// ─── Support ─────────────────────────────────────────────────────────────────
-router.get('/support/tickets', contentController.listAllTickets);
-router.get('/support/tickets/:id', contentController.getTicket);
-router.post('/support/tickets/:id/reply', contentController.replyToTicket);
-router.patch('/support/tickets/:id/status', contentController.updateTicketStatus);
 
 export default router;

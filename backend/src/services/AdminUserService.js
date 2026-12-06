@@ -8,6 +8,13 @@
  */
 
 import { prisma } from '../config/database.js';
+import { operationError } from '../utils/operationError.js';
+import { sendInvitation } from './UserInvitationService.js';
+
+const accountSelect = { id: true, name: true, email: true, role: true, isActive: true };
+const audit = (tx, actorId, action, targetId, details) => tx.adminAuditLog.create({
+  data: { actorId, action, targetId, details },
+});
 
 const createServiceError = (statusCode, message) => {
   const error = new Error(message);
@@ -20,7 +27,7 @@ class AdminUserService {
    * List all users with pagination, search, and filters.
    */
   async listUsers({ page = 1, limit = 20, search, role, isActive, provider } = {}) {
-    const where = {};
+    const where = { deletedAt: null };
 
     if (role) where.role = role;
     if (typeof isActive === 'boolean') where.isActive = isActive;
@@ -47,6 +54,7 @@ class AdminUserService {
           profilePicture: true,
           lastLoginAt: true,
           createdAt: true,
+          invitation: { select: { expiresAt: true } },
           menteeProfile: { select: { id: true } },
           mentorProfile: {
             select: {
@@ -75,6 +83,7 @@ class AdminUserService {
         profilePicture: u.profilePicture,
         lastLoginAt: u.lastLoginAt,
         createdAt: u.createdAt,
+        invitationExpiresAt: u.invitation?.expiresAt ?? null,
         hasProfile: u.role === 'MENTOR' ? !!u.mentorProfile : !!u.menteeProfile,
         mentorApprovalStatus: u.mentorProfile?.approvalStatus || null,
       })),
@@ -111,20 +120,20 @@ class AdminUserService {
       },
     });
 
-    if (!user) throw createServiceError(404, 'User not found');
+    if (!user || user.deletedAt) throw createServiceError(404, 'User not found');
 
     // Get booking & payment stats
     const [bookingCount, paymentTotal] = await Promise.all([
       prisma.booking.count({
         where: user.role === 'MENTOR'
-          ? { mentorProfileId: user.mentorProfile?.id }
+          ? { mentorProfileId: user.mentorProfile?.id ?? userId }
           : { menteeId: userId },
       }),
       prisma.payment.aggregate({
         where: {
           paymentStatus: 'SUCCESS',
           booking: user.role === 'MENTOR'
-            ? { mentorProfileId: user.mentorProfile?.id }
+            ? { mentorProfileId: user.mentorProfile?.id ?? userId }
             : { menteeId: userId },
         },
         _sum: { amount: true },
@@ -142,33 +151,95 @@ class AdminUserService {
     };
   }
 
-  /**
-   * Admin toggle user active state.
-   */
-  async toggleUserActive(userId, { isActive }) {
-    const user = await prisma.user.findUnique({
-      where: { id: userId },
-      select: { id: true, role: true },
-    });
-
-    if (!user) throw createServiceError(404, 'User not found');
-    if (user.role === 'ADMIN') {
-      throw createServiceError(400, 'Cannot deactivate admin accounts');
+  async inviteUser(actorId, { name, email, role }) {
+    try {
+      return await prisma.$transaction(async (tx) => {
+        const user = await tx.user.create({ data: { name, email, role }, select: accountSelect });
+        await sendInvitation(tx, user);
+        await audit(tx, actorId, 'USER_INVITED', user.id, { role });
+        return user;
+      });
+    } catch (error) {
+      if (error.code === 'P2002') throw operationError(409, 'An account already uses this email');
+      throw error;
     }
+  }
 
-    const updated = await prisma.user.update({
-      where: { id: userId },
-      data: { isActive },
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        role: true,
-        isActive: true,
-      },
+  async resendInvitation(actorId, userId) {
+    return prisma.$transaction(async (tx) => {
+      const locked = await tx.user.updateMany({
+        where: { id: userId, isActive: true, deletedAt: null, provider: 'LOCAL', password: null },
+        data: { updatedAt: new Date() },
+      });
+      if (!locked.count) throw operationError(409, 'This account cannot receive a new invitation');
+      const user = await tx.user.findUniqueOrThrow({ where: { id: userId }, select: accountSelect });
+      await sendInvitation(tx, user);
+      await audit(tx, actorId, 'INVITATION_RESENT', userId, {});
+      return user;
     });
+  }
 
-    return updated;
+  async updateAccount(actorId, userId, changes, { remove = false } = {}) {
+    try {
+      return await prisma.$transaction(async (tx) => {
+        const user = await tx.user.findUnique({
+          where: { id: userId },
+          select: { ...accountSelect, deletedAt: true, mentorProfile: { select: { id: true } } },
+        });
+        if (!user || user.deletedAt) throw operationError(404, 'User not found');
+
+        const role = changes.role ?? user.role;
+        const isActive = remove ? false : changes.isActive ?? user.isActive;
+        if (user.id === actorId && (role !== user.role || !isActive)) {
+          throw operationError(409, 'Another Super Admin must change your role or account access');
+        }
+        if (user.role === 'SUPER_ADMIN' && user.isActive && (!isActive || role !== user.role)) {
+          const otherSuperAdmins = await tx.user.count({
+            where: { id: { not: userId }, role: 'SUPER_ADMIN', isActive: true, deletedAt: null, isVerified: true },
+          });
+          if (!otherSuperAdmins) throw operationError(409, 'At least one verified Super Admin must remain active');
+        }
+
+        if ((role !== user.role || !isActive) && user.isActive &&
+            (user.role === 'MENTOR' || user.role === 'MENTEE')) {
+          const activeBooking = await tx.booking.findFirst({
+            where: {
+              ...(user.role === 'MENTOR'
+                ? { mentorProfileId: user.mentorProfile?.id ?? userId }
+                : { menteeId: userId }),
+              status: { in: ['PAYMENT_PENDING', 'CONFIRMED', 'IN_PROGRESS'] },
+            },
+            select: { id: true },
+          });
+          if (activeBooking) throw operationError(409, 'Resolve this user’s active bookings before changing account access');
+        }
+
+        const updated = await tx.user.update({
+          where: { id: userId },
+          data: { ...changes, role, isActive, ...(remove && { deletedAt: new Date() }) },
+          select: accountSelect,
+        });
+        if (!isActive || role !== 'SUPPORT') {
+          const tickets = await tx.supportTicket.findMany({ where: { assigneeId: userId }, select: { id: true } });
+          if (tickets.length) {
+            await tx.supportTicket.updateMany({ where: { assigneeId: userId }, data: { assigneeId: null } });
+            await tx.adminAuditLog.createMany({ data: tickets.map(({ id }) => ({
+              actorId, action: 'TICKET_ASSIGNED', targetId: id,
+              details: { previousAssigneeId: userId, assigneeId: null },
+            })) });
+          }
+        }
+        if (remove) await tx.userInvitation.deleteMany({ where: { userId } });
+        await audit(tx, actorId, remove ? 'USER_DELETED' : 'USER_UPDATED', userId, {
+          before: { role: user.role, isActive: user.isActive, name: user.name },
+          after: { role, isActive, name: updated.name },
+        });
+        return updated;
+      }, { isolationLevel: 'Serializable' });
+    } catch (error) {
+      if (error.code === 'P2034') throw operationError(409, 'This account changed concurrently. Refresh and try again.');
+      throw error;
+    }
   }
 }
 

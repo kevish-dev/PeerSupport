@@ -22,6 +22,8 @@ import feedbackRoutes from './feedback.routes.js';
 import contentRoutes from './content.routes.js';
 import { documentRouter } from './document.routes.js';
 import uploadRoutes from './upload.routes.js';
+import operations from '../controllers/OperationsController.js';
+import { enforceMaintenance } from '../middleware/maintenance.js';
 
 // V2 routes — new booking & availability system
 import v2MentorRoutes from './v2/mentor.routes.js';
@@ -44,6 +46,9 @@ router.get('/health', (_req, res) => {
     uptime: process.uptime(),
   });
 });
+
+router.get('/maintenance', operations.maintenanceStatus);
+router.use(enforceMaintenance);
 
 // Mount route groups
 router.use('/auth', authRoutes);

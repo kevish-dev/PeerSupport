@@ -1,5 +1,6 @@
 "use client";
 
+import { isStaff, staffHome } from "../../lib/staffRoles";
 import { useEffect } from "react";
 import Link from "next/link";
 import useAuthStore from "../../store/useAuthStore";
@@ -34,14 +35,14 @@ export default function HeaderAuthButton() {
 
   if (user) {
     const targetPath =
-      user.role !== "ADMIN" && !user.onboardingCompleted
+      !isStaff(user.role) && !user.onboardingCompleted
         ? "/onboarding"
         : user.role === "MENTOR"
           ? "/mentor/dashboard"
           : user.role === "MENTEE"
             ? "/mentee/dashboard"
-            : user.role === "ADMIN"
-              ? "/admin/dashboard"
+            : isStaff(user.role)
+              ? staffHome(user.role)
               : "/auth?mode=login";
 
     return (

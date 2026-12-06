@@ -6,6 +6,10 @@
  */
 
 import { prisma } from '../config/database.js';
+import notifications from './NotificationService.js';
+
+const agentSelect = { id: true, name: true };
+const eligibleAgent = { role: 'SUPPORT', isActive: true, deletedAt: null };
 
 const createServiceError = (statusCode, message) => {
   const error = new Error(message);
@@ -23,8 +27,9 @@ const ticketInclude = {
   },
 };
 
-const mapTicket = (ticket) => ({
+const mapTicket = (ticket, staff = false) => ({
   id: ticket.id,
+  ...(staff && { assignee: ticket.assignee }),
   subject: ticket.subject,
   category: ticket.category,
   status: ticket.status,
@@ -52,19 +57,21 @@ const mapTicket = (ticket) => ({
 
 class SupportService {
   async createTicket(userId, { subject, category, message }) {
-    const ticket = await prisma.supportTicket.create({
-      data: {
-        userId,
-        subject,
-        category: category || 'General',
-        messages: {
+    return prisma.$transaction(async (tx) => {
+      const ticket = await tx.supportTicket.create({
+        data: { userId, subject, category, messages: {
           create: { authorId: userId, body: message, isStaffReply: false },
-        },
-      },
-      include: ticketInclude,
+        } },
+        include: ticketInclude,
+      });
+      await notifications.enqueue('TICKET_OPENED', {
+        participants: [{ email: ticket.user.email, message: {
+          subject: 'Your PeerSupport ticket was received',
+          text: 'Your support ticket was received. Sign in to PeerSupport to view your ticket and any updates.',
+        } }],
+      }, tx);
+      return mapTicket(ticket);
     });
-
-    return mapTicket(ticket);
   }
 
   async listMyTickets(userId) {
@@ -74,21 +81,37 @@ class SupportService {
       orderBy: { updatedAt: 'desc' },
     });
 
-    return tickets.map(mapTicket);
+    return tickets.map((ticket) => mapTicket(ticket));
   }
 
-  async getTicket(userId, ticketId, { isAdmin = false } = {}) {
+  async getTicket(userId, ticketId, { staff = false } = {}) {
     const ticket = await prisma.supportTicket.findUnique({
       where: { id: ticketId },
-      include: ticketInclude,
+      include: { ...ticketInclude, ...(staff && { assignee: { select: agentSelect } }) },
     });
 
     if (!ticket) throw createServiceError(404, 'Ticket not found');
-    if (!isAdmin && ticket.userId !== userId) {
+    if (!staff && ticket.userId !== userId) {
       throw createServiceError(403, 'You do not have access to this ticket');
     }
 
-    return mapTicket(ticket);
+    if (!staff) return mapTicket(ticket);
+    const history = await prisma.adminAuditLog.findMany({
+      where: { targetId: ticket.id, action: 'TICKET_ASSIGNED' },
+      orderBy: { createdAt: 'desc' }, take: 50,
+    });
+    const ids = [...new Set(history.flatMap((row) => [
+      row.actorId, row.details.previousAssigneeId, row.details.assigneeId,
+    ]).filter(Boolean))];
+    const users = await prisma.user.findMany({ where: { id: { in: ids } }, select: agentSelect });
+    const names = new Map(users.map(({ id, name }) => [id, name]));
+    return {
+      ...mapTicket(ticket, true),
+      assignmentHistory: history.map(({ id, actorId, details, createdAt }) => ({
+        id, createdAt, actor: names.get(actorId),
+        previousAssignee: names.get(details.previousAssigneeId), assignee: names.get(details.assigneeId),
+      })),
+    };
   }
 
   async replyToTicket(userId, ticketId, body, { isAdmin = false } = {}) {
@@ -111,27 +134,76 @@ class SupportService {
       ? ticket.status === 'OPEN' ? 'IN_PROGRESS' : ticket.status
       : CLOSED_STATUSES.has(ticket.status) ? 'OPEN' : ticket.status;
 
-    const updated = await prisma.supportTicket.update({
-      where: { id: ticketId },
-      data: {
-        status: nextStatus,
-        ...(nextStatus !== 'RESOLVED' ? { resolvedAt: null } : {}),
-        messages: { create: { authorId: userId, body, isStaffReply: isAdmin } },
-      },
-      include: ticketInclude,
+    return prisma.$transaction(async (tx) => {
+      const updated = await tx.supportTicket.update({
+        where: { id: ticketId, status: ticket.status },
+        data: {
+          status: nextStatus,
+          ...(nextStatus !== 'RESOLVED' ? { resolvedAt: null } : {}),
+          messages: { create: { authorId: userId, body, isStaffReply: isAdmin } },
+        },
+        include: ticketInclude,
+      });
+      if (isAdmin) await notifications.enqueue('TICKET_REPLY', {
+        participants: [{ email: updated.user.email, message: {
+          subject: 'Your PeerSupport ticket has a reply',
+          text: 'A staff member replied to your support ticket. Sign in to PeerSupport to read the reply.',
+        } }],
+      }, tx);
+      return mapTicket(updated);
+    }).catch((error) => {
+      if (error.code === 'P2025') throw createServiceError(409, 'Ticket status changed. Refresh and retry.');
+      throw error;
     });
-
-    return mapTicket(updated);
   }
 
-  async listAllTickets({ status, page = 1, limit = 20 } = {}) {
-    const where = status ? { status } : {};
+  async listAgents() {
+    return prisma.user.findMany({ where: eligibleAgent, select: agentSelect, orderBy: { name: 'asc' } });
+  }
+
+  async assignTicket(ticketId, actorId, assigneeId) {
+    try {
+      await prisma.$transaction(async (tx) => {
+        const ticket = await tx.supportTicket.findUnique({ where: { id: ticketId }, select: { assigneeId: true } });
+        if (!ticket) throw createServiceError(404, 'Ticket not found');
+        if (ticket.assigneeId === assigneeId) return;
+
+        const assignee = assigneeId ? await tx.user.findFirst({
+          where: { id: assigneeId, ...eligibleAgent }, select: { email: true },
+        }) : null;
+        if (assigneeId && !assignee) throw createServiceError(400, 'Choose an active support agent');
+
+        await tx.supportTicket.update({ where: { id: ticketId }, data: { assigneeId } });
+        await tx.adminAuditLog.create({
+          data: { actorId, targetId: ticketId, action: 'TICKET_ASSIGNED',
+            details: { previousAssigneeId: ticket.assigneeId, assigneeId } },
+        });
+        await notifications.enqueue('TICKET_ASSIGNED', {
+          participants: assignee ? [{ email: assignee.email, message: {
+            subject: 'A PeerSupport ticket was assigned to you',
+            text: 'A ticket has been assigned to you. Open the support queue to review it.',
+          } }] : [],
+        }, tx);
+      }, { isolationLevel: 'Serializable' });
+    } catch (error) {
+      if (error.code === 'P2034') throw createServiceError(409, 'Ticket assignment changed. Refresh and retry.');
+      throw error;
+    }
+    return this.getTicket(actorId, ticketId, { staff: true });
+  }
+
+  async listAllTickets({ status, queue, staffId, page = 1, limit = 20 } = {}) {
+    const where = {
+      ...(status && { status }),
+      ...(queue === 'unassigned' && { assigneeId: null }),
+      ...(queue === 'mine' && { assigneeId: staffId }),
+    };
     const take = Number(limit);
 
     const [tickets, total] = await Promise.all([
       prisma.supportTicket.findMany({
         where,
-        include: ticketInclude,
+        include: { ...ticketInclude, assignee: { select: agentSelect } },
         orderBy: { updatedAt: 'desc' },
         skip: (Number(page) - 1) * take,
         take,
@@ -140,7 +212,7 @@ class SupportService {
     ]);
 
     return {
-      tickets: tickets.map(mapTicket),
+      tickets: tickets.map((ticket) => mapTicket(ticket, true)),
       pagination: { page: Number(page), limit: take, total, totalPages: Math.ceil(total / take) },
     };
   }

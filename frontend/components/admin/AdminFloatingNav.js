@@ -4,12 +4,12 @@ import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LogOut } from "lucide-react";
-import { ADMIN_NAV_ITEMS, normalizeAdminPath } from "./adminNavigation";
+import { adminNavItems, normalizeAdminPath } from "./adminNavigation";
 import useAuthStore from "../../store/useAuthStore";
 
 export default function AdminFloatingNav() {
   const pathname = usePathname();
-  const { logout } = useAuthStore();
+  const { logout, user } = useAuthStore();
 
   const normalizedPath = normalizeAdminPath(pathname);
 
@@ -22,10 +22,10 @@ export default function AdminFloatingNav() {
   };
 
   return (
-    <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 w-full max-w-[95vw] sm:max-w-max overflow-visible">
+    <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 max-w-[95vw] overflow-x-auto rounded-[2.5rem]">
       <nav className="flex items-center gap-1 sm:gap-1.5 rounded-[2.5rem] p-2 sm:p-2.5 bg-white/95 dark:bg-[#0c0c0e]/95 border border-zinc-200 dark:border-zinc-800 shadow-2xl backdrop-blur-xl w-max mx-auto relative transition-colors duration-200">
-        {ADMIN_NAV_ITEMS.map((item) => {
-          const isActive = normalizeAdminPath(item.href) === normalizedPath;
+        {adminNavItems(user?.role).map((item) => {
+          const isActive = normalizedPath === item.href || normalizedPath.startsWith(`${item.href}/`);
           const Icon = item.icon;
 
           return (

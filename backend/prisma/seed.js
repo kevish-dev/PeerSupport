@@ -43,8 +43,8 @@ async function main() {
   console.log('👑 Creating Admins...');
   await prisma.user.createMany({
     data: [
-      { name: 'Super Admin', email: 'admin@peersupport.com', role: 'ADMIN', password: defaultPassword, isVerified: true },
-      { name: 'Support Staff', email: 'support@peersupport.com', role: 'ADMIN', password: defaultPassword, isVerified: true },
+      { name: 'Admin', email: 'admin@peersupport.com', role: 'ADMIN', password: defaultPassword, isVerified: true },
+      { name: 'Support Staff', email: 'support@peersupport.com', role: 'SUPPORT', password: defaultPassword, isVerified: true },
     ]
   });
 

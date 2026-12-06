@@ -2,8 +2,7 @@
  * SMTP Mailer Configuration
  *
  * Builds a shared Nodemailer transport from environment variables.
- * Falls back gracefully if not configured (logs a warning instead of crashing);
- * EmailService treats a null transporter as "email disabled".
+ * The email delivery worker records and retries mail when transport is unavailable.
  *
  * Required env:
  *   SMTP_HOST   e.g. smtp.gmail.com
@@ -32,7 +31,7 @@ const secure = SMTP_SECURE ? SMTP_SECURE === 'true' : port === 465;
 const isConfigured = Boolean(SMTP_HOST && SMTP_USER && SMTP_PASS);
 
 if (!isConfigured) {
-  console.warn('⚠️  SMTP_HOST/SMTP_USER/SMTP_PASS not set — email notifications will be disabled');
+  console.warn('⚠️  SMTP_HOST/SMTP_USER/SMTP_PASS not set — email deliveries will retry and be logged');
 }
 
 export const transporter = isConfigured
@@ -40,6 +39,9 @@ export const transporter = isConfigured
       host: SMTP_HOST,
       port,
       secure,
+      connectionTimeout: 15_000,
+      greetingTimeout: 15_000,
+      socketTimeout: 30_000,
       auth: {
         user: SMTP_USER,
         pass: SMTP_PASS,

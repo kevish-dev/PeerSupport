@@ -14,6 +14,8 @@ enum Role {
   ADMIN
   MENTOR
   MENTEE
+  SUPER_ADMIN
+  SUPPORT
 }
 
 enum AuthProvider {
@@ -114,6 +116,7 @@ model User {
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
   deletedAt DateTime?
+  invitation UserInvitation?
 
   menteeProfile MenteeProfile?
   mentorProfile MentorProfile?
@@ -127,6 +130,7 @@ model User {
   blogPosts       BlogPost[]             @relation("BlogAuthor")
   supportTickets  SupportTicket[]        @relation("SupportTickets")
   supportMessages SupportTicketMessage[] @relation("SupportTicketMessages")
+  assignedTickets SupportTicket[] @relation("TicketAssignee")
 
   @@index([email])
   @@index([role])
@@ -450,6 +454,8 @@ model Payment {
 
   /// Razorpay refund ID
   razorpayRefundId String?
+  needsRefundReview Boolean @default(false)
+  providerCheckedAt DateTime?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -457,6 +463,8 @@ model Payment {
   booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
 
   invoice Invoice?
+
+  @@index([paymentStatus, providerCheckedAt])
 }
 
 // ============================================================
@@ -863,6 +871,7 @@ model SupportTicket {
   id String @id @default(uuid())
 
   userId String
+  assigneeId String?
 
   subject  String
   category String @default("General")
@@ -875,11 +884,78 @@ model SupportTicket {
   updatedAt DateTime @updatedAt
 
   user User @relation("SupportTickets", fields: [userId], references: [id], onDelete: Cascade)
+  assignee User? @relation("TicketAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
 
   messages SupportTicketMessage[]
 
   @@index([userId])
   @@index([status])
+  @@index([assigneeId])
+}
+
+model UserInvitation {
+  userId String @id
+  tokenHash String @unique
+  expiresAt DateTime
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model AdminAuditLog {
+  id String @id @default(uuid())
+  actorId String
+  action String
+  targetId String
+  details Json
+  createdAt DateTime @default(now())
+
+  @@index([targetId, createdAt])
+}
+
+model EmailNotificationRule {
+  event String @id
+  enabled Boolean
+  participants Boolean
+  roles Role[]
+  userIds String[]
+  updatedAt DateTime @updatedAt
+}
+
+enum EmailDeliveryStatus {
+  PENDING
+  PROCESSING
+  SENT
+  FAILED
+}
+
+model EmailDelivery {
+  id String @id @default(uuid())
+  event String
+  recipient String
+  subject String
+  payload Json?
+  status EmailDeliveryStatus @default(PENDING)
+  attempts Int @default(0)
+  nextAttemptAt DateTime @default(now())
+  lastError String?
+  sentAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status, nextAttemptAt])
+  @@index([createdAt])
+}
+
+model MaintenanceWindow {
+  id String @id @default(uuid())
+  message String
+  startsAt DateTime
+  endsAt DateTime?
+  stoppedAt DateTime?
+  startedNotifiedAt DateTime?
+  endedNotifiedAt DateTime?
+  createdAt DateTime @default(now())
+
+  @@index([startsAt])
 }
 
 model SupportTicketMessage {

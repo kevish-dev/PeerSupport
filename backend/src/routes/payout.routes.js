@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { authenticateJWT, authorizeRoles } from '../middleware/auth.js';
+import { ADMIN_ROLES } from '../utils/staffRoles.js';
 import payoutController from '../controllers/PayoutController.js';
 
 const router = Router();
@@ -28,7 +29,7 @@ router.get(
 router.get(
   '/admin',
   authenticateJWT,
-  authorizeRoles('ADMIN'),
+  authorizeRoles(...ADMIN_ROLES),
   (req, res, next) => payoutController.getAllPayouts(req, res, next)
 );
 
@@ -36,7 +37,7 @@ router.get(
 router.patch(
   '/:id/approve',
   authenticateJWT,
-  authorizeRoles('ADMIN'),
+  authorizeRoles(...ADMIN_ROLES),
   (req, res, next) => payoutController.approvePayout(req, res, next)
 );
 
@@ -44,7 +45,7 @@ router.patch(
 router.patch(
   '/:id/complete',
   authenticateJWT,
-  authorizeRoles('ADMIN'),
+  authorizeRoles(...ADMIN_ROLES),
   (req, res, next) => payoutController.completePayout(req, res, next)
 );
 
@@ -52,7 +53,7 @@ router.patch(
 router.patch(
   '/:id/fail',
   authenticateJWT,
-  authorizeRoles('ADMIN'),
+  authorizeRoles(...ADMIN_ROLES),
   (req, res, next) => payoutController.failPayout(req, res, next)
 );
 

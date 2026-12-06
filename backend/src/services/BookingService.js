@@ -1,3 +1,5 @@
+import { assertCheckoutAvailable } from './MaintenanceService.js';
+import payments from './PaymentService.js';
 import { prisma } from '../config/database.js';
 import { razorpayInstance } from '../config/razorpay.js';
 import {
@@ -196,7 +198,7 @@ class BookingService {
 
     // Prevent self-booking
     const mentorProfile = await prisma.mentorProfile.findUnique({
-      where: { id: data.mentorProfileId },
+      where: { id: data.mentorProfileId, user: { role: 'MENTOR', isActive: true, deletedAt: null } },
       select: { userId: true, approvalStatus: true, isVerified: true },
     });
 
@@ -274,22 +276,29 @@ class BookingService {
     // Create Razorpay order
     const amountInPaise = Math.round(result.payment.amount * 100);
 
-    const razorpayOrder = await razorpayInstance.orders.create({
-      amount: amountInPaise,
-      currency: result.payment.currency || 'INR',
-      receipt: `booking_${result.booking.id.substring(0, 8)}`,
-      notes: {
-        bookingId: result.booking.id,
-        menteeId,
-        serviceName: result.service?.service?.name || '',
-      },
-    });
+    let razorpayOrder;
+    try {
+      await assertCheckoutAvailable();
+      razorpayOrder = await razorpayInstance.orders.create({
+        amount: amountInPaise,
+        currency: result.payment.currency || 'INR',
+        receipt: `booking_${result.booking.id.substring(0, 8)}`,
+        notes: {
+          bookingId: result.booking.id,
+          menteeId,
+          serviceName: result.service?.service?.name || '',
+        },
+      });
 
-    // Save Razorpay order ID
-    await prisma.payment.update({
-      where: { id: result.payment.id },
-      data: { razorpayOrderId: razorpayOrder.id },
-    });
+      // Save Razorpay order ID
+      await prisma.payment.update({
+        where: { id: result.payment.id },
+        data: { razorpayOrderId: razorpayOrder.id },
+      });
+    } catch (error) {
+      await payments.handlePaymentFailure(menteeId, { bookingId: result.booking.id });
+      throw error;
+    }
 
     return {
       booking: mapBooking(result.booking),

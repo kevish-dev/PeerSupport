@@ -1,5 +1,6 @@
 "use client";
 
+import { isStaff, staffHome } from "../../lib/staffRoles";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -54,8 +55,8 @@ export default function MenteeSidebarShell({ children }) {
       const targetPath =
         user.role === "MENTOR"
           ? "/mentor/dashboard"
-          : user.role === "ADMIN"
-            ? "/admin/dashboard"
+          : isStaff(user.role)
+            ? staffHome(user.role)
             : "/auth?mode=login";
       router.replace(targetPath);
       return;

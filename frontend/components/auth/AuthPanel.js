@@ -1,5 +1,6 @@
 "use client";
 
+import { isStaff, staffHome } from "../../lib/staffRoles";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
@@ -18,10 +19,10 @@ const defaultForm = {
 
 const getPostAuthRoute = (user, fallbackRoute) => {
   if (!user) return fallbackRoute;
-  if (user.role !== "ADMIN" && !user.onboardingCompleted) return "/onboarding";
+  if (!isStaff(user.role) && !user.onboardingCompleted) return "/onboarding";
   if (user.role === "MENTOR") return "/mentor/dashboard";
   if (user.role === "MENTEE") return "/mentee/dashboard";
-  if (user.role === "ADMIN") return "/admin/dashboard";
+  if (isStaff(user.role)) return staffHome(user.role);
   return fallbackRoute;
 };
 

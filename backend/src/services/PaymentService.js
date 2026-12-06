@@ -6,6 +6,10 @@ import emailService from './EmailService.js';
 import { calculatePlatformFee, calculateMentorEarning } from '../utils/financialCalculator.js';
 import crypto from 'crypto';
 
+const matchesOrder = (item, payment) =>
+  item?.order_id === payment.razorpayOrderId &&
+  item.amount === Math.round(payment.amount * 100) && item.currency === payment.currency;
+
 const createServiceError = (statusCode, message) => {
   const error = new Error(message);
   error.statusCode = statusCode;
@@ -30,25 +34,7 @@ class PaymentService {
       throw createServiceError(400, 'Missing payment verification data');
     }
 
-    // 1. Find the payment by Razorpay order ID
-    const payment = await prisma.payment.findFirst({
-      where: { razorpayOrderId: razorpay_order_id },
-      include: {
-        booking: {
-          select: {
-            id: true,
-            menteeId: true,
-            status: true,
-            startTime: true,
-            endTime: true,
-            purposeOfCall: true,
-            mentorProfileId: true,
-            mentorServiceId: true,
-          },
-        },
-      },
-    });
-
+    const payment = await this._findOrderPayment(razorpay_order_id);
     if (!payment) {
       throw createServiceError(404, 'Payment not found for this order');
     }
@@ -72,59 +58,84 @@ class PaymentService {
       .digest('hex');
 
     const signatureIsValid =
-      generatedSignature.length === razorpay_signature.length &&
+      typeof razorpay_signature === 'string' && /^[0-9a-f]{64}$/.test(razorpay_signature) &&
       crypto.timingSafeEqual(Buffer.from(generatedSignature), Buffer.from(razorpay_signature));
 
     if (!signatureIsValid) {
-      // Signature invalid → mark payment FAILED and cancel booking immediately
-      const updatedBooking = await prisma.$transaction(async (tx) => {
-        const updated = await tx.booking.updateMany({
-          where: { id: payment.booking.id, status: 'PAYMENT_PENDING' },
-          data: { status: 'CANCELLED_BY_MENTEE' },
-        });
-        if (updated.count !== 1) return null;
-
-        await tx.payment.updateMany({
-          where: { id: payment.id, paymentStatus: 'PENDING' },
-          data: { paymentStatus: 'FAILED' },
-        });
-        return tx.booking.findUnique({
-          where: { id: payment.booking.id },
-          select: { mentorProfileId: true, mentorServiceId: true, startTime: true, endTime: true },
-        });
-      });
-
-      if (updatedBooking) emitSlotUpdate(updatedBooking.mentorProfileId, {
-        startTime: utcToIst(updatedBooking.startTime),
-        endTime: utcToIst(updatedBooking.endTime),
-        serviceId: updatedBooking.mentorServiceId,
-        action: 'released',
-      });
       throw createServiceError(400, 'Payment verification failed — invalid signature');
     }
 
+    let result = await this._applyVerifiedPayment(payment, razorpay_payment_id, razorpay_signature);
+    if (result.checkCapture) {
+      const providerPayment = await razorpayInstance.payments.fetch(razorpay_payment_id);
+      if (providerPayment.status !== 'captured' || !matchesOrder(providerPayment, payment)) {
+        throw createServiceError(409, 'Booking is no longer awaiting payment');
+      }
+      result = await this._applyVerifiedPayment(payment, razorpay_payment_id, razorpay_signature, true);
+    }
+    if (result.needsRefundReview) {
+      throw createServiceError(409, 'Payment received for an unavailable booking. A refund review has been opened.');
+    }
+    if (result.paymentStatus !== 'SUCCESS') throw createServiceError(409, 'This payment has already been refunded');
+    return result;
+  }
+
+  async _findOrderPayment(razorpayOrderId) {
+    return prisma.payment.findFirst({
+      where: { razorpayOrderId: razorpayOrderId },
+      include: {
+        booking: {
+          select: {
+            id: true,
+            menteeId: true,
+            status: true,
+            startTime: true,
+            endTime: true,
+            purposeOfCall: true,
+            mentorProfileId: true,
+            mentorServiceId: true,
+          },
+        },
+      },
+    });
+  }
+
+  async _applyVerifiedPayment(payment, providerPaymentId, signature, captureConfirmed = false) {
     // 3. Update payment and booking in a transaction
     const amount = payment.amount;
     const platformFee = calculatePlatformFee(amount);
     const mentorAmount = calculateMentorEarning(amount);
 
-    const updatedPayment = await prisma.$transaction(async (tx) => {
+    const settlePayment = () => prisma.$transaction(async (tx) => {
       // A cancelled/expired slot must never be revived by a delayed callback.
       const claimedBooking = await tx.booking.updateMany({
-        where: { id: payment.booking.id, status: 'PAYMENT_PENDING' },
+        where: { id: payment.booking.id, status: 'PAYMENT_PENDING', startTime: { gt: new Date() } },
         data: { status: 'CONFIRMED', meetingLink: `/meeting/${payment.booking.id}` },
       });
       if (claimedBooking.count !== 1) {
         const current = await tx.payment.findUnique({ where: { id: payment.id } });
-        if (current?.paymentStatus === 'SUCCESS') return current;
-        throw createServiceError(409, 'Booking is no longer awaiting payment');
+        if (['SUCCESS', 'REFUNDED', 'PARTIALLY_REFUNDED'].includes(current?.paymentStatus)) {
+          return { updatedPayment: current, newlyConfirmed: false };
+        }
+        if (current?.needsRefundReview) return { updatedPayment: current, newlyConfirmed: false };
+        if (!captureConfirmed) return { updatedPayment: null, newlyConfirmed: false };
+        await tx.booking.updateMany({
+          where: { id: payment.booking.id, status: 'PAYMENT_PENDING' },
+          data: { status: 'CANCELLED_BY_MENTEE' },
+        });
+        const reviewed = await tx.payment.update({
+          where: { id: payment.id },
+          data: { razorpayPaymentId: providerPaymentId, razorpaySignature: signature,
+            paymentStatus: 'FAILED', needsRefundReview: true, paidAt: current?.paidAt ?? new Date() },
+        });
+        return { updatedPayment: reviewed, newlyConfirmed: false };
       }
 
       const claimedPayment = await tx.payment.updateMany({
         where: { id: payment.id, paymentStatus: 'PENDING' },
         data: {
-          razorpayPaymentId: razorpay_payment_id,
-          razorpaySignature: razorpay_signature,
+          razorpayPaymentId: providerPaymentId,
+          razorpaySignature: signature,
           paymentStatus: 'SUCCESS',
           platformFee,
           mentorAmount,
@@ -156,18 +167,75 @@ class PaymentService {
           balanceAfter: wallet.pendingBalance + mentorAmount,
         },
       });
-      return tx.payment.findUnique({ where: { id: payment.id } });
+      return {
+        updatedPayment: await tx.payment.findUniqueOrThrow({ where: { id: payment.id } }),
+        newlyConfirmed: true,
+      };
     }, { isolationLevel: 'Serializable' });
+    const { updatedPayment, newlyConfirmed } = await settlePayment().catch((error) => {
+      if (error.code === 'P2034') return settlePayment();
+      throw error;
+    });
 
-    // Fire-and-forget: send booking confirmation + payment receipt emails
-    this._sendPaymentSuccessEmails(updatedPayment, payment.booking);
+    if (!updatedPayment) return { checkCapture: true };
+    if (updatedPayment.needsRefundReview) return { needsRefundReview: true };
+    if (newlyConfirmed) void this._sendPaymentSuccessEmails(updatedPayment, payment.booking);
 
     return {
-      message: 'Payment verified successfully',
+      message: newlyConfirmed ? 'Payment verified successfully' : 'Payment already processed',
       bookingId: payment.booking.id,
       paymentId: updatedPayment.id,
-      paymentStatus: 'SUCCESS',
+      paymentStatus: updatedPayment.paymentStatus,
     };
+  }
+
+  async reconcileOrder(orderId) {
+    const payment = await this._findOrderPayment(orderId);
+    if (!payment || !['PENDING', 'FAILED'].includes(payment.paymentStatus)) return;
+    const response = await razorpayInstance.orders.fetchPayments(orderId);
+    const matched = response.items?.find((item) =>
+      matchesOrder(item, payment) && ['captured', 'refunded'].includes(item.status)
+    );
+    if (matched?.status === 'captured') {
+      await this._applyVerifiedPayment(payment, matched.id, null, true);
+    } else if (matched?.status === 'refunded') {
+      await prisma.payment.updateMany({
+        where: { id: payment.id, paymentStatus: 'FAILED', needsRefundReview: true },
+        data: { needsRefundReview: false, paymentStatus: 'REFUNDED',
+          refundedAmount: payment.amount, refundReason: 'Unfulfilled booking charge refunded through Razorpay' },
+      });
+    }
+  }
+
+  async reconcileRecentOrders() {
+    const now = Date.now();
+    const cutoff = new Date(now - 24 * 60 * 60_000);
+    const lastCheckCutoff = new Date(now - 5 * 60_000);
+    const orders = await prisma.payment.findMany({
+      where: {
+        paymentStatus: { in: ['PENDING', 'FAILED'] },
+        razorpayOrderId: { not: null },
+        AND: [
+          { OR: [{ createdAt: { gt: cutoff } }, { needsRefundReview: true }] },
+          { OR: [{ providerCheckedAt: null }, { providerCheckedAt: { lt: lastCheckCutoff } }] },
+        ],
+      },
+      select: { id: true, razorpayOrderId: true, providerCheckedAt: true },
+      orderBy: { providerCheckedAt: { sort: 'asc', nulls: 'first' } },
+      take: 15,
+    });
+    for (const order of orders) {
+      const claimed = await prisma.payment.updateMany({
+        where: { id: order.id, providerCheckedAt: order.providerCheckedAt },
+        data: { providerCheckedAt: new Date() },
+      });
+      if (!claimed.count) continue;
+      try {
+        await this.reconcileOrder(order.razorpayOrderId);
+      } catch (error) {
+        console.error('[PaymentService] Reconciliation check failed:', error.message);
+      }
+    }
   }
 
   /**

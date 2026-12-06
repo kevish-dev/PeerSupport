@@ -21,10 +21,11 @@ class AdminPaymentService {
   /**
    * List all payments with pagination and filters.
    */
-  async listPayments({ page = 1, limit = 20, status, from, to } = {}) {
+  async listPayments({ page = 1, limit = 20, status, from, to, refundReview } = {}) {
     const where = {};
 
     if (status) where.paymentStatus = status;
+    if (refundReview) where.needsRefundReview = true;
 
     if (from || to) {
       where.createdAt = {};
@@ -65,6 +66,7 @@ class AdminPaymentService {
         mentorAmount: p.mentorAmount,
         currency: p.currency,
         paymentStatus: p.paymentStatus,
+        needsRefundReview: p.needsRefundReview,
         paidAt: p.paidAt,
         refundedAmount: p.refundedAmount,
         refundReason: p.refundReason,

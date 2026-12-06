@@ -1,4 +1,5 @@
 "use client";
+import { useMaintenanceStore } from "../../../../../store/useMaintenanceStore";
 import { useState, useEffect } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
@@ -71,6 +72,7 @@ function SuccessModal({ mentor, serviceLabel, dateLabel, slotTime, amount, onClo
 
 /* ── Main Page ── */
 export default function BookSessionPage() {
+  const maintenance = useMaintenanceStore((state) => state.status?.active);
   const params = useParams();
   const router = useRouter();
   const sp = useSearchParams();
@@ -167,7 +169,9 @@ export default function BookSessionPage() {
               bookingId: booking.id,
             });
             setShowSuccess(true);
-          } catch { toast.error("Payment verification failed"); }
+          } catch (error) {
+            toast.error(error.status === 409 ? error.message : "Payment verification failed. Contact support.");
+          }
         },
         modal: {
           ondismiss: async () => {
@@ -325,7 +329,7 @@ export default function BookSessionPage() {
               </div>
               <div className="mt-6 flex items-center justify-between border-t border-gray-100 pt-4">
                 <button onClick={() => setStep(2)} className="flex items-center gap-2 rounded-xl border-2 border-black bg-white px-5 py-2.5 text-sm font-bold text-gray-900 shadow-[3px_3px_0px_0px_#1E1E1E]"><ArrowLeft className="h-4 w-4" /> Previous</button>
-                <button onClick={handlePay} disabled={submitting || !agreedTerms} className="flex items-center gap-2 rounded-xl border-2 border-black bg-[#22C55E] px-6 py-2.5 text-sm font-extrabold text-white shadow-[3px_3px_0px_0px_#166534] transition hover:-translate-y-0.5 disabled:opacity-50">
+                <button onClick={handlePay} disabled={maintenance || submitting || !agreedTerms} className="flex items-center gap-2 rounded-xl border-2 border-black bg-[#22C55E] px-6 py-2.5 text-sm font-extrabold text-white shadow-[3px_3px_0px_0px_#166534] transition hover:-translate-y-0.5 disabled:opacity-50">
                   ₹ Pay ₹{Math.round(totalAmount)}
                 </button>
               </div>

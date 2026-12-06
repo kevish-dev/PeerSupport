@@ -1,5 +1,6 @@
 "use client";
 
+import { useMaintenanceStore } from "../../../store/useMaintenanceStore";
 import { useEffect, useState, useCallback, Fragment } from "react";
 import { toast } from "sonner";
 import { adminApi } from "../../../lib/api";
@@ -24,6 +25,8 @@ export default function AdminPaymentsPage() {
   const [pagination, setPagination] = useState({ page: 1, totalPages: 1, total: 0 });
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState("");
+  const [refundReview, setRefundReview] = useState(false);
+  const maintenance = useMaintenanceStore((state) => state.status?.active);
   const [expandedId, setExpandedId] = useState("");
   const [mutatingId, setMutatingId] = useState("");
   
@@ -35,7 +38,7 @@ export default function AdminPaymentsPage() {
     setLoading(true);
     try {
       const [paymentsRes, summaryRes] = await Promise.all([
-        adminApi.listPayments({ page, limit: 20, status: statusFilter || undefined }),
+        adminApi.listPayments({ page, limit: 20, status: statusFilter || undefined, refundReview }),
         adminApi.getRevenueSummary()
       ]);
       setPayments(paymentsRes.data.payments);
@@ -46,7 +49,7 @@ export default function AdminPaymentsPage() {
     } finally {
       setLoading(false);
     }
-  }, [statusFilter]);
+  }, [statusFilter, refundReview]);
 
   useEffect(() => {
     loadData(1);
@@ -118,6 +121,10 @@ export default function AdminPaymentsPage() {
             <option key={s} value={s}>{s}</option>
           ))}
         </select>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={refundReview} onChange={(event) => setRefundReview(event.target.checked)} />
+          Needs refund review
+        </label>
         <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 pl-2">
           {pagination.total} payments
         </div>
@@ -163,15 +170,19 @@ export default function AdminPaymentsPage() {
                       </td>
                       <td className="px-6 py-4">
                         <span className={`inline-block rounded-full border px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${STATUS_COLORS[p.paymentStatus] || "border-zinc-300 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400 bg-zinc-100 dark:bg-zinc-900/50"}`}>
-                          {p.paymentStatus}
+                          {p.needsRefundReview ? "Refund review" : p.paymentStatus}
                         </span>
                         {p.refundedAmount > 0 && (
                           <p className="mt-1 text-[10px] text-zinc-500 dark:text-zinc-400">Refunded: {formatCurrency(p.refundedAmount)}</p>
                         )}
                       </td>
                       <td className="px-6 py-4 text-right">
+                        {p.needsRefundReview && <p className="text-xs text-amber-700 dark:text-amber-300">
+                          Review charge in Razorpay{p.razorpayPaymentId && <> · {p.razorpayPaymentId}</>}
+                        </p>}
                         {p.paymentStatus === "SUCCESS" && (
                           <button
+                            disabled={maintenance}
                             onClick={() => setExpandedId(expandedId === p.id ? "" : p.id)}
                             className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-black px-3 py-1.5 text-xs font-semibold text-zinc-700 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white transition-colors cursor-pointer"
                           >

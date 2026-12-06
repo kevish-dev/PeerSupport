@@ -1,5 +1,6 @@
 "use client";
 
+import { isStaff, staffHome } from "../../lib/staffRoles";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import useAuthStore from "../../store/useAuthStore";
@@ -21,7 +22,11 @@ export default function OnboardingPage() {
 
   useEffect(() => {
     const fetchProfile = async () => {
-       if (!user || user.role === 'ADMIN') {
+       if (user && isStaff(user.role)) {
+         router.replace(staffHome(user.role));
+         return;
+       }
+       if (!user) {
          setIsFetching(false);
          return;
        }
@@ -71,7 +76,7 @@ export default function OnboardingPage() {
     );
   }
 
-  if (!user || user.role === 'ADMIN') return null;
+  if (!user || isStaff(user.role)) return null;
 
   return (
     <main className="min-h-screen bg-[#FCF8F5]">

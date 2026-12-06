@@ -12,7 +12,7 @@ async function parseResponse(response) {
 }
 
 async function apiRequest(path, options = {}) {
-  const { method = "GET", body, headers = {} } = options;
+  const { method = "GET", body, headers = {}, cache } = options;
   const isFormData = typeof FormData !== "undefined" && body instanceof FormData;
 
   const requestHeaders = isFormData
@@ -25,6 +25,7 @@ async function apiRequest(path, options = {}) {
   const response = await fetch(`${API_BASE_URL}${path}`, {
     method,
     credentials: "include",
+    cache,
     headers: requestHeaders,
     body: body ? (isFormData ? body : JSON.stringify(body)) : undefined,
   });
@@ -41,6 +42,10 @@ async function apiRequest(path, options = {}) {
   return payload;
 }
 
+export const maintenanceApi = {
+  status() { return apiRequest("/maintenance", { cache: "no-store" }); },
+};
+
 export const healthApi = {
   check() {
     return apiRequest("/health");
@@ -53,6 +58,9 @@ export const authApi = {
   },
   register(data) {
     return apiRequest("/auth/register", { method: "POST", body: data });
+  },
+  acceptInvitation(data) {
+    return apiRequest("/auth/accept-invitation", { method: "POST", body: data });
   },
   login(data) {
     return apiRequest("/auth/login", { method: "POST", body: data });
@@ -536,7 +544,16 @@ export const adminApi = {
   getUserDetail(userId) {
     return apiRequest(`/admin/users/${userId}`);
   },
-  toggleUserActive(userId, data) {
+  inviteUser(data) {
+    return apiRequest('/admin/users', { method: 'POST', body: data });
+  },
+  resendInvitation(userId) {
+    return apiRequest(`/admin/users/${userId}/invitation`, { method: 'POST' });
+  },
+  deleteUser(userId) {
+    return apiRequest(`/admin/users/${userId}`, { method: 'DELETE' });
+  },
+  updateUser(userId, data) {
     return apiRequest(`/admin/users/${userId}`, { method: 'PATCH', body: data });
   },
 
@@ -589,13 +606,14 @@ export const adminApi = {
   },
 
   // Payments
-  listPayments({ page = 1, limit = 20, status, from, to } = {}) {
+  listPayments({ page = 1, limit = 20, status, from, to, refundReview } = {}) {
     const params = new URLSearchParams();
     params.set('page', page);
     params.set('limit', limit);
     if (status) params.set('status', status);
     if (from) params.set('from', from);
     if (to) params.set('to', to);
+    if (refundReview) params.set("refundReview", "true");
     return apiRequest(`/admin/payments?${params.toString()}`);
   },
   getRevenueSummary() {
@@ -699,6 +717,36 @@ export const adminApi = {
   },
   updateTicketStatus(id, status) {
     return apiRequest(`/admin/support/tickets/${id}/status`, { method: 'PATCH', body: { status } });
+  },
+
+  listSupportAgents() {
+    return apiRequest('/admin/support/agents');
+  },
+  assignTicket(id, assigneeId) {
+    return apiRequest(`/admin/support/tickets/${id}/assignee`, { method: 'PATCH', body: { assigneeId } });
+  },
+
+  listEmailRules() {
+    return apiRequest('/admin/notifications/rules');
+  },
+  updateEmailRule(event, rule) {
+    return apiRequest(`/admin/notifications/rules/${event}`, { method: 'PUT', body: rule });
+  },
+  searchEmailRecipients(params) {
+    return apiRequest(`/admin/notifications/recipients${qs(params)}`);
+  },
+  listEmailDeliveries(params = {}) {
+    return apiRequest(`/admin/notifications/deliveries${qs(params)}`);
+  },
+
+  getMaintenance() {
+    return apiRequest('/admin/maintenance', { cache: 'no-store' });
+  },
+  startMaintenance(data) {
+    return apiRequest('/admin/maintenance', { method: 'POST', body: data });
+  },
+  stopMaintenance(id) {
+    return apiRequest(`/admin/maintenance/${id}`, { method: 'DELETE' });
   },
 
   // Verification Calls

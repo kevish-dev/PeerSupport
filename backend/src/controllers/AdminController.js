@@ -42,12 +42,6 @@ class AdminController {
     return respondJson(res, { action: () => adminUserService.getUserDetail(req.params.userId) });
   }
 
-  toggleUserActive(req, res) {
-    return respondJson(res, {
-      action: () => adminUserService.toggleUserActive(req.params.userId, req.body),
-    });
-  }
-
   listWaitlist(_req, res) {
     return respondJson(res, {
       action: () => mentorProfileService.listWaitlist(),
@@ -123,11 +117,12 @@ class AdminController {
   }
 
   listPayments(req, res) {
-    const { status, from, to } = req.query;
+    const { status, from, to, refundReview } = req.query;
     return respondJson(res, {
       action: () => adminPaymentService.listPayments({
         ...pagination(req.query),
         status: status || undefined,
+        refundReview: refundReview === 'true',
         from: from || undefined,
         to: to || undefined,
       }),

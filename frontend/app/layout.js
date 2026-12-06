@@ -1,5 +1,6 @@
 import "./globals.css";
 import AppToaster from "../components/ui/AppToaster";
+import MaintenanceBanner from "../components/ui/MaintenanceBanner";
 import { SITE_NAME, SITE_URL, SITE_DESCRIPTION } from "../lib/seo";
 
 export const metadata = {
@@ -57,6 +58,7 @@ export default function RootLayout({ children }) {
   return (
     <html lang="en">
       <body>
+        <MaintenanceBanner />
         {children}
         <AppToaster />
       </body>

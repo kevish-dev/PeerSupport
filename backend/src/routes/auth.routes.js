@@ -1,6 +1,7 @@
 import express from 'express';
 import passport from 'passport';
 import authController from '../controllers/AuthController.js';
+import operations from '../controllers/OperationsController.js';
 import { authenticateJWT } from '../middleware/auth.js';
 
 const router = express.Router();
@@ -10,6 +11,7 @@ router.get('/me', authenticateJWT, authController.getMe);
 router.post('/register', authController.register);
 
 router.post('/login', authController.login);
+router.post('/accept-invitation', operations.acceptInvitation);
 
 router.post('/select-role', authenticateJWT, authController.selectRole);
 

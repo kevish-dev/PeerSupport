@@ -1,14 +1,4 @@
-/**
- * Email Service
- *
- * Central dispatch for all transactional emails via SMTP (Nodemailer).
- * Each method is fire-and-forget (non-blocking) to avoid
- * slowing down API responses.
- *
- * If SMTP is not configured, methods silently no-op.
- */
-
-import { transporter, FROM_EMAIL } from '../config/mailer.js';
+import notifications from './NotificationService.js';
 import {
   welcomeEmail,
   mentorApprovedEmail,
@@ -25,37 +15,13 @@ import { generateInvoiceBuffer } from '../utils/invoiceGenerator.js';
 import { generateSessionIcs, icsAttachment } from '../utils/icsGenerator.js';
 
 class EmailService {
-  /**
-   * Internal send helper — wraps the SMTP transport call with error handling.
-   * Never throws; logs errors and continues.
-   */
-  async _send(to, { subject, html, text, attachments }) {
-    const recipient = typeof to === 'string' ? to.trim() : '';
-    if (!recipient) {
-      console.warn(`📧 [EmailService] Skipping "${subject}" — recipient email is missing`);
-      return null;
-    }
-
-    if (!transporter) {
-      console.log(`📧 [EmailService] SMTP not configured — skipping email to ${recipient}: "${subject}"`);
-      return null;
-    }
-
+  async _send(event, participants) {
     try {
-      const info = await transporter.sendMail({
-        from: FROM_EMAIL,
-        to: recipient,
-        subject,
-        html,
-        text,
-        attachments,
+      await notifications.enqueue(event, {
+        participants: participants.map(([email, message]) => ({ email, message })),
       });
-
-      console.log(`📧 [EmailService] Email sent to ${recipient}: "${subject}" (id: ${info?.messageId})`);
-      return info;
-    } catch (err) {
-      console.error(`📧 [EmailService] Unexpected error sending email to ${to}:`, err.message);
-      return null;
+    } catch (error) {
+      console.error(`[EmailService] Could not queue ${event}:`, error.message);
     }
   }
 
@@ -67,7 +33,7 @@ class EmailService {
    */
   async sendWelcomeEmail({ name, email, role }) {
     const template = welcomeEmail({ name, email, role });
-    return this._send(email, template);
+    return this._send('WELCOME', [[email, template]]);
   }
 
   // ─── Mentor application approved ────────────────────────────────────────
@@ -77,7 +43,7 @@ class EmailService {
    * @param {{ name: string, email: string }} mentor
    */
   async sendMentorApprovedEmail({ name, email }) {
-    return this._send(email, mentorApprovedEmail({ name }));
+    return this._send('MENTOR_APPROVED', [[email, mentorApprovedEmail({ name })]]);
   }
 
   // ─── Booking Confirmed ──────────────────────────────────────────────────
@@ -116,10 +82,10 @@ class EmailService {
       attendees: [{ name: menteeName, email: menteeEmail }],
     });
 
-    return this._send(menteeEmail, {
+    return this._send('BOOKING_CONFIRMED', [[menteeEmail, {
       ...template,
       attachments: [icsAttachment(invite, 'peersupport-session.ics')],
-    });
+    }]]);
   }
 
   /**
@@ -160,10 +126,10 @@ class EmailService {
       attendees: [{ name: mentorName, email: mentorEmail }],
     });
 
-    return this._send(mentorEmail, {
+    return this._send('NEW_BOOKING_MENTOR', [[mentorEmail, {
       ...template,
       attachments: [icsAttachment(invite, 'peersupport-session.ics')],
-    });
+    }]]);
   }
 
   // ─── Booking Cancelled ──────────────────────────────────────────────────
@@ -212,9 +178,9 @@ class EmailService {
     });
 
     // Send both in parallel (fire-and-forget)
-    return Promise.all([
-      this._send(menteeEmail, menteeTemplate),
-      this._send(mentorEmail, mentorTemplate),
+    return this._send('BOOKING_CANCELLED', [
+      [menteeEmail, menteeTemplate],
+      [mentorEmail, mentorTemplate],
     ]);
   }
 
@@ -232,21 +198,21 @@ class EmailService {
   async sendSessionReminders({ menteeEmail, menteeName, mentorEmail, mentorName, serviceName, startTime, hoursBefore, bookingId }) {
     const shared = { serviceName, startTime, hoursBefore, bookingId };
 
-    return Promise.all([
-      this._send(menteeEmail, sessionReminderEmail({
+    return this._send('SESSION_REMINDER', [
+      [menteeEmail, sessionReminderEmail({
         ...shared, recipientName: menteeName, counterpartName: mentorName, recipientRole: 'MENTEE',
-      })),
-      this._send(mentorEmail, sessionReminderEmail({
+      })],
+      [mentorEmail, sessionReminderEmail({
         ...shared, recipientName: mentorName, counterpartName: menteeName, recipientRole: 'MENTOR',
-      })),
+      })],
     ]);
   }
 
   async sendFeedbackSharedEmail({ menteeEmail, menteeName, mentorName, serviceName, sessionDate, bookingId }) {
-    return this._send(
+    return this._send('FEEDBACK_SHARED', [[
       menteeEmail,
-      feedbackSharedEmail({ menteeName, mentorName, serviceName, sessionDate, bookingId })
-    );
+      feedbackSharedEmail({ menteeName, mentorName, serviceName, sessionDate, bookingId }),
+    ]]);
   }
 
   async sendSessionCompletedEmails({
@@ -274,9 +240,9 @@ class EmailService {
       bookingId,
     });
 
-    return Promise.all([
-      this._send(menteeEmail, menteeTemplate),
-      this._send(mentorEmail, mentorTemplate),
+    return this._send('SESSION_COMPLETED', [
+      [menteeEmail, menteeTemplate],
+      [mentorEmail, mentorTemplate],
     ]);
   }
 
@@ -332,7 +298,7 @@ class EmailService {
       console.error(`📧 [EmailService] Failed to generate invoice PDF for payment ${paymentId}:`, err.message);
     }
 
-    return this._send(menteeEmail, template);
+    return this._send('PAYMENT_RECEIPT', [[menteeEmail, template]]);
   }
 }
 

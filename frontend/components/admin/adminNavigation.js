@@ -8,7 +8,10 @@ import {
   Star,
   FileText,
   LifeBuoy,
+  Settings,
 } from "lucide-react";
+
+import { isAdministrator } from "../../lib/staffRoles";
 
 export const ADMIN_NAV_ITEMS = [
   {
@@ -30,7 +33,7 @@ export const ADMIN_NAV_ITEMS = [
   {
     href: "/admin/users",
     label: "Users",
-    description: "Search registered mentees & mentors, inspect profiles & toggle access",
+    description: "View and manage platform accounts",
     icon: Users,
     shortcut: "G U",
     key: "users",
@@ -83,6 +86,12 @@ export const ADMIN_NAV_ITEMS = [
     shortcut: "G S",
     key: "support",
   },
+  {
+    href: "/admin/settings",
+    label: "Settings",
+    icon: Settings,
+    key: "settings",
+  },
 ];
 
 export const normalizeAdminPath = (path) => {
@@ -93,3 +102,11 @@ export const normalizeAdminPath = (path) => {
   const normalized = path.endsWith("/") ? path.slice(0, -1) : path;
   return normalized || "/admin";
 };
+
+export function adminNavItems(role) {
+  if (role === "SUPPORT") return ADMIN_NAV_ITEMS.filter((item) => item.key === "support");
+  if (isAdministrator(role)) {
+    return ADMIN_NAV_ITEMS.filter((item) => item.key !== "settings" || role === "SUPER_ADMIN");
+  }
+  return [];
+}

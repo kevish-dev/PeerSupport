@@ -174,7 +174,7 @@ class PublicMentorController {
       const { mentorId } = req.params;
 
       const mentor = await prisma.mentorProfile.findUnique({
-        where: { id: mentorId, approvalStatus: 'APPROVED' },
+        where: { id: mentorId, approvalStatus: 'APPROVED', user: { role: 'MENTOR', isActive: true, deletedAt: null } },
         include: {
           user: {
             select: { name: true, email: true, profilePicture: true },
@@ -323,7 +323,7 @@ class PublicMentorController {
         limit = 10,
       } = req.query;
 
-      const where = { approvalStatus: 'APPROVED' };
+      const where = { approvalStatus: 'APPROVED', user: { role: 'MENTOR', isActive: true, deletedAt: null } };
 
       if (search) {
         where.OR = [

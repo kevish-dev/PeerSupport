@@ -4,6 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 import { LifeBuoy, Send } from "lucide-react";
 import { toast } from "sonner";
 import { adminApi } from "../../../lib/api";
+import { isAdministrator } from "../../../lib/staffRoles";
+import useAuthStore from "../../../store/useAuthStore";
 import {
   Badge,
   Button,
@@ -37,13 +39,26 @@ export default function AdminSupportPage() {
   const [loading, setLoading] = useState(true);
   const [status, setStatus] = useState("");
   const [activeId, setActiveId] = useState(null);
+  const [queue, setQueue] = useState("");
+  const [agents, setAgents] = useState([]);
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const role = useAuthStore((state) => state.user?.role);
+  const canReply = isAdministrator(role);
+
+  useEffect(() => {
+    adminApi.listSupportAgents().then(({ data }) => setAgents(data)).catch((error) => toast.error(error.message));
+  }, []);
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await adminApi.listTickets({ status: status || undefined, limit: 50 });
+      const res = await adminApi.listTickets({ status: status || undefined, queue: queue || undefined, page, limit: 20 });
       const list = res.data?.tickets || [];
       setTickets(list);
+      const availablePages = Math.max(1, res.data?.pagination?.totalPages ?? 1);
+      setTotalPages(availablePages);
+      if (page > availablePages) setPage(availablePages);
       setActiveId((current) =>
         current && list.some((t) => t.id === current) ? current : list[0]?.id ?? null
       );
@@ -52,7 +67,7 @@ export default function AdminSupportPage() {
     } finally {
       setLoading(false);
     }
-  }, [status]);
+  }, [status, queue, page]);
 
   useEffect(() => {
     load();
@@ -67,11 +82,18 @@ export default function AdminSupportPage() {
           Support
         </h1>
         <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
-          Reply to user tickets. Replying moves an open ticket into progress automatically.
+          {canReply ? "Assign, reply to, and resolve customer tickets." : "View and assign customer tickets."}
         </p>
       </header>
 
-      <Tabs tabs={TABS} value={status} onChange={setStatus} className="mb-6" />
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <Tabs tabs={TABS} value={status} onChange={(value) => { setPage(1); setStatus(value); }} />
+        <Select aria-label="Ticket queue" className="w-auto" value={queue} onChange={(e) => { setPage(1); setQueue(e.target.value); }}>
+          <option value="">All tickets</option>
+          <option value="unassigned">Unassigned</option>
+          {role === "SUPPORT" && <option value="mine">Assigned to me</option>}
+        </Select>
+      </div>
 
       {loading && (
         <div className="space-y-2">
@@ -109,23 +131,58 @@ export default function AdminSupportPage() {
                   {ticket.user?.name} · {ticket.category}
                 </p>
                 <p className="mt-0.5 text-[11px] text-gray-400">
-                  {formatDateTime(ticket.lastMessageAt)}
+                  {ticket.assignee?.name || "Unassigned"} · {formatDateTime(ticket.lastMessageAt)}
                 </p>
               </button>
             ))}
           </aside>
 
-          {active && <TicketPanel ticket={active} onUpdated={load} />}
+          {active && <TicketPanel key={active.id} ticket={active} agents={agents} canReply={canReply} onUpdated={load} />}
         </div>
+      )}
+      {totalPages > 1 && (
+        <nav aria-label="Ticket pages" className="mt-5 flex items-center gap-3">
+          <Button variant="secondary" size="sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</Button>
+          <span className="text-sm">Page {page} of {totalPages}</span>
+          <Button variant="secondary" size="sm" disabled={page >= totalPages} onClick={() => setPage(page + 1)}>Next</Button>
+        </nav>
       )}
     </div>
   );
 }
 
-function TicketPanel({ ticket, onUpdated }) {
+function TicketPanel({ ticket, agents, canReply, onUpdated }) {
   const [reply, setReply] = useState("");
   const [sending, setSending] = useState(false);
   const [updating, setUpdating] = useState(false);
+  const [history, setHistory] = useState(null);
+
+  async function assign(assigneeId) {
+    setUpdating(true);
+    try {
+      const { data } = await adminApi.assignTicket(ticket.id, assigneeId || null);
+      if (history) setHistory(data.ticket.assignmentHistory);
+      toast.success("Assignment saved");
+      await onUpdated();
+    } catch (error) {
+      toast.error(error.message);
+    } finally {
+      setUpdating(false);
+    }
+  }
+
+  async function toggleHistory() {
+    if (history) {
+      setHistory(null);
+      return;
+    }
+    try {
+      const { data } = await adminApi.getTicket(ticket.id);
+      setHistory(data.ticket.assignmentHistory);
+    } catch (error) {
+      toast.error(error.message);
+    }
+  }
 
   const handleReply = async () => {
     if (!reply.trim()) return;
@@ -164,7 +221,14 @@ function TicketPanel({ ticket, onUpdated }) {
             {ticket.user?.name} · {ticket.user?.email} · {ticket.category}
           </p>
         </div>
-        <Select
+        <div className="flex flex-wrap items-center gap-2">
+          <Select aria-label="Ticket assignee" value={ticket.assignee?.id ?? ""} disabled={updating}
+            className="w-auto min-w-[140px]" onChange={(e) => assign(e.target.value)}>
+            <option value="">Unassigned</option>
+            {agents.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+          </Select>
+        {canReply && <Select
+          aria-label="Ticket status"
           value={ticket.status}
           onChange={(e) => handleStatus(e.target.value)}
           disabled={updating}
@@ -174,7 +238,18 @@ function TicketPanel({ ticket, onUpdated }) {
           <option value="IN_PROGRESS">In progress</option>
           <option value="RESOLVED">Resolved</option>
           <option value="CLOSED">Closed</option>
-        </Select>
+          </Select>}
+        </div>
+      </div>
+      <div className="border-b border-gray-100 px-5 py-3 text-xs text-gray-700">
+        <button className="font-semibold underline" type="button" onClick={toggleHistory} aria-expanded={Boolean(history)}>Assignment history</button>
+        {history && (
+          history.length ? <ul className="mt-2 space-y-1">
+            {history.map((entry) => <li key={entry.id}>
+              {entry.actor ?? "Staff"} changed {entry.previousAssignee ?? "Unassigned"} to {entry.assignee ?? "Unassigned"} · {formatDateTime(entry.createdAt)}
+            </li>)}
+          </ul> : <p className="mt-2">No assignment changes yet.</p>
+        )}
       </div>
 
       <div className="max-h-[440px] flex-1 space-y-3 overflow-y-auto px-5 py-4">
@@ -203,7 +278,7 @@ function TicketPanel({ ticket, onUpdated }) {
         ))}
       </div>
 
-      <div className="border-t border-gray-100 p-4">
+      {canReply && <div className="border-t border-gray-100 p-4">
         {ticket.status === "CLOSED" ? (
           <p className="text-center text-xs text-gray-400">
             This ticket is closed. Reopen it above to continue the conversation.
@@ -225,7 +300,7 @@ function TicketPanel({ ticket, onUpdated }) {
             </Button>
           </div>
         )}
-      </div>
+      </div>}
     </Card>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { useMaintenanceStore } from "../../../store/useMaintenanceStore";
 import { useState, useEffect } from "react";
 import { v2Api, paymentApi, authApi } from "../../../lib/api";
 import { toast } from "sonner";
@@ -296,6 +297,7 @@ function SuccessModal({ booking, mentor, service, onClose }) {
 // ─── Main Wizard ─────────────────────────────────────────────────────────────
 
 export default function BookingWizard({ mentor, service, date, slot, onBack, onBookingComplete }) {
+  const maintenance = useMaintenanceStore((state) => state.status?.active);
   const [step, setStep] = useState(1);
   const [loading, setLoading] = useState(false);
   const [agreedToTerms, setAgreedToTerms] = useState(false);
@@ -382,8 +384,8 @@ export default function BookingWizard({ mentor, service, date, slot, onBack, onB
             });
             setSuccessData(booking);
             toast.success("Payment successful! 🎉");
-          } catch {
-            toast.error("Payment verification failed. Contact support.");
+          } catch (error) {
+            toast.error(error.status === 409 ? error.message : "Payment verification failed. Contact support.");
           }
         },
         modal: {
@@ -479,7 +481,7 @@ export default function BookingWizard({ mentor, service, date, slot, onBack, onB
             Continue <ArrowRight size={14} />
           </button>
         ) : (
-          <button onClick={handlePay} disabled={loading || !agreedToTerms}
+          <button onClick={handlePay} disabled={maintenance || loading || !agreedToTerms}
             className="flex items-center gap-2 rounded-full border-[3px] border-black bg-[#22C55E] px-6 py-2.5 text-sm font-bold text-white hover:-translate-y-0.5 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
             style={{ boxShadow: "3px 3px 0 0 #000" }}>
             {loading ? <Loader2 size={14} className="animate-spin" /> : <IndianRupee size={14} />}

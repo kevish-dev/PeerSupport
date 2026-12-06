@@ -53,7 +53,9 @@ npm run db:up
 
 # Backend API runs directly on your machine
 npm install
-npx prisma migrate deploy
+# For a new, empty local database, initialize the schema and record the additive migration
+npx prisma db push
+npx prisma migrate resolve --applied 20261206000000_staff_permissions_and_operations
 npm run db:seed    # Seeds the 6 fixed services
 npm run dev
 
@@ -65,6 +67,32 @@ npm run dev
 
 The API is intentionally not Dockerized. It connects to the PostgreSQL
 container through `localhost:5432`; Docker is used only for the local database.
+
+### Staff and maintenance setup
+
+Run migration commands from a clean checkout so Prisma only sees the migration files shipped with the project.
+
+For an existing deployment with Prisma migration history, apply the additive migration
+with `npx prisma migrate deploy`. If an existing database was initialized with
+`db push` and has no migration history, apply the migration SQL against the
+pre-upgrade schema and then record it with `prisma migrate resolve --applied`
+using the migration name above.
+
+Once the schema is upgraded, promote the first Super Admin from an existing
+active Admin account:
+
+```bash
+cd backend
+node scripts/bootstrap-super-admin.js existing-admin@example.com
+```
+
+Sign in again to manage user invitations and role changes under **Admin → Users**.
+**Admin → Settings** contains email routing and read-only maintenance. The worker
+uses the existing `SMTP_*` environment variables to deliver email invitations and
+notifications. During maintenance the API blocks new checkout and transactional
+edits while existing meetings, support, and outstanding payment checks continue.
+In **Admin → Payments**, use **Needs refund review** to find charges made for a
+booking that could no longer be confirmed. Refund those charges in Razorpay.
 
 Useful database commands:
 

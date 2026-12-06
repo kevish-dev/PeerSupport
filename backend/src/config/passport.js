@@ -5,6 +5,7 @@ import bcrypt from 'bcryptjs';
 import { prisma } from './database.js';
 import emailService from '../services/EmailService.js';
 import { toFullSizeGooglePhoto } from '../utils/avatarUrl.js';
+import { getMaintenanceStatus } from '../services/MaintenanceService.js';
 
 // Serialize user for session
 passport.serializeUser((user, done) => {
@@ -35,7 +36,7 @@ passport.use(
           where: { email: email.toLowerCase() },
         });
 
-        if (!user) {
+        if (!user?.isActive || user.deletedAt) {
           return done(null, false, { message: 'Invalid email or password' });
         }
 
@@ -79,7 +80,7 @@ passport.use(
             const decodedState = Buffer.from(req.query.state, 'base64').toString('utf8');
             const stateObj = JSON.parse(decodedState);
             mode = stateObj.mode || 'login';
-            role = stateObj.role || 'MENTEE';
+            role = stateObj.role === 'MENTOR' ? 'MENTOR' : 'MENTEE';
           } catch (e) {
             console.error('Failed to parse state:', e);
           }
@@ -95,7 +96,7 @@ passport.use(
         });
 
         if (user) {
-          // User exists, return user
+          if (user.deletedAt || !user.isActive) return done(null, false, { message: 'account_inactive' });
           return done(null, user);
         }
 
@@ -104,6 +105,10 @@ passport.use(
           return done(null, false, {
             message: 'account_not_found',
           });
+        }
+
+        if ((await getMaintenanceStatus()).active) {
+          return done(null, false, { message: 'maintenance' });
         }
 
         // Check if email already exists with local provider

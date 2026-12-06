@@ -3,6 +3,8 @@ import jwt from 'jsonwebtoken';
 import { z } from 'zod';
 import { prisma } from '../config/database.js';
 import emailService from './EmailService.js';
+import { ADMIN_ROLES, STAFF_ROLES } from '../utils/staffRoles.js';
+import { operationError } from '../utils/operationError.js';
 import { registerSchema, loginSchema, changePasswordSchema } from '../validators/auth.validator.js';
 
 const selectRoleSchema = z.object({
@@ -16,7 +18,7 @@ export const mapUserWithOnboardingState = (user) => {
   const onboardingCompleted =
     (user.role === 'MENTEE' && hasMenteeProfile) ||
     (user.role === 'MENTOR' && hasMentorProfile) ||
-    user.role === 'ADMIN';
+    STAFF_ROLES.includes(user.role);
 
   return {
     id: user.id,
@@ -84,7 +86,9 @@ class AuthService {
       return '/mentee/dashboard';
     }
 
-    if (user.role === 'ADMIN') {
+    if (user.role === 'SUPPORT') return '/admin/support';
+
+    if (ADMIN_ROLES.includes(user.role)) {
       return '/admin/dashboard';
     }
 
@@ -176,7 +180,7 @@ class AuthService {
       },
     });
 
-    if (!user) {
+    if (!user?.isActive || user.deletedAt) {
       throw new Error('Invalid email or password');
     }
 
@@ -214,7 +218,8 @@ class AuthService {
         _count: { select: { menteeBookings: true } },
       },
     });
-    if (!currentUser) throw new Error('User not found');
+    if (!currentUser) throw operationError(404, 'User not found');
+    if (STAFF_ROLES.includes(currentUser.role)) throw operationError(403, 'Only a Super Admin can change staff roles');
 
     // Role selection belongs to onboarding. Allowing it after profile or
     // booking creation leaves orphaned records and used to make stale tokens
@@ -229,7 +234,7 @@ class AuthService {
     }
 
     const updatedUser = await prisma.user.update({
-      where: { id: userId },
+      where: { id: userId, role: currentUser.role, isActive: true, deletedAt: null },
       data: {
         role,
       },

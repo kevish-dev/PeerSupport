@@ -22,6 +22,7 @@ import { emitSlotUpdate } from '../../config/socket.js';
 import { ACTIVE_STATUSES } from '../../utils/bookingStateMachine.js';
 import { calculatePlatformFee, calculateMentorEarning } from '../../utils/financialCalculator.js';
 import cancellationService from '../CancellationService.js';
+import { assertCheckoutAvailable } from '../MaintenanceService.js';
 
 const createServiceError = (statusCode, message) => {
   const error = new Error(message);
@@ -133,7 +134,7 @@ class BookingServiceV2 {
 
     // Prevent self-booking
     const mentorProfile = await prisma.mentorProfile.findUnique({
-      where: { id: data.mentorProfileId },
+      where: { id: data.mentorProfileId, user: { role: 'MENTOR', isActive: true, deletedAt: null } },
       select: { userId: true, approvalStatus: true, isVerified: true },
     });
     if (!mentorProfile || mentorProfile.approvalStatus !== 'APPROVED' || !mentorProfile.isVerified) {
@@ -194,6 +195,7 @@ class BookingServiceV2 {
 
     let razorpayOrder;
     try {
+      await assertCheckoutAvailable();
       razorpayOrder = await razorpayInstance.orders.create({
         amount: amountInPaise,
         currency: payment.currency || 'INR',
@@ -229,6 +231,7 @@ class BookingServiceV2 {
         action: 'released',
       });
 
+      if (err.statusCode === 503) throw err;
       throw createServiceError(502, 'Failed to create payment order');
     }
 

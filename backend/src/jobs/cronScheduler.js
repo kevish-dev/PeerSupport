@@ -11,6 +11,9 @@
 import { prisma } from '../config/database.js';
 import walletService from '../services/WalletService.js';
 import emailService from '../services/EmailService.js';
+import notifications from '../services/NotificationService.js';
+import payments from '../services/PaymentService.js';
+import { sendScheduledMaintenanceNotices } from '../services/MaintenanceService.js';
 import { emitSlotUpdate } from '../config/socket.js';
 import { utcToIst } from '../utils/timezoneUtils.js';
 
@@ -54,7 +57,25 @@ class CronScheduler {
       setInterval(() => this._sendSessionReminders(), INTERVALS.REMINDERS)
     );
 
+    this._timers.push(setInterval(() => this._runOperations(), 30_000));
+    this._timers.push(setInterval(() => payments.reconcileRecentOrders()
+      .catch((error) => console.error('[Cron] payment reconciliation error:', error.message)), 60_000));
+    void this._runOperations();
+
     console.log('⏰ Cron jobs registered: auto-complete, no-show-check, payment-expiry, reminders');
+  }
+
+  async _runOperations() {
+    if (this._operationsRunning) return;
+    this._operationsRunning = true;
+    try {
+      await sendScheduledMaintenanceNotices();
+      await notifications.deliverPending();
+    } catch (error) {
+      console.error('[Cron] operations error:', error.message);
+    } finally {
+      this._operationsRunning = false;
+    }
   }
 
   /**
@@ -220,10 +241,18 @@ class CronScheduler {
           createdAt: { lt: cutoff },
           payment: { paymentStatus: 'PENDING' },
         },
-        select: { id: true, mentorProfileId: true, mentorServiceId: true, startTime: true, endTime: true, payment: { select: { id: true } } },
+        select: { id: true, mentorProfileId: true, mentorServiceId: true, startTime: true, endTime: true, payment: { select: { id: true, razorpayOrderId: true } } },
       });
 
       for (const booking of stale) {
+        if (booking.payment.razorpayOrderId) {
+          try {
+            await payments.reconcileOrder(booking.payment.razorpayOrderId);
+          } catch (error) {
+            console.error('[Cron] checkout expiry deferred until provider check succeeds:', error.message);
+            continue;
+          }
+        }
         const updated = await prisma.$transaction(async (tx) => {
           const bookingResult = await tx.booking.updateMany({
             where: { id: booking.id, status: 'PAYMENT_PENDING' },

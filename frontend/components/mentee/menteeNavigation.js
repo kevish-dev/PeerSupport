@@ -1,3 +1,5 @@
+import { isStaff, staffHome } from "../../lib/staffRoles";
+
 export const MENTEE_NAV_ITEMS = [
   { label: "Home", href: "/mentee/dashboard" },
   { label: "My Sessions", href: "/mentee/sessions" },
@@ -25,8 +27,8 @@ export const getWorkspaceRouteByRole = (role) => {
     return "/mentee/dashboard";
   }
 
-  if (role === "ADMIN") {
-    return "/admin/dashboard";
+  if (isStaff(role)) {
+    return staffHome(role);
   }
 
   return "/auth?mode=login";

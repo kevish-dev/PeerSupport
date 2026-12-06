@@ -4,7 +4,12 @@ import { useEffect, useState, useCallback } from "react";
 import { toast } from "sonner";
 import { adminApi } from "../../../lib/api";
 
-const ROLES = ["", "MENTOR", "MENTEE", "ADMIN"];
+import { ROLE_LABELS, isStaff } from "../../../lib/staffRoles";
+import useAuthStore from "../../../store/useAuthStore";
+import { useMaintenanceStore } from "../../../store/useMaintenanceStore";
+import { Button, Field, Input, Modal, Select } from "../../../components/ui/kit";
+
+const ROLES = Object.keys(ROLE_LABELS);
 
 const formatDate = (v) => {
   if (!v) return "-";
@@ -24,7 +29,10 @@ export default function AdminUsersPage() {
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("");
   const [activeFilter, setActiveFilter] = useState("");
-  const [mutatingId, setMutatingId] = useState("");
+  const [dialog, setDialog] = useState(null);
+  const currentUser = useAuthStore((state) => state.user);
+  const maintenance = useMaintenanceStore((state) => state.status?.active);
+  const canManage = currentUser?.role === "SUPER_ADMIN" && !maintenance;
 
   const loadUsers = useCallback(async (page = 1) => {
     setLoading(true);
@@ -49,25 +57,15 @@ export default function AdminUsersPage() {
     loadUsers(1);
   }, [loadUsers]);
 
-  const handleToggleActive = async (userId, currentActive) => {
-    setMutatingId(userId);
-    try {
-      await adminApi.toggleUserActive(userId, { isActive: !currentActive });
-      toast.success(`User ${currentActive ? "deactivated" : "reactivated"}`);
-      loadUsers(pagination.page);
-    } catch (err) {
-      toast.error(err.message || "Failed to update user");
-    } finally {
-      setMutatingId("");
-    }
-  };
-
   return (
     <div className="mx-auto max-w-6xl space-y-8">
       {/* Header */}
-      <header>
+      <header className="flex flex-wrap items-center justify-between gap-4">
+        <div>
         <h1 className="text-3xl font-bold tracking-tight text-zinc-900 dark:text-white">Users</h1>
-        <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">Search, filter, and manage all registered users.</p>
+        <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">Search and filter platform accounts.</p>
+        </div>
+        {canManage && <Button onClick={() => setDialog({})}>Invite user</Button>}
       </header>
 
       {/* Filters */}
@@ -85,8 +83,8 @@ export default function AdminUsersPage() {
           className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#0a0a0a] px-4 py-2.5 text-sm text-zinc-900 dark:text-white outline-none focus:border-indigo-500 transition-colors shadow-xs cursor-pointer"
         >
           <option value="">All Roles</option>
-          {ROLES.filter(Boolean).map((r) => (
-            <option key={r} value={r}>{r}</option>
+          {ROLES.map((r) => (
+            <option key={r} value={r}>{ROLE_LABELS[r]}</option>
           ))}
         </select>
         <select
@@ -134,33 +132,25 @@ export default function AdminUsersPage() {
                     </td>
                     <td className="px-6 py-4">
                       <span className={`inline-block rounded-full border px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${ROLE_COLORS[u.role] || "border-zinc-300 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400 bg-zinc-100 dark:bg-zinc-900/50"}`}>
-                        {u.role}
+                        {ROLE_LABELS[u.role]}
                       </span>
-                      {!u.hasProfile && u.role !== "ADMIN" && (
+                      {!u.hasProfile && !isStaff(u.role) && (
                         <p className="mt-1.5 text-[10px] text-amber-600 dark:text-amber-500/80">Incomplete Profile</p>
                       )}
                     </td>
                     <td className="px-6 py-4">
                       <span className={`inline-block rounded-full border px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${u.isActive ? "border-emerald-900/50 bg-emerald-950/20 text-emerald-600 dark:text-emerald-400" : "border-red-900/50 bg-red-950/20 text-red-600 dark:text-red-400"}`}>
-                        {u.isActive ? "Active" : "Inactive"}
+                        {u.isActive ? u.invitationExpiresAt ? "Invited" : "Active" : "Inactive"}
                       </span>
                     </td>
                     <td className="px-6 py-4 text-xs text-zinc-500 dark:text-zinc-400">
                       {formatDate(u.createdAt)}
                     </td>
                     <td className="px-6 py-4 text-right">
-                      {u.role !== "ADMIN" && (
-                        <button
-                          onClick={() => handleToggleActive(u.id, u.isActive)}
-                          disabled={mutatingId === u.id}
-                          className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer ${
-                            u.isActive
-                              ? "text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30"
-                              : "text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30"
-                          }`}
-                        >
-                          {mutatingId === u.id ? "..." : u.isActive ? "Deactivate" : "Reactivate"}
-                        </button>
+                      {canManage && (
+                        <Button variant="secondary" size="sm" onClick={() => setDialog(u)}>
+                          Manage
+                        </Button>
                       )}
                     </td>
                   </tr>
@@ -193,6 +183,98 @@ export default function AdminUsersPage() {
           </div>
         )}
       </section>
+      {dialog && (
+        <AccountDialog
+          account={dialog}
+          ownAccount={dialog.id === currentUser?.id}
+          onClose={() => setDialog(null)}
+          onSaved={(created) => {
+            setDialog(null);
+            void loadUsers(created || users.length === 1 ? 1 : pagination.page);
+          }}
+        />
+      )}
     </div>
+  );
+}
+
+
+function AccountDialog({ account, ownAccount, onClose, onSaved }) {
+  const editing = Boolean(account.id);
+  const [name, setName] = useState(account.name || "");
+  const [email, setEmail] = useState(account.email || "");
+  const [role, setRole] = useState(account.role || "SUPPORT");
+  const [active, setActive] = useState(account.isActive ?? true);
+  const [removing, setRemoving] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  async function save(action) {
+    setSaving(true);
+    setError("");
+    try {
+      if (action === "delete") {
+        await adminApi.deleteUser(account.id);
+        toast.success("Account deleted");
+      } else if (action === "invite-again") {
+        await adminApi.resendInvitation(account.id);
+        toast.success("New invitation queued");
+      } else if (editing) {
+        await adminApi.updateUser(account.id, { name, role, isActive: active });
+        toast.success("Account updated");
+      } else {
+        await adminApi.inviteUser({ name, email, role });
+        toast.success("Account created and invitation queued");
+      }
+      onSaved(!editing);
+    } catch (error) {
+      setError(error.message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Modal open onClose={saving ? undefined : onClose} title={editing ? "Manage account" : "Invite user"}>
+      {removing ? (
+        <div className="space-y-4">
+          <p className="text-sm text-gray-700">Delete {account.name}’s account? This removes their access and preserves their booking and payment history.</p>
+          {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+          <div className="flex gap-2">
+            <Button variant="danger" loading={saving} onClick={() => save("delete")}>Delete account</Button>
+            <Button variant="secondary" disabled={saving} onClick={() => setRemoving(false)}>Cancel</Button>
+          </div>
+        </div>
+      ) : (
+        <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); void save("save"); }}>
+          <Field label="Name" required>
+            <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={120} required />
+          </Field>
+          <Field label="Email">
+            <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} readOnly={editing} required />
+          </Field>
+          <Field label="Role">
+            <Select value={role} onChange={(e) => setRole(e.target.value)} disabled={ownAccount}>
+              {ROLES.map((value) => <option key={value} value={value}>{ROLE_LABELS[value]}</option>)}
+            </Select>
+          </Field>
+          {editing && !ownAccount && <Field label="Access">
+            <Select value={String(active)} onChange={(e) => setActive(e.target.value === "true")}>
+              <option value="true">Active</option><option value="false">Inactive</option>
+            </Select>
+          </Field>}
+          {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" loading={saving}>{editing ? "Save changes" : "Send invitation"}</Button>
+            {account.invitationExpiresAt && account.isActive && (
+              <Button type="button" variant="secondary" disabled={saving} onClick={() => save("invite-again")}>Resend invitation</Button>
+            )}
+            {editing && !ownAccount && (
+              <Button type="button" variant="danger" disabled={saving} onClick={() => { setError(""); setRemoving(true); }}>Delete account</Button>
+            )}
+          </div>
+        </form>
+      )}
+    </Modal>
   );
 }

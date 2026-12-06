@@ -1,7 +1,10 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import useAuthStore from "../../store/useAuthStore";
+import { isAdministrator, isStaff, staffHome } from "../../lib/staffRoles";
+import { adminNavItems } from "../../components/admin/adminNavigation";
 import useAdminTheme from "../../store/useAdminTheme";
 import AdminThemeToggle from "../../components/admin/AdminThemeToggle";
 import AdminFloatingNav from "../../components/admin/AdminFloatingNav";
@@ -10,6 +13,21 @@ import AdminShortcutsModal from "../../components/admin/AdminShortcutsModal";
 
 export default function AdminLayout({ children }) {
   const router = useRouter();
+  const pathname = usePathname();
+  const { user, hasCheckedSession, fetchCurrentUser } = useAuthStore();
+  const role = user?.role;
+  const allowed = adminNavItems(role).some(({ href }) => pathname === href || pathname.startsWith(`${href}/`));
+
+  useEffect(() => {
+    if (!hasCheckedSession) void fetchCurrentUser();
+  }, [hasCheckedSession, fetchCurrentUser]);
+
+  useEffect(() => {
+    if (!hasCheckedSession || allowed) return;
+    if (!user) router.replace("/auth?mode=login");
+    else if (isStaff(role)) router.replace(staffHome(role));
+    else router.replace(user.onboardingCompleted ? `/${role.toLowerCase()}/dashboard` : "/onboarding");
+  }, [allowed, hasCheckedSession, role, router, user]);
   const { theme, initializeTheme, toggleTheme } = useAdminTheme();
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
   const [isShortcutsOpen, setIsShortcutsOpen] = useState(false);
@@ -23,6 +41,7 @@ export default function AdminLayout({ children }) {
 
   // Global Keyboard Shortcuts Listener
   useEffect(() => {
+    if (!allowed || !isAdministrator(role)) return;
     const handleKeyDown = (e) => {
       // Ignore if typing inside an editable field
       const activeElement = document.activeElement;
@@ -112,7 +131,9 @@ export default function AdminLayout({ children }) {
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [router, toggleTheme]);
+  }, [allowed, role, router, toggleTheme]);
+
+  if (!hasCheckedSession || !allowed) return null;
 
   return (
     <div
@@ -132,17 +153,17 @@ export default function AdminLayout({ children }) {
       <AdminFloatingNav />
 
       {/* Global Command Palette */}
-      <AdminCommandPalette
+      {isAdministrator(role) && <AdminCommandPalette
         isOpen={isCommandPaletteOpen}
         onClose={() => setIsCommandPaletteOpen(false)}
         onOpenShortcuts={() => setIsShortcutsOpen(true)}
-      />
+      />}
 
       {/* Keyboard Shortcuts Cheat Sheet Modal */}
-      <AdminShortcutsModal
+      {isAdministrator(role) && <AdminShortcutsModal
         isOpen={isShortcutsOpen}
         onClose={() => setIsShortcutsOpen(false)}
-      />
+      />}
     </div>
   );
 }

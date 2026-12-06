@@ -6,6 +6,6 @@ const router = Router();
 
 // Mentee profiles include sensitive personal information and are visible only
 // to an admin or a mentor with a booking relationship to that mentee.
-router.get('/:menteeId', authenticateJWT, authorizeRoles('MENTOR', 'ADMIN'), publicMenteeController.getMenteeProfile);
+router.get('/:menteeId', authenticateJWT, authorizeRoles('MENTOR', 'ADMIN', 'SUPER_ADMIN'), publicMenteeController.getMenteeProfile);
 
 export default router;

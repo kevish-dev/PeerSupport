@@ -23,7 +23,7 @@ class PublicMenteeService {
       throw createServiceError(404, 'Mentee profile not set up yet');
     }
 
-    if (requester.role !== 'ADMIN') {
+    if (!['ADMIN', 'SUPER_ADMIN'].includes(requester.role)) {
       const hasBookingRelationship = await prisma.booking.findFirst({
         where: {
           menteeId,
