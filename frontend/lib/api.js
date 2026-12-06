@@ -193,8 +193,8 @@ export const bookingApi = {
   },
   /**
    * Initiate a booking with payment (unified flow).
-   * Creates PENDING booking + payment + Razorpay order in one call.
-   * Returns { booking, order } — order has everything needed to open Razorpay checkout.
+   * Creates the pending booking and its Cashfree checkout session.
+   * Returns { booking, order } — the order contains the Cashfree checkout session.
    */
   initiate(data) {
     return apiRequest('/bookings', { method: 'POST', body: data });
@@ -212,6 +212,12 @@ export const bookingApi = {
 // ─── Payment APIs (Razorpay) ─────────────────────────────────────────────────
 
 export const paymentApi = {
+  checkoutStatus(bookingId) {
+    return apiRequest(`/payments/checkout/${encodeURIComponent(bookingId)}`, { cache: "no-store" });
+  },
+  resumeCheckout(bookingId) {
+    return apiRequest(`/payments/checkout/${encodeURIComponent(bookingId)}/resume`, { method: "POST" });
+  },
   /** Verify Razorpay payment after checkout */
   verify(data) {
     return apiRequest('/payments/verify', { method: 'POST', body: data });
@@ -492,6 +498,11 @@ export const walletApi = {
 // ─── Payout APIs ─────────────────────────────────────────────────────────────
 
 export const payoutApi = {
+  linkBeneficiary(mentorProfileId, beneficiaryId) {
+    return apiRequest(`/payouts/admin/beneficiaries/${encodeURIComponent(mentorProfileId)}`, {
+      method: "PUT", body: { beneficiaryId },
+    });
+  },
   /** Mentor: request a payout from available balance */
   request(data) {
     return apiRequest('/payouts', { method: 'POST', body: data });
@@ -724,6 +735,17 @@ export const adminApi = {
   },
   assignTicket(id, assigneeId) {
     return apiRequest(`/admin/support/tickets/${id}/assignee`, { method: 'PATCH', body: { assigneeId } });
+  },
+
+  listStaffAudit(filters = {}) {
+    return apiRequest(`/admin/audit-log${qs(filters)}`, { cache: 'no-store' });
+  },
+
+  getMentorVerificationSettings() {
+    return apiRequest('/admin/settings/mentor-verification', { cache: 'no-store' });
+  },
+  setMentorAutoApproval(autoApproveNewMentors) {
+    return apiRequest('/admin/settings/mentor-verification', { method: 'PUT', body: { autoApproveNewMentors } });
   },
 
   listEmailRules() {

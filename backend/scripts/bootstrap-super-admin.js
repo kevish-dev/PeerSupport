@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import { prisma } from '../src/config/database.js';
+import { recordStaffAudit } from '../src/services/StaffAuditService.js';
 
 const email = process.argv[2]?.trim().toLowerCase();
 try {
@@ -18,8 +19,8 @@ try {
     if (existing) throw new Error('A Super Admin already exists. Use the admin workspace to manage roles.');
     await tx.user.update({ where: { id: user.id, role: 'ADMIN', isActive: true, deletedAt: null },
       data: { role: 'SUPER_ADMIN', isVerified: true } });
-    await tx.adminAuditLog.create({
-      data: { actorId: user.id, action: 'SUPER_ADMIN_BOOTSTRAPPED', targetId: user.id, details: {} },
+    await recordStaffAudit(tx, user.id, {
+      action: 'SUPER_ADMIN_BOOTSTRAPPED', targetType: 'User', targetId: user.id,
     });
   }, { isolationLevel: 'Serializable' });
   console.log('The Super Admin account is ready.');

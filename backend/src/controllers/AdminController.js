@@ -206,7 +206,7 @@ class AdminController {
     return respondJson(res, {
       action: () => {
         const { callId } = callIdParamSchema.parse({ callId: req.params.callId });
-        return mentorVerificationService.rescheduleCall(rescheduleCallSchema.parse({ callId, ...req.body }));
+        return mentorVerificationService.rescheduleCall(rescheduleCallSchema.parse({ ...req.body, callId }));
       },
     });
   }

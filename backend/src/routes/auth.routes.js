@@ -3,6 +3,7 @@ import passport from 'passport';
 import authController from '../controllers/AuthController.js';
 import operations from '../controllers/OperationsController.js';
 import { authenticateJWT } from '../middleware/auth.js';
+import { auditStaffAction } from '../middleware/staffAudit.js';
 
 const router = express.Router();
 
@@ -55,10 +56,13 @@ router.get('/google/failure', (req, res) => {
   });
 });
 
-router.post('/change-password', authenticateJWT, authController.changePassword);
+router.post('/change-password', authenticateJWT,
+  auditStaffAction('STAFF_PASSWORD_CHANGED', 'User', { ownAccount: true }), authController.changePassword);
 
-router.put('/update-profile', authenticateJWT, authController.updateProfile);
+router.put('/update-profile', authenticateJWT,
+  auditStaffAction('STAFF_PROFILE_UPDATED', 'User', { ownAccount: true }), authController.updateProfile);
 
-router.post('/logout', authenticateJWT, authController.logout);
+router.post('/logout', authenticateJWT,
+  auditStaffAction('STAFF_SIGNED_OUT', 'User', { ownAccount: true }), authController.logout);
 
 export default router;

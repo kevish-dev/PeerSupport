@@ -6,7 +6,8 @@
  */
 
 import { prisma } from '../config/database.js';
-import walletService from './WalletService.js';
+import { reserveCashfreePayout, rejectCashfreePayout } from './cashfree/payouts.js';
+import { requireCashfree } from '../config/cashfree.js';
 
 const createServiceError = (statusCode, message) => {
   const error = new Error(message);
@@ -18,72 +19,8 @@ class PayoutService {
   /**
    * Mentor requests a payout from their available balance.
    */
-  async requestPayout(userId, { amount } = {}) {
-    const profile = await prisma.mentorProfile.findUnique({
-      where: { userId },
-      select: { id: true },
-    });
-
-    if (!profile) throw createServiceError(404, 'Mentor profile not found');
-
-    const wallet = await walletService.getOrCreateWallet(profile.id);
-
-    if (!amount || amount <= 0) {
-      throw createServiceError(400, 'Payout amount must be positive');
-    }
-
-    if (amount > wallet.availableBalance) {
-      throw createServiceError(400, `Insufficient available balance. Available: ₹${wallet.availableBalance.toFixed(2)}`);
-    }
-
-    // Check for existing pending payout
-    const existingPayout = await prisma.payout.findFirst({
-      where: {
-        mentorProfileId: profile.id,
-        status: { in: ['REQUESTED', 'APPROVED', 'PROCESSING'] },
-      },
-    });
-
-    if (existingPayout) {
-      throw createServiceError(400, 'You already have a pending payout request. Wait for it to complete.');
-    }
-
-    // Create payout + debit wallet in transaction
-    const payout = await prisma.$transaction(async (tx) => {
-      // Debit available balance
-      await tx.mentorWallet.update({
-        where: { id: wallet.id },
-        data: {
-          availableBalance: { decrement: amount },
-          withdrawnBalance: { increment: amount },
-        },
-      });
-
-      // Create ledger entry
-      await tx.walletTransaction.create({
-        data: {
-          walletId: wallet.id,
-          type: 'PAYOUT',
-          amount: -amount,
-          description: `Payout request - ₹${amount.toFixed(2)}`,
-          balanceBefore: wallet.availableBalance,
-          balanceAfter: wallet.availableBalance - amount,
-        },
-      });
-
-      // Create payout record
-      return tx.payout.create({
-        data: {
-          mentorProfileId: profile.id,
-          amount,
-          platformFee: 0, // Fee already deducted at earning time
-          netAmount: amount,
-          status: 'REQUESTED',
-        },
-      });
-    });
-
-    return this._mapPayout(payout);
+  async requestPayout(userId, payload) {
+    return this._mapPayout(await reserveCashfreePayout(userId, payload));
   }
 
   /**
@@ -100,15 +37,17 @@ class PayoutService {
       throw createServiceError(400, `Cannot approve payout with status: ${payout.status}`);
     }
 
-    const updated = await prisma.payout.update({
-      where: { id: payoutId },
+    if (payout.cashfreeTransferId) requireCashfree('payout');
+    const updated = await prisma.payout.updateMany({
+      where: { id: payoutId, status: 'REQUESTED' },
       data: {
         status: 'APPROVED',
         approvedAt: new Date(),
       },
     });
 
-    return this._mapPayout(updated);
+    if (!updated.count) throw createServiceError(409, 'Payout status changed. Refresh and try again.');
+    return this._mapPayout(await prisma.payout.findUnique({ where: { id: payoutId } }));
   }
 
   /**
@@ -121,6 +60,7 @@ class PayoutService {
 
     if (!payout) throw createServiceError(404, 'Payout not found');
 
+    if (payout.cashfreeTransferId) throw createServiceError(409, 'Cashfree confirms completion for this withdrawal');
     if (!['APPROVED', 'PROCESSING'].includes(payout.status)) {
       throw createServiceError(400, `Cannot complete payout with status: ${payout.status}`);
     }
@@ -148,6 +88,7 @@ class PayoutService {
 
     if (!payout) throw createServiceError(404, 'Payout not found');
 
+    if (payout.cashfreeTransferId) return this._mapPayout(await rejectCashfreePayout(payoutId, failedReason));
     if (!['REQUESTED', 'APPROVED', 'PROCESSING'].includes(payout.status)) {
       throw createServiceError(400, `Cannot fail payout with status: ${payout.status}`);
     }
@@ -269,6 +210,9 @@ class PayoutService {
       netAmount: p.netAmount,
       status: p.status,
       payoutMethod: p.payoutMethod,
+      provider: p.cashfreeTransferId ? 'CASHFREE' : null,
+      providerStatus: p.cashfreeStatus,
+      transferId: p.cashfreeTransferId,
       transactionRef: p.transactionRef,
       requestedAt: p.requestedAt,
       approvedAt: p.approvedAt,

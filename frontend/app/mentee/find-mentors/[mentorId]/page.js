@@ -144,7 +144,6 @@ export default function MentorProfilePage() {
 
   return (
     <div className="h-full overflow-y-auto">
-      <script src="https://checkout.razorpay.com/v1/checkout.js" async />
       <div className="mx-auto max-w-7xl px-3.5 sm:px-6 py-4 sm:py-6">
 
         {/* ── Back Button ── */}

@@ -8,6 +8,7 @@
 import { Router } from 'express';
 import { authenticateJWT } from '../middleware/auth.js';
 import contentController from '../controllers/ContentController.js';
+import { auditStaffAction } from '../middleware/staffAudit.js';
 
 const router = Router();
 
@@ -22,9 +23,11 @@ router.get('/testimonials', contentController.listTestimonials);
 
 // ─── Support tickets (authenticated) ─────────────────────────────────────────
 
-router.post('/support/tickets', authenticateJWT, contentController.createTicket);
+router.post('/support/tickets', authenticateJWT,
+  auditStaffAction('TICKET_OPENED', 'Support ticket', { resultKey: 'ticket' }), contentController.createTicket);
 router.get('/support/tickets', authenticateJWT, contentController.listMyTickets);
 router.get('/support/tickets/:id', authenticateJWT, contentController.getTicket);
-router.post('/support/tickets/:id/reply', authenticateJWT, contentController.replyToTicket);
+router.post('/support/tickets/:id/reply', authenticateJWT,
+  auditStaffAction('TICKET_REPLIED', 'Support ticket', { idParam: 'id' }), contentController.replyToTicket);
 
 export default router;

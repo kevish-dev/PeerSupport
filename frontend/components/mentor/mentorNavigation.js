@@ -33,7 +33,7 @@ export const getMentorApprovalMeta = (user) => {
       badgeClassName: "bg-[#c6f6d5] text-[#0f3e22]",
       title: "Mentor Access Active",
       description:
-        "Admin has approved your mentor account. You now have access to bookings, services, and payment tools.",
+        "Your mentor account is approved. You now have access to bookings, services, and payment tools.",
     };
   }
 

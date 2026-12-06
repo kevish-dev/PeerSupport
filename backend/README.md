@@ -87,7 +87,18 @@ node scripts/bootstrap-super-admin.js existing-admin@example.com
 ```
 
 Sign in again to manage user invitations and role changes under **Admin → Users**.
-**Admin → Settings** contains email routing and read-only maintenance. The worker
+**Admin → Settings** contains email routing and read-only maintenance. Under
+**Mentor verification**, Super Admins can enable automatic approval for new
+mentor accounts. The setting is off by default. Onboarding still applies, and
+mentors who already have an account keep their existing approval status.
+
+**Admin → Settings → Activity log** shows staff account events and operational
+changes. Super Admins can filter by role, outcome, date, or record ID. New audit
+records capture the staff role at the time of the action. Logs include useful
+status changes and record IDs while omitting credentials, ticket messages, and
+payment references.
+
+The email worker
 uses the existing `SMTP_*` environment variables to deliver email invitations and
 notifications. During maintenance the API blocks new checkout and transactional
 edits while existing meetings, support, and outstanding payment checks continue.

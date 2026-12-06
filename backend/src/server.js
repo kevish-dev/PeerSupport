@@ -13,6 +13,7 @@ import { connectDatabase } from "./config/database.js";
 import { initSocket } from "./config/socket.js";
 import routes from "./routes/index.routes.js";
 import cronScheduler from "./jobs/cronScheduler.js";
+import { receiveCashfreeWebhook } from "./services/cashfree/worker.js";
 
 export const app = express();
 const httpServer = createServer(app);
@@ -25,6 +26,9 @@ app.use(
     credentials: true,
   }),
 );
+const webhookBody = express.raw({ type: "application/json", limit: "256kb" });
+app.post("/api/payments/cashfree/webhook", webhookBody, receiveCashfreeWebhook("pg"));
+app.post("/api/payouts/cashfree/webhook", webhookBody, receiveCashfreeWebhook("payout"));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(
@@ -73,7 +77,7 @@ app.use((err, req, res, next) => {
     status: err.status,
     timestamp: new Date().toISOString(),
   });
-  res.status(err.status || 500).json({
+  res.status(err.statusCode || err.status || 500).json({
     success: false,
     message: err.message || "Internal server error",
   });

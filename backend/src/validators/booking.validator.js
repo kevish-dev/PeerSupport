@@ -10,6 +10,7 @@ import { z } from 'zod';
  *   - start/end time (ISO strings)
  */
 export const createBookingSchema = z.object({
+  checkoutRequestId: z.uuid().optional(),
   mentorProfileId: z.string().uuid('Invalid mentor profile ID'),
   mentorServiceId: z.string().uuid('Invalid service ID'),
   startTime: z.string().datetime({ message: 'Start time must be an ISO datetime' }),

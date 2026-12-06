@@ -15,12 +15,13 @@ import { generateInvoiceBuffer } from '../utils/invoiceGenerator.js';
 import { generateSessionIcs, icsAttachment } from '../utils/icsGenerator.js';
 
 class EmailService {
-  async _send(event, participants) {
+  async _send(event, participants, db) {
     try {
       await notifications.enqueue(event, {
         participants: participants.map(([email, message]) => ({ email, message })),
-      });
+      }, db);
     } catch (error) {
+      if (db) throw error;
       console.error(`[EmailService] Could not queue ${event}:`, error.message);
     }
   }
@@ -61,7 +62,7 @@ class EmailService {
     amount,
     bookingId,
     meetingLink,
-  }) {
+  }, db) {
     const template = bookingConfirmedMenteeEmail({
       menteeName,
       mentorName,
@@ -85,7 +86,7 @@ class EmailService {
     return this._send('BOOKING_CONFIRMED', [[menteeEmail, {
       ...template,
       attachments: [icsAttachment(invite, 'peersupport-session.ics')],
-    }]]);
+    }]], db);
   }
 
   /**
@@ -103,7 +104,7 @@ class EmailService {
     purposeOfCall,
     bookingId,
     meetingLink,
-  }) {
+  }, db) {
     const template = newBookingMentorEmail({
       mentorName,
       menteeName,
@@ -129,7 +130,7 @@ class EmailService {
     return this._send('NEW_BOOKING_MENTOR', [[mentorEmail, {
       ...template,
       attachments: [icsAttachment(invite, 'peersupport-session.ics')],
-    }]]);
+    }]], db);
   }
 
   // ─── Booking Cancelled ──────────────────────────────────────────────────
@@ -262,7 +263,7 @@ class EmailService {
     paidAt,
     bookingId,
     startTime,
-  }) {
+  }, db) {
     const template = paymentReceiptEmail({
       menteeName,
       mentorName,
@@ -298,7 +299,7 @@ class EmailService {
       console.error(`📧 [EmailService] Failed to generate invoice PDF for payment ${paymentId}:`, err.message);
     }
 
-    return this._send('PAYMENT_RECEIPT', [[menteeEmail, template]]);
+    return this._send('PAYMENT_RECEIPT', [[menteeEmail, template]], db);
   }
 }
 

@@ -201,13 +201,6 @@ export default function MentorBookingPage({ mentorProfileId }) {
         date={selectedDate}
         slot={selectedSlot}
         onBack={() => setWizardOpen(false)}
-        onBookingComplete={() => {
-          setWizardOpen(false);
-          setSelectedSlot(null);
-          if (selectedService && selectedDate) {
-            fetchSlots(selectedService, selectedDate);
-          }
-        }}
       />
     );
   }

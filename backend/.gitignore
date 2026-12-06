@@ -34,6 +34,12 @@ prisma/migrations/*
 !prisma/migrations/20260803000000_mentor_onboarding_quality/migration.sql
 !prisma/migrations/20261206000000_staff_permissions_and_operations/
 !prisma/migrations/20261206000000_staff_permissions_and_operations/migration.sql
+!prisma/migrations/20261206001000_mentor_auto_approval/
+!prisma/migrations/20261206001000_mentor_auto_approval/migration.sql
+!prisma/migrations/20261206002000_staff_action_audit/
+!prisma/migrations/20261206002000_staff_action_audit/migration.sql
+!prisma/migrations/20261206003000_cashfree_payments/
+!prisma/migrations/20261206003000_cashfree_payments/migration.sql
 
 # Build
 dist/

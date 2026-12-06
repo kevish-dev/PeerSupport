@@ -2,11 +2,12 @@
 
 import { useMaintenanceStore } from "../../../store/useMaintenanceStore";
 import { useState, useEffect } from "react";
-import { v2Api, paymentApi, authApi } from "../../../lib/api";
+import { v2Api, authApi } from "../../../lib/api";
+import { checkoutRequestKey, openCashfreeCheckout } from "../../../lib/cashfreeCheckout";
 import { toast } from "sonner";
 import BookingExtras from "../BookingExtras";
 import {
-  Loader2, Check, ArrowLeft, ArrowRight, X,
+  Loader2, Check, ArrowLeft, ArrowRight,
   MessageSquare, FileText, Phone, Mail, IndianRupee,
   Calendar, Clock, Video, CheckCircle, AlertCircle,
 } from "lucide-react";
@@ -231,7 +232,7 @@ function Step3({ service, date, slot, mentor, agreedToTerms, setAgreedToTerms })
       </div>
       {/* Cancellation Policy */}
       <div className="rounded-xl border-2 border-[#FBBF24]/30 bg-[#FFFBEB] p-4">
-        <p className="text-xs text-[#92400E]"><strong>Cancellation Policy:</strong> Free cancellation up to 24 hours before the session. Cancellations made within 24 hours will incur a 50% charge. No refunds for no-shows.</p>
+        <p className="text-xs text-[#92400E]"><strong>Cancellation Policy:</strong> Cancel more than 24 hours before the session for a full refund, or 12 to 24 hours before for a 50% refund. Cancellations less than 12 hours before the session are non-refundable.</p>
       </div>
       {/* Terms */}
       <label className="flex items-start gap-3 cursor-pointer rounded-xl border-2 border-gray-200 p-4 hover:bg-gray-50 transition-colors">
@@ -241,67 +242,19 @@ function Step3({ service, date, slot, mentor, agreedToTerms, setAgreedToTerms })
           onChange={(e) => setAgreedToTerms(e.target.checked)}
           className="mt-0.5 h-4 w-4 rounded accent-[#5061E4]"
         />
-        <span className="text-sm text-gray-600">I agree to the <span className="text-[#5061E4] font-bold">terms and conditions</span> and the <span className="text-[#5061E4] font-bold">cancellation policy</span></span>
+        <span className="text-sm text-gray-600">I agree to the <span className="text-[#5061E4] font-bold">terms and conditions</span> and the <a href="/refund-policy" target="_blank" rel="noreferrer" className="text-[#5061E4] font-bold">cancellation policy</a></span>
       </label>
-    </div>
-  );
-}
-
-// ─── Success Modal ───────────────────────────────────────────────────────────
-
-function SuccessModal({ booking, mentor, service, onClose }) {
-  const amount = booking?.payment?.amount || service?.price || 0;
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
-      <div className="w-full max-w-md rounded-2xl border-[3px] border-black bg-white p-8 mx-4 relative"
-        style={{ boxShadow: "8px 8px 0 0 #22C55E" }}>
-        <button onClick={onClose} className="absolute top-4 right-4 p-1 rounded-full hover:bg-gray-100">
-          <X size={18} />
-        </button>
-        <div className="text-center">
-          <div className="mx-auto mb-4 flex h-20 w-20 items-center justify-center rounded-full border-[3px] border-[#22C55E] bg-[#DCFCE7]">
-            <CheckCircle size={40} className="text-[#22C55E]" />
-          </div>
-          <h2 className="text-2xl font-extrabold text-gray-900">Payment Successful!</h2>
-          <p className="mt-2 text-sm text-gray-500">Your session has been booked successfully. A confirmation email with the meeting link will be sent to you shortly.</p>
-        </div>
-        <div className="mt-6 rounded-xl border-2 border-gray-200 bg-gray-50 p-4 space-y-2">
-          {[
-            ["Session with:", mentor?.name || "Mentor"],
-            ["Date & Time:", `${booking?.startTime ? new Date(booking.startTime).toLocaleDateString("en-IN", { year: "numeric", month: "2-digit", day: "2-digit" }) : ""} at ${booking?.startTime ? formatSlotTime(booking.startTime) : ""}`],
-            ["Amount Paid:", `₹${amount}`],
-          ].map(([k, v], i) => (
-            <div key={i} className="flex justify-between text-sm">
-              <span className="text-gray-500">{k}</span>
-              <span className={`font-bold ${i === 2 ? "text-[#22C55E]" : "text-gray-900"}`}>{v}</span>
-            </div>
-          ))}
-        </div>
-        <div className="mt-6 space-y-3">
-          <a href="/mentee/dashboard"
-            className="block w-full rounded-xl border-[3px] border-black bg-[#22C55E] py-3 text-center text-sm font-bold text-white"
-            style={{ boxShadow: "4px 4px 0 0 #000" }}>
-            Go to Dashboard
-          </a>
-          <a href="/mentee/sessions"
-            className="block w-full rounded-xl border-[3px] border-black bg-white py-3 text-center text-sm font-bold text-gray-900"
-            style={{ boxShadow: "4px 4px 0 0 #d1d5db" }}>
-            View My Sessions
-          </a>
-        </div>
-      </div>
     </div>
   );
 }
 
 // ─── Main Wizard ─────────────────────────────────────────────────────────────
 
-export default function BookingWizard({ mentor, service, date, slot, onBack, onBookingComplete }) {
+export default function BookingWizard({ mentor, service, date, slot, onBack }) {
   const maintenance = useMaintenanceStore((state) => state.status?.active);
   const [step, setStep] = useState(1);
   const [loading, setLoading] = useState(false);
   const [agreedToTerms, setAgreedToTerms] = useState(false);
-  const [successData, setSuccessData] = useState(null);
   const [form, setForm] = useState({
     discussionTopic: "",
     specificQuestions: "",
@@ -348,6 +301,7 @@ export default function BookingWizard({ mentor, service, date, slot, onBack, onB
     setLoading(true);
     try {
       const res = await v2Api.createBooking({
+        checkoutRequestId: checkoutRequestKey(mentor?.id, service?.id || service?.serviceId, slot.startTime, slot.endTime),
         mentorProfileId: mentor?.id,
         mentorServiceId: service?.id || service?.serviceId,
         startTime: slot.startTime,
@@ -361,65 +315,13 @@ export default function BookingWizard({ mentor, service, date, slot, onBack, onB
         sharedFeedbackBookingId: extras.sharedFeedbackBookingId,
       });
 
-      const { booking, order } = res?.data || {};
-
-      if (!booking?.id || !order?.orderId) throw new Error("Failed to initiate booking");
-
-      const options = {
-        key: order.keyId,
-        amount: order.amount,
-        currency: order.currency,
-        name: "Peer Support",
-        description: service?.label || service?.title || service?.serviceName || "Session",
-        order_id: order.orderId,
-        prefill: { ...order.prefill, contact: form.menteePhone },
-        theme: { color: "#22C55E" },
-        handler: async (response) => {
-          try {
-            await paymentApi.verify({
-              razorpay_order_id: response.razorpay_order_id,
-              razorpay_payment_id: response.razorpay_payment_id,
-              razorpay_signature: response.razorpay_signature,
-              bookingId: booking.id,
-            });
-            setSuccessData(booking);
-            toast.success("Payment successful! 🎉");
-          } catch (error) {
-            toast.error(error.status === 409 ? error.message : "Payment verification failed. Contact support.");
-          }
-        },
-        modal: {
-          ondismiss: async () => {
-            await paymentApi.handleFailure({ razorpay_order_id: order.orderId, bookingId: booking.id }).catch(() => {});
-            toast.error("Payment cancelled. Slot released.");
-          },
-        },
-      };
-
-      if (window?.Razorpay) {
-        const rzp = new window.Razorpay(options);
-        rzp.on("payment.failed", async (r) => {
-          await paymentApi.handleFailure({ razorpay_order_id: order.orderId, bookingId: booking.id }).catch(() => {});
-          toast.error(r.error?.description || "Payment failed. Slot released.");
-        });
-        rzp.open();
-      } else {
-        toast.error("Payment gateway not loaded. Refresh the page.");
-      }
-    } catch (e) {
-      if (e.status === 409) {
-        toast.error("Slot just booked by someone else. Please go back and choose another.");
-      } else {
-        toast.error(e.message || "Booking failed");
-      }
+      await openCashfreeCheckout(res?.data?.order);
+    } catch (error) {
+      toast.error(error.message || "Booking failed");
     } finally {
       setLoading(false);
     }
   };
-
-  if (successData) {
-    return <SuccessModal booking={successData} mentor={mentor} service={service} onClose={() => onBookingComplete?.()} />;
-  }
 
   return (
     <div className="space-y-6">

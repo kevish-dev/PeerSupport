@@ -2,7 +2,10 @@
 
 import { useEffect, useState, useCallback } from "react";
 import { toast } from "sonner";
-import { adminApi } from "../../../lib/api";
+import { adminApi, payoutApi } from "../../../lib/api";
+
+import useAuthStore from "../../../store/useAuthStore";
+import { useMaintenanceStore } from "../../../store/useMaintenanceStore";
 
 const formatDateTime = (v) => {
   if (!v) return "-";
@@ -15,6 +18,7 @@ const STATUS_COLORS = {
   APPROVED: "border-amber-900/50 bg-amber-950/20 text-amber-400",
   PROCESSING: "border-indigo-900/50 bg-indigo-950/20 text-indigo-400",
   COMPLETED: "border-emerald-900/50 bg-emerald-950/20 text-emerald-400",
+  REVERSED: "border-orange-900/50 bg-orange-950/20 text-orange-400",
   FAILED: "border-red-900/50 bg-red-950/20 text-red-400",
 };
 
@@ -25,9 +29,15 @@ const TABS = [
   { key: "PROCESSING", label: "Processing" },
   { key: "COMPLETED", label: "Completed" },
   { key: "FAILED", label: "Failed" },
+  { key: "REVERSED", label: "Reversed" },
 ];
 
 export default function AdminPayoutsPage() {
+  const isSuperAdmin = useAuthStore((state) => state.user?.role === "SUPER_ADMIN");
+  const maintenance = useMaintenanceStore((state) => state.status?.active);
+  const [mentorId, setMentorId] = useState("");
+  const [beneficiaryId, setBeneficiaryId] = useState("");
+  const [linking, setLinking] = useState(false);
   const [payouts, setPayouts] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, totalPages: 1, total: 0 });
   const [loading, setLoading] = useState(true);
@@ -61,6 +71,21 @@ export default function AdminPayoutsPage() {
   useEffect(() => {
     loadPayouts(1);
   }, [loadPayouts]);
+
+  async function handleLinkBeneficiary(event) {
+    event.preventDefault();
+    setLinking(true);
+    try {
+      const { data } = await payoutApi.linkBeneficiary(mentorId.trim(), beneficiaryId.trim());
+      toast.success(`Cashfree beneficiary linked in ${data.cashfreeBeneficiaryMode}`);
+      setMentorId("");
+      setBeneficiaryId("");
+    } catch (error) {
+      toast.error(error.message);
+    } finally {
+      setLinking(false);
+    }
+  }
 
   const handleApprove = async (id) => {
     setMutatingId(id);
@@ -114,6 +139,26 @@ export default function AdminPayoutsPage() {
         <h1 className="text-3xl font-bold tracking-tight text-zinc-900 dark:text-white">Payouts</h1>
         <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">Manage mentor withdrawal requests and process disbursements.</p>
       </header>
+
+      {isSuperAdmin && (
+        <form onSubmit={handleLinkBeneficiary} className="rounded-2xl border border-zinc-200 p-5 dark:border-zinc-800">
+          <h2 className="text-sm font-semibold">Link a verified Cashfree beneficiary</h2>
+          <div className="mt-3 flex flex-wrap items-end gap-3">
+            <label className="grid gap-1 text-xs">Mentor profile ID
+              <input required value={mentorId} onChange={(event) => setMentorId(event.target.value)}
+                className="rounded-lg border border-zinc-300 bg-transparent px-3 py-2 dark:border-zinc-700" />
+            </label>
+            <label className="grid gap-1 text-xs">Cashfree beneficiary ID
+              <input required value={beneficiaryId} onChange={(event) => setBeneficiaryId(event.target.value)}
+                className="rounded-lg border border-zinc-300 bg-transparent px-3 py-2 dark:border-zinc-700" />
+            </label>
+            <button disabled={linking || maintenance}
+              className="rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">
+              {linking ? "Verifying…" : "Link beneficiary"}
+            </button>
+          </div>
+        </form>
+      )}
 
       {/* Tabs */}
       <div className="flex flex-wrap gap-2">
@@ -175,18 +220,23 @@ export default function AdminPayoutsPage() {
                   {p.status === "REQUESTED" && (
                     <button
                       onClick={() => handleApprove(p.id)}
-                      disabled={!!mutatingId}
+                      disabled={maintenance || !!mutatingId}
                       className="rounded-lg border border-amber-900/50 bg-amber-950/30 px-4 py-1.5 text-xs font-semibold text-amber-600 dark:text-amber-400 hover:bg-amber-900/50 transition-colors disabled:opacity-50 cursor-pointer"
                     >
                       {mutatingId === p.id ? "..." : "Approve Payout"}
                     </button>
                   )}
-                  {["APPROVED", "PROCESSING"].includes(p.status) && (
+                  {p.provider === "CASHFREE" && (
+                    <p className="text-xs text-zinc-500">Cashfree · {p.transferId}{p.providerStatus && ` · ${p.providerStatus === "DETAILS_MISMATCH" ? "Transfer details differ" : p.providerStatus}`}
+                      {["APPROVED", "PROCESSING"].includes(p.status) && Date.now() - +new Date(p.approvedAt) > 24 * 3600000 && " · Over 24 hours"}</p>
+                  )}
+                  {(p.provider === "CASHFREE" ? ["REQUESTED", "APPROVED"] : ["APPROVED", "PROCESSING"]).includes(p.status) && (
                     <button
+                      disabled={maintenance}
                       onClick={() => setExpandedId(expandedId === p.id ? "" : p.id)}
                       className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-black px-4 py-1.5 text-xs font-semibold text-zinc-700 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:border-zinc-300 dark:hover:border-zinc-700 transition-colors cursor-pointer"
                     >
-                      {expandedId === p.id ? "Cancel" : "Process Disbursement"}
+                      {expandedId === p.id ? "Cancel" : p.provider === "CASHFREE" ? "Reject withdrawal" : "Process Disbursement"}
                     </button>
                   )}
                   {p.status === "FAILED" && (
@@ -198,8 +248,7 @@ export default function AdminPayoutsPage() {
                 {expandedId === p.id && (
                   <div className="mt-4 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-black p-4 space-y-4">
                     <div className="grid gap-6 sm:grid-cols-2">
-                      {/* Complete */}
-                      <div className="space-y-3">
+                      {p.provider !== "CASHFREE" && <div className="space-y-3">
                         <h4 className="text-[10px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-500">Mark as Completed</h4>
                         <div className="flex gap-2">
                           <input
@@ -224,7 +273,7 @@ export default function AdminPayoutsPage() {
                         >
                           Complete Payout
                         </button>
-                      </div>
+                      </div>}
 
                       {/* Fail */}
                       <div className="space-y-3 pl-0 sm:pl-6 sm:border-l border-zinc-200 dark:border-zinc-800">

@@ -1,3 +1,4 @@
+import { runCashfreeWorker } from '../services/cashfree/worker.js';
 /**
  * Cron Scheduler
  *
@@ -60,6 +61,10 @@ class CronScheduler {
     this._timers.push(setInterval(() => this._runOperations(), 30_000));
     this._timers.push(setInterval(() => payments.reconcileRecentOrders()
       .catch((error) => console.error('[Cron] payment reconciliation error:', error.message)), 60_000));
+    const reconcileCashfree = () => runCashfreeWorker()
+      .catch((error) => console.error('[Cron] Cashfree reconciliation error:', error.code || error.statusCode || 'failed'));
+    this._timers.push(setInterval(reconcileCashfree, 30_000));
+    void reconcileCashfree();
     void this._runOperations();
 
     console.log('⏰ Cron jobs registered: auto-complete, no-show-check, payment-expiry, reminders');
@@ -164,9 +169,17 @@ class CronScheduler {
         // When both are absent the existing business policy treats it as a
         // mentee no-show. If only one attended, assign the no-show accurately.
         const status = menteeJoined && !mentorJoined ? 'NO_SHOW_MENTOR' : 'NO_SHOW_MENTEE';
-        await prisma.booking.updateMany({
-          where: { id: session.id, status: { in: ['CONFIRMED', 'IN_PROGRESS'] } },
-          data: { status },
+        await prisma.$transaction(async (tx) => {
+          const updated = await tx.booking.updateMany({
+            where: { id: session.id, status: { in: ['CONFIRMED', 'IN_PROGRESS'] } },
+            data: { status },
+          });
+          if (updated.count) {
+            await tx.payment.updateMany({
+              where: { bookingId: session.id, provider: 'CASHFREE', earningPendingMinor: { gt: 0 } },
+              data: { needsRefundReview: true },
+            });
+          }
         });
       }
 
@@ -239,7 +252,7 @@ class CronScheduler {
         where: {
           status: 'PAYMENT_PENDING',
           createdAt: { lt: cutoff },
-          payment: { paymentStatus: 'PENDING' },
+          payment: { provider: 'RAZORPAY', paymentStatus: 'PENDING' },
         },
         select: { id: true, mentorProfileId: true, mentorServiceId: true, startTime: true, endTime: true, payment: { select: { id: true, razorpayOrderId: true } } },
       });

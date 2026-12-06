@@ -8,6 +8,9 @@
  */
 
 import { prisma } from '../config/database.js';
+import { randomUUID } from 'node:crypto';
+import { rupees, toMinor } from '../config/cashfree.js';
+import { financialTransaction, lockWallet, recordWalletChange } from './cashfree/ledger.js';
 
 const createServiceError = (statusCode, message) => {
   const error = new Error(message);
@@ -148,47 +151,37 @@ class AdminReviewService {
    * Manual wallet adjustment (credit/debit with admin note).
    */
   async adjustWallet(mentorProfileId, { amount, reason, type = 'credit' }) {
-    if (!amount || amount <= 0) {
-      throw createServiceError(400, 'Amount must be positive');
+    const minor = toMinor(amount);
+    if (typeof amount !== 'number' || !Number.isSafeInteger(minor) || minor <= 0 ||
+        minor > 2147483647 || rupees(minor) !== amount) {
+      throw createServiceError(400, 'Enter a positive amount with at most two decimal places');
     }
+    if (!['credit', 'debit'].includes(type)) throw createServiceError(400, 'Invalid wallet adjustment type');
 
-    const wallet = await prisma.mentorWallet.findUnique({
-      where: { mentorProfileId },
+    const id = randomUUID();
+    const adjustment = type === 'credit' ? minor : -minor;
+    return financialTransaction(async (tx) => {
+      const exists = await tx.mentorWallet.findUnique({ where: { mentorProfileId }, select: { id: true } });
+      if (!exists) throw createServiceError(404, 'Mentor wallet not found');
+      const wallet = await lockWallet(tx, mentorProfileId);
+      const current = wallet.availableMinor ?? toMinor(wallet.availableBalance);
+      const protectedEarnings = await tx.payment.aggregate({
+        where: { provider: 'CASHFREE', booking: { mentorProfileId }, earningAvailableMinor: { gt: 0 } },
+        _sum: { earningAvailableMinor: true },
+      });
+      if (adjustment < 0 && current + adjustment < (protectedEarnings._sum.earningAvailableMinor || 0)) {
+        throw createServiceError(409, 'Use the booking refund or withdrawal workflow to adjust allocated Cashfree earnings');
+      }
+      await recordWalletChange(tx, wallet, {
+        type: type === 'credit' ? 'EARNING' : 'PENALTY', key: 'staff:wallet-adjustment:' + id,
+        available: adjustment, amount: adjustment,
+        description: '[Admin] ' + (reason || 'Manual ' + type),
+      });
+      return {
+        mentorProfileId, adjustment: rupees(adjustment), type, newAvailableBalance: rupees(current + adjustment),
+        message: 'Wallet adjustment recorded',
+      };
     });
-
-    if (!wallet) throw createServiceError(404, 'Mentor wallet not found');
-
-    const isCredit = type === 'credit';
-    const txAmount = isCredit ? amount : -amount;
-
-    await prisma.$transaction([
-      prisma.mentorWallet.update({
-        where: { id: wallet.id },
-        data: {
-          availableBalance: isCredit
-            ? { increment: amount }
-            : { decrement: amount },
-        },
-      }),
-      prisma.walletTransaction.create({
-        data: {
-          walletId: wallet.id,
-          type: isCredit ? 'EARNING' : 'PENALTY',
-          amount: txAmount,
-          description: `[Admin] ${reason || (isCredit ? 'Manual credit' : 'Manual debit')}`,
-          balanceBefore: wallet.availableBalance,
-          balanceAfter: wallet.availableBalance + txAmount,
-        },
-      }),
-    ]);
-
-    return {
-      mentorProfileId,
-      adjustment: txAmount,
-      type,
-      newAvailableBalance: wallet.availableBalance + txAmount,
-      message: `Wallet ${type}ed ₹${amount}`,
-    };
   }
 }
 

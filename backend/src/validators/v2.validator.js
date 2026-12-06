@@ -133,6 +133,7 @@ export const replaceRecurringWindowsSchema = z.object({
 // ─── POST /bookings ──────────────────────────────────────────────────────────
 
 export const createBookingSchema = z.object({
+  checkoutRequestId: z.uuid().optional(),
   mentorProfileId: z.string().uuid('Invalid mentor profile ID'),
   mentorServiceId: z.string().uuid('Invalid mentor service ID'),
   startTime: z.string().min(1, 'Start time is required'), // IST datetime string

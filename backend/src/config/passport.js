@@ -6,6 +6,7 @@ import { prisma } from './database.js';
 import emailService from '../services/EmailService.js';
 import { toFullSizeGooglePhoto } from '../utils/avatarUrl.js';
 import { getMaintenanceStatus } from '../services/MaintenanceService.js';
+import { shouldAutoApproveNewMentor } from '../services/MentorApprovalSettingsService.js';
 
 // Serialize user for session
 passport.serializeUser((user, done) => {
@@ -90,7 +91,7 @@ passport.use(
         let user = await prisma.user.findUnique({
           where: { googleId: profile.id },
           include: {
-            mentorProfile: { select: { id: true } },
+            mentorProfile: { select: { id: true, approvalStatus: true, isVerified: true } },
             menteeProfile: { select: { id: true } },
           },
         });
@@ -131,10 +132,11 @@ passport.use(
             provider: 'GOOGLE',
             profilePicture: toFullSizeGooglePhoto(profile.photos[0]?.value),
             isVerified: true, // Google accounts are verified
-            role: role, // Use the role extracted from state
+            role,
+            autoApproveMentorProfile: await shouldAutoApproveNewMentor(role),
           },
           include: {
-            mentorProfile: { select: { id: true } },
+            mentorProfile: { select: { id: true, approvalStatus: true, isVerified: true } },
             menteeProfile: { select: { id: true } },
           },
         });

@@ -72,11 +72,24 @@ enum PaymentStatus {
   PARTIALLY_REFUNDED
 }
 
+enum PaymentProvider {
+  RAZORPAY
+  CASHFREE
+}
+
+enum RefundStatus {
+  REQUESTED
+  PENDING
+  SUCCEEDED
+  FAILED
+}
+
 enum WalletTransactionType {
   EARNING
   REFUND_DEBIT
   PENALTY
   PAYOUT
+  REFUND_HOLD
 }
 
 enum PayoutStatus {
@@ -85,6 +98,7 @@ enum PayoutStatus {
   PROCESSING
   COMPLETED
   FAILED
+  REVERSED
 }
 
 // ============================================================
@@ -110,6 +124,8 @@ model User {
   isVerified Boolean @default(false)
 
   isActive Boolean @default(true)
+
+  autoApproveMentorProfile Boolean @default(false)
 
   lastLoginAt DateTime?
 
@@ -187,6 +203,8 @@ model MentorProfile {
   id String @id @default(uuid())
 
   userId String @unique
+  cashfreeBeneficiaryId String? @unique
+  cashfreeBeneficiaryMode String?
 
   username String @unique
 
@@ -433,6 +451,21 @@ model Payment {
   razorpayOrderId   String?
   razorpayPaymentId String? @unique
   razorpaySignature String?
+  provider PaymentProvider @default(RAZORPAY)
+  providerMode String?
+  providerOrderId String? @unique
+  providerPaymentId String? @unique
+  checkoutRequestId String? @unique
+  checkoutExpiresAt DateTime?
+  amountMinor Int?
+  platformFeeMinor Int?
+  mentorAmountMinor Int?
+  refundedMinor Int?
+  earningPendingMinor Int @default(0)
+  earningAvailableMinor Int @default(0)
+  releaseAfter DateTime?
+  disputed Boolean @default(false)
+  lateCharge Boolean @default(false)
 
   amount Float
 
@@ -463,8 +496,47 @@ model Payment {
   booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
 
   invoice Invoice?
+  refunds PaymentRefund[]
+  payoutAllocations PayoutAllocation[]
 
   @@index([paymentStatus, providerCheckedAt])
+  @@index([provider, providerMode, releaseAfter])
+}
+
+model PaymentRefund {
+  id String @id @default(uuid())
+  paymentId String
+  requestKey String @unique
+  providerRefundId String? @unique
+  amountMinor Int
+  mentorDebitMinor Int
+  heldMinor Int
+  heldAvailableMinor Int
+  recoveryMinor Int @default(0)
+  reason String?
+  status RefundStatus @default(REQUESTED)
+  providerStatus String?
+  nextCheckAt DateTime @default(now())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  payment Payment @relation(fields: [paymentId], references: [id])
+
+  @@index([status, nextCheckAt])
+  @@index([paymentId])
+}
+
+model CashfreeEvent {
+  id String @id
+  mode String
+  kind String
+  reference String
+  orderReference String?
+  attempts Int @default(0)
+  nextCheckAt DateTime @default(now())
+  processedAt DateTime?
+  createdAt DateTime @default(now())
+
+  @@index([mode, processedAt, nextCheckAt])
 }
 
 // ============================================================
@@ -591,6 +663,11 @@ model MentorWallet {
 
   /// Total amount already withdrawn
   withdrawnBalance Float @default(0)
+  pendingMinor Int?
+  availableMinor Int?
+  paidMinor Int?
+  reservedMinor Int @default(0)
+  refundHoldMinor Int @default(0)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -621,6 +698,11 @@ model WalletTransaction {
   /// Balance snapshots for audit trail
   balanceBefore Float
   balanceAfter  Float
+  amountMinor Int?
+  balanceBeforeMinor Int?
+  balanceAfterMinor Int?
+  payoutId String?
+  refundId String?
 
   createdAt DateTime @default(now())
 
@@ -672,6 +754,13 @@ model Payout {
 
   /// Net amount after platform fee
   netAmount Float
+  amountMinor Int?
+  requestKey String? @unique
+  cashfreeMode String?
+  cashfreeTransferId String? @unique
+  cashfreeBeneficiaryId String?
+  cashfreeStatus String?
+  providerCheckedAt DateTime?
 
   status PayoutStatus @default(REQUESTED)
 
@@ -692,9 +781,21 @@ model Payout {
   updatedAt DateTime @updatedAt
 
   mentorProfile MentorProfile @relation(fields: [mentorProfileId], references: [id], onDelete: Cascade)
+  allocations PayoutAllocation[]
 
   @@index([mentorProfileId])
   @@index([status])
+}
+
+model PayoutAllocation {
+  payoutId String
+  paymentId String
+  amountMinor Int
+  payout Payout @relation(fields: [payoutId], references: [id])
+  payment Payment @relation(fields: [paymentId], references: [id])
+
+  @@id([payoutId, paymentId])
+  @@index([paymentId])
 }
 
 // ============================================================
@@ -900,15 +1001,34 @@ model UserInvitation {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
+enum AdminAuditOutcome {
+  STARTED
+  SUCCEEDED
+  FAILED
+}
+
 model AdminAuditLog {
-  id String @id @default(uuid())
-  actorId String
-  action String
-  targetId String
-  details Json
-  createdAt DateTime @default(now())
+  id          String            @id @default(uuid())
+  actorId     String
+  actorName   String?
+  actorRole   Role?
+  action      String
+  targetType  String?
+  targetId    String?
+  outcome     AdminAuditOutcome @default(SUCCEEDED)
+  httpStatus  Int?
+  details     Json
+  createdAt   DateTime          @default(now())
+  completedAt DateTime?
 
   @@index([targetId, createdAt])
+  @@index([createdAt])
+  @@index([actorRole, createdAt])
+}
+
+model MentorVerificationSettings {
+  id Int @id
+  autoApproveNewMentors Boolean @default(false)
 }
 
 model EmailNotificationRule {

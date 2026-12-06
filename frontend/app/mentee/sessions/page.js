@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import {
   Calendar as CalendarIcon,
   Clock,
@@ -169,7 +170,8 @@ function SessionCard({ session, isUpcoming, onFeedbackClick, onSessionUpdated })
   const [showReschedule, setShowReschedule] = useState(false);
 
   const canCancel = ['PAYMENT_PENDING', 'CONFIRMED'].includes(session.status);
-  const canReschedule = ['PAYMENT_PENDING', 'CONFIRMED'].includes(session.status);
+  const cashfreePending = session.payment?.provider === "CASHFREE" && session.status === "PAYMENT_PENDING";
+  const canReschedule = session.status === "CONFIRMED" || (session.status === "PAYMENT_PENDING" && !cashfreePending);
 
   const handleCancel = async () => {
     try {
@@ -338,8 +340,20 @@ function SessionCard({ session, isUpcoming, onFeedbackClick, onSessionUpdated })
                 <div className="bg-white rounded-lg border border-gray-100 px-3 py-2">
                   <p className="text-sm font-bold text-gray-900">₹{session.payment.amount} <span className="text-xs font-medium text-gray-400">{session.payment.currency}</span></p>
                   <p className={`text-xs font-semibold mt-0.5 ${session.payment.paymentStatus === "SUCCESS" ? "text-emerald-600" : "text-amber-600"}`}>
-                    {session.payment.paymentStatus}
+                    {session.payment.needsRefundReview ? "Payment under review" : session.payment.paymentStatus.replaceAll("_", " ")}
                   </p>
+                  {session.payment.refunds?.[0] && (
+                    <p className="mt-1 text-xs text-gray-600">Refund {session.payment.refunds[0].status.toLowerCase()}</p>
+                  )}
+                  {session.payment.refundedAmount > 0 && (
+                    <p className="mt-1 text-xs text-gray-600">Refunded ₹{session.payment.refundedAmount.toFixed(2)}</p>
+                  )}
+                  {cashfreePending && (
+                    <Link href={`/mentee/payments/return?bookingId=${encodeURIComponent(session.id)}`}
+                      className="mt-2 inline-block text-xs font-semibold text-indigo-700 hover:underline">
+                      Check payment status
+                    </Link>
+                  )}
                 </div>
               </div>
             )}

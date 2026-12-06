@@ -3,6 +3,18 @@ import authService, {
 } from "../services/AuthService.js";
 import { ApiResponse } from "../utils/apiResponse.js";
 import { ApiError } from "../utils/apiError.js";
+import { prisma as database } from "../config/database.js";
+import { STAFF_ROLES } from "../utils/staffRoles.js";
+import { recordStaffAudit } from "../services/StaffAuditService.js";
+
+const auditStaffLogin = (user, method) => {
+  if (!STAFF_ROLES.includes(user.role)) return;
+  return recordStaffAudit(database, user.id, {
+    action: "STAFF_SIGNED_IN", targetType: "User", targetId: user.id, details: { method },
+  });
+};
+
+
 class AuthController {
   // Get currently authenticated user
   async getMe(req, res) {
@@ -89,6 +101,7 @@ class AuthController {
       const { email, password } = req.body;
 
       const result = await authService.login({ email, password });
+      await auditStaffLogin(result.user, "password");
 
       // Set JWT token in HTTP-only cookie
       res.cookie("token", result.token, {
@@ -147,6 +160,8 @@ class AuthController {
       if (!req.user) {
         return res.redirect(`${frontendUrl}/login?error=authentication_failed`);
       }
+
+      await auditStaffLogin(req.user, "google");
 
       // Generate JWT token with full stateless profile
       const mappedUser = mapUserWithOnboardingState(req.user);

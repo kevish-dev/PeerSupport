@@ -1,5 +1,6 @@
 import { prisma } from '../config/database.js';
 import notifications from './NotificationService.js';
+import { recordStaffAudit } from './StaffAuditService.js';
 
 import { operationError } from '../utils/operationError.js';
 
@@ -34,11 +35,9 @@ const queueNotice = (db, event, label, window) => notifications.enqueue(event, {
   },
 }, db);
 
-const audit = (db, actorId, action, window) => db.adminAuditLog.create({
-  data: {
-    actorId, action, targetId: window.id,
-    details: { startsAt: window.startsAt.toISOString(), endsAt: window.endsAt?.toISOString() ?? null },
-  },
+const audit = (db, actorId, action, window) => recordStaffAudit(db, actorId, {
+  action, targetId: window.id, targetType: 'Maintenance window',
+  details: { startsAt: window.startsAt.toISOString(), endsAt: window.endsAt?.toISOString() ?? null },
 });
 
 export async function startMaintenance(actorId, { message, startsAt, endsAt }) {

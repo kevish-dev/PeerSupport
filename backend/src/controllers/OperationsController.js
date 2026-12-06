@@ -5,8 +5,10 @@ import notifications, { notificationEvent } from '../services/NotificationServic
 import { acceptInvitation } from '../services/UserInvitationService.js';
 import { getMaintenanceStatus, startMaintenance, stopMaintenance } from '../services/MaintenanceService.js';
 import { operationError } from '../utils/operationError.js';
+import { getMentorVerificationSettings, updateMentorVerificationSettings } from '../services/MentorApprovalSettingsService.js';
 import { respond } from '../utils/controllerResponse.js';
 import { STAFF_ROLES, USER_ROLES } from '../utils/staffRoles.js';
+import { listStaffAudit, recordStaffAudit } from '../services/StaffAuditService.js';
 
 const role = z.enum(USER_ROLES);
 const accountName = z.string().trim().min(1).max(120);
@@ -32,7 +34,24 @@ const windowSchema = z.object({
   endsAt: z.iso.datetime().optional(),
 });
 
+const auditQuery = z.object({
+  search: z.string().trim().max(120).optional(),
+  role: z.enum(STAFF_ROLES).optional(),
+  outcome: z.enum(['STARTED', 'SUCCEEDED', 'FAILED']).optional(),
+  from: z.iso.datetime().transform((value) => new Date(value)).optional(),
+  to: z.iso.datetime().transform((value) => new Date(value)).optional(),
+  page: z.coerce.number().int().min(1).max(10_000).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(25),
+});
+
 const operations = {
+  listStaffAudit(req, res) {
+    res.set('Cache-Control', 'no-store');
+    return respond(res, {
+      message: 'Staff activity fetched',
+      action: () => listStaffAudit(auditQuery.parse(req.query)),
+    });
+  },
   invite(req, res) {
     return respond(res, {
       statusCode: 201, message: 'Account created and invitation queued',
@@ -66,6 +85,22 @@ const operations = {
       action: () => adminUsers.updateAccount(req.user.id, req.params.userId, {}, { remove: true }),
     });
   },
+  mentorVerificationSettings(_req, res) {
+    res.set('Cache-Control', 'no-store');
+    return respond(res, {
+      message: 'Mentor verification settings fetched',
+      action: () => getMentorVerificationSettings(),
+    });
+  },
+  updateMentorVerificationSettings(req, res) {
+    return respond(res, {
+      message: 'Mentor verification settings saved',
+      action: () => {
+        const { autoApproveNewMentors } = z.object({ autoApproveNewMentors: z.boolean() }).strict().parse(req.body);
+        return updateMentorVerificationSettings(req.user.id, autoApproveNewMentors);
+      },
+    });
+  },
   listRules(_req, res) {
     return respond(res, { message: 'Email rules fetched', action: () => notifications.listRules() });
   },
@@ -95,8 +130,8 @@ const operations = {
           const saved = await tx.emailNotificationRule.upsert({
             where: { event }, create: { event, ...changes }, update: changes,
           });
-          await tx.adminAuditLog.create({
-            data: { actorId: req.user.id, action: 'NOTIFICATION_RULE_UPDATED', targetId: event, details: changes },
+          await recordStaffAudit(tx, req.user.id, {
+            action: 'NOTIFICATION_RULE_UPDATED', targetType: 'Email rule', targetId: event, details: changes,
           });
           return { ...definition, ...saved };
         });

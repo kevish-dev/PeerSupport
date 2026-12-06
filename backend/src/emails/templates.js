@@ -186,7 +186,7 @@ export function mentorApprovedEmail({ name }) {
   const body = message({
     eyebrow: 'Application approved',
     heading: `Congratulations, ${safeText(firstName, 'there')}`,
-    intro: 'Your mentor application has been <strong>approved</strong> by the PeerSupport team. Your profile is now live, so mentees can find and book sessions with you.',
+    intro: 'Your PeerSupport mentor application has been <strong>approved</strong>. Your profile is now live, so mentees can find and book sessions with you.',
     children: `${detailCard([
       row('Status', status('Approved'), true),
     ])}

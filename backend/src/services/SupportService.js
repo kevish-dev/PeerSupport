@@ -7,6 +7,7 @@
 
 import { prisma } from '../config/database.js';
 import notifications from './NotificationService.js';
+import { recordStaffAudit } from './StaffAuditService.js';
 
 const agentSelect = { id: true, name: true };
 const eligibleAgent = { role: 'SUPPORT', isActive: true, deletedAt: null };
@@ -174,9 +175,9 @@ class SupportService {
         if (assigneeId && !assignee) throw createServiceError(400, 'Choose an active support agent');
 
         await tx.supportTicket.update({ where: { id: ticketId }, data: { assigneeId } });
-        await tx.adminAuditLog.create({
-          data: { actorId, targetId: ticketId, action: 'TICKET_ASSIGNED',
-            details: { previousAssigneeId: ticket.assigneeId, assigneeId } },
+        await recordStaffAudit(tx, actorId, {
+          targetId: ticketId, targetType: 'Support ticket', action: 'TICKET_ASSIGNED',
+          details: { previousAssigneeId: ticket.assigneeId, assigneeId },
         });
         await notifications.enqueue('TICKET_ASSIGNED', {
           participants: assignee ? [{ email: assignee.email, message: {

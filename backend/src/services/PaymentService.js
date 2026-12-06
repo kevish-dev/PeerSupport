@@ -28,6 +28,7 @@ class PaymentService {
    * This is the ONLY path that creates a confirmed booking.
    */
   async verifyPayment(userId, payload) {
+    if (!razorpayInstance) throw createServiceError(503, 'Razorpay is unavailable for this legacy payment');
     const { razorpay_order_id, razorpay_payment_id, razorpay_signature, bookingId } = payload;
 
     if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature || !bookingId) {
@@ -82,7 +83,7 @@ class PaymentService {
 
   async _findOrderPayment(razorpayOrderId) {
     return prisma.payment.findFirst({
-      where: { razorpayOrderId: razorpayOrderId },
+      where: { provider: 'RAZORPAY', razorpayOrderId },
       include: {
         booking: {
           select: {
@@ -190,6 +191,7 @@ class PaymentService {
   }
 
   async reconcileOrder(orderId) {
+    if (!razorpayInstance) throw createServiceError(503, 'Razorpay is unavailable for this legacy payment');
     const payment = await this._findOrderPayment(orderId);
     if (!payment || !['PENDING', 'FAILED'].includes(payment.paymentStatus)) return;
     const response = await razorpayInstance.orders.fetchPayments(orderId);
@@ -208,6 +210,7 @@ class PaymentService {
   }
 
   async reconcileRecentOrders() {
+    if (!razorpayInstance) return;
     const now = Date.now();
     const cutoff = new Date(now - 24 * 60 * 60_000);
     const lastCheckCutoff = new Date(now - 5 * 60_000);
@@ -245,10 +248,10 @@ class PaymentService {
    * - New booking alert to mentor
    * - Payment receipt to mentee
    */
-  async _sendPaymentSuccessEmails(payment, booking) {
+  async _sendPaymentSuccessEmails(payment, booking, tx) {
     try {
       // Fetch full booking details with participants
-      const fullBooking = await prisma.booking.findUnique({
+      const fullBooking = await (tx || prisma).booking.findUnique({
         where: { id: booking.id },
         include: {
           mentee: { select: { id: true, name: true, email: true } },
@@ -284,20 +287,25 @@ class PaymentService {
         purposeOfCall: fullBooking.purposeOfCall,
         bookingId: fullBooking.id,
         paymentId: payment.id,
-        paidAt: new Date(),
+        paidAt: payment.paidAt || new Date(),
         meetingLink: fullBooking.meetingLink,
       };
 
-      // Fire-and-forget — a failed notification must not fail the payment.
-      await Promise.allSettled([
+      const emails = [
         // Booking confirmed → mentee (carries the .ics invite)
-        menteeEmail && emailService.sendBookingConfirmedToMentee(emailData),
+        () => menteeEmail && emailService.sendBookingConfirmedToMentee(emailData, tx),
         // New booking alert → mentor (carries the .ics invite)
-        mentorEmail && emailService.sendNewBookingToMentor(emailData),
+        () => mentorEmail && emailService.sendNewBookingToMentor(emailData, tx),
         // Payment receipt → mentee
-        menteeEmail && emailService.sendPaymentReceipt(emailData),
-      ]);
+        () => menteeEmail && emailService.sendPaymentReceipt(emailData, tx),
+      ];
+      if (tx) {
+        for (const enqueue of emails) await enqueue();
+      } else {
+        await Promise.allSettled(emails.map((enqueue) => enqueue()));
+      }
     } catch (err) {
+      if (tx) throw err;
       console.error('[PaymentService] Failed to send payment success emails:', err.message);
     }
   }
@@ -327,6 +335,8 @@ class PaymentService {
     if (!payment) {
       throw createServiceError(404, 'Payment not found');
     }
+
+    if (payment.provider !== 'RAZORPAY') throw createServiceError(400, 'Cashfree verifies this payment automatically');
 
     // If payment is already successful, don't touch it
     if (payment.paymentStatus === 'SUCCESS') {

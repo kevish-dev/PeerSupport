@@ -14,13 +14,13 @@ import {
   rescheduleBookingSchema,
   bookingIdParamSchema,
 } from '../../validators/v2.validator.js';
-import { createBookingWithGuard, checkConflictWithLock } from '../../utils/conflictGuard.js';
+import { checkConflictWithLock } from '../../utils/conflictGuard.js';
 import { generateSlots } from '../../utils/slotGenerator.js';
 import { dateTimeToTimeString } from '../../utils/timeUtils.js';
 import { istTimeAndDateToUtc, istToUtc, utcToIst, utcToIstDateString } from '../../utils/timezoneUtils.js';
 import { emitSlotUpdate } from '../../config/socket.js';
 import { ACTIVE_STATUSES } from '../../utils/bookingStateMachine.js';
-import { calculatePlatformFee, calculateMentorEarning } from '../../utils/financialCalculator.js';
+import { beginCashfreeCheckout } from '../cashfree/checkout.js';
 import cancellationService from '../CancellationService.js';
 import { assertCheckoutAvailable } from '../MaintenanceService.js';
 
@@ -144,126 +144,13 @@ class BookingServiceV2 {
       throw createServiceError(400, 'You cannot book your own session');
     }
 
-    await this._assertSlotAvailable({
-      mentorProfileId: data.mentorProfileId,
-      mentorService,
-      startTimeUtc,
-      endTimeUtc,
-    });
-
-    // Create booking with conflict guard (SELECT FOR UPDATE)
-    const booking = await createBookingWithGuard({
-      menteeId,
-      mentorProfileId: data.mentorProfileId,
-      mentorServiceId: data.mentorServiceId,
-      startTime: startTimeUtc,
-      endTime: endTimeUtc,
-      purposeOfCall: data.purposeOfCall,
-      notes: data.notes,
-      menteePhone: data.menteePhone,
-      menteeEmail: data.menteeEmail,
-      discussionTopic: data.discussionTopic,
-      specificQuestions: data.specificQuestions,
-      sharedDocumentIds: data.sharedDocumentIds,
-      sharedFeedbackBookingId: data.sharedFeedbackBookingId,
-    });
-
-    // Create payment record
-    const platformFee = calculatePlatformFee(mentorService.price);
-    const mentorAmount = calculateMentorEarning(mentorService.price);
-
-    const payment = await prisma.payment.create({
-      data: {
-        bookingId: booking.id,
-        amount: mentorService.price,
-        platformFee,
-        mentorAmount,
-        currency: 'INR',
-        paymentStatus: 'PENDING',
-      },
-    });
-
-    // Fetch the mentee for Razorpay prefill
-    const mentee = await prisma.user.findUnique({
-      where: { id: menteeId },
-      select: { name: true, email: true },
-    });
-
-    // Create Razorpay order
-    const amountInPaise = Math.round(payment.amount * 100);
-    const { razorpayInstance } = await import('../../config/razorpay.js');
-
-    let razorpayOrder;
-    try {
-      await assertCheckoutAvailable();
-      razorpayOrder = await razorpayInstance.orders.create({
-        amount: amountInPaise,
-        currency: payment.currency || 'INR',
-        receipt: `booking_${booking.id.substring(0, 8)}`,
-        notes: {
-          bookingId: booking.id,
-          menteeId,
-          serviceName: mentorService.service?.name || '',
-        },
-      });
-
-      // Save Razorpay order ID
-      await prisma.payment.update({
-        where: { id: payment.id },
-        data: { razorpayOrderId: razorpayOrder.id },
-      });
-    } catch (err) {
-      await prisma.$transaction([
-        prisma.payment.update({
-          where: { id: payment.id },
-          data: { paymentStatus: 'FAILED' },
-        }),
-        prisma.booking.update({
-          where: { id: booking.id },
-          data: { status: 'CANCELLED_BY_MENTEE' },
-        }),
-      ]);
-
-      emitSlotUpdate(data.mentorProfileId, {
-        startTime: utcToIst(startTimeUtc),
-        endTime: utcToIst(endTimeUtc),
-        serviceId: data.mentorServiceId,
-        action: 'released',
-      });
-
-      if (err.statusCode === 503) throw err;
-      throw createServiceError(502, 'Failed to create payment order');
-    }
-
-    // Fetch the full booking with includes
-    const fullBooking = await prisma.booking.findUnique({
-      where: { id: booking.id },
-      include: bookingInclude,
-    });
-
-    // Emit real-time slot update (taken)
-    emitSlotUpdate(data.mentorProfileId, {
-      startTime: utcToIst(startTimeUtc),
-      endTime: utcToIst(endTimeUtc),
-      serviceId: data.mentorServiceId,
-      action: 'taken',
-    });
-
-    return {
-      booking: mapBooking(fullBooking),
-      bookingId: booking.id,
-      order: {
-        orderId: razorpayOrder.id,
-        amount: razorpayOrder.amount,
-        currency: razorpayOrder.currency,
-        bookingId: booking.id,
-        keyId: process.env.RAZORPAY_KEY_ID,
-        prefill: {
-          name: mentee?.name,
-          email: mentee?.email,
-        },
-      },
-    };
+    const checkout = await beginCashfreeCheckout({
+      ...data, menteeId, startTime: startTimeUtc, endTime: endTimeUtc,
+    }, mentorService.price, data.checkoutRequestId, () => this.assertSlotAvailable({
+      mentorProfileId: data.mentorProfileId, mentorService, startTimeUtc, endTimeUtc,
+    }));
+    const booking = await prisma.booking.findUnique({ where: { id: checkout.bookingId }, include: bookingInclude });
+    return { ...checkout, booking: mapBooking(booking) };
   }
 
   /**
@@ -323,6 +210,10 @@ class BookingServiceV2 {
       throw createServiceError(403, 'Not authorized to reschedule this booking');
     }
 
+    if (existing.payment?.provider === 'CASHFREE' && existing.status === 'PAYMENT_PENDING') {
+      throw createServiceError(409, 'Complete or cancel the pending checkout before rescheduling');
+    }
+
     // Only CONFIRMED and PAYMENT_PENDING can be rescheduled
     if (!['PAYMENT_PENDING', 'CONFIRMED'].includes(existing.status)) {
       throw createServiceError(400, `Cannot reschedule a booking with status: ${existing.status}`);
@@ -341,7 +232,7 @@ class BookingServiceV2 {
       );
     }
 
-    await this._assertSlotAvailable({
+    await this.assertSlotAvailable({
       mentorProfileId: existing.mentorProfileId,
       mentorService: existing.mentorService,
       startTimeUtc: newStartUtc,
@@ -373,10 +264,11 @@ class BookingServiceV2 {
       }
 
       // 1. Mark original as RESCHEDULE_ACCEPTED
-      await tx.booking.update({
-        where: { id: validId },
+      const updated = await tx.booking.updateMany({
+        where: { id: validId, status: existing.status },
         data: { status: 'RESCHEDULE_ACCEPTED' },
       });
+      if (!updated.count) throw createServiceError(409, 'Booking status changed. Refresh and try again.');
 
       // 2. Create child booking with new times, linked to parent
       const child = await tx.booking.create({
@@ -439,7 +331,7 @@ class BookingServiceV2 {
     return mapBooking(fullBooking);
   }
 
-  async _assertSlotAvailable({ mentorProfileId, mentorService, startTimeUtc, endTimeUtc, excludeBookingId = null }) {
+  async assertSlotAvailable({ mentorProfileId, mentorService, startTimeUtc, endTimeUtc, excludeBookingId = null }) {
     const dateStr = utcToIstDateString(startTimeUtc);
     const requestedDate = new Date(`${dateStr}T00:00:00.000Z`);
 

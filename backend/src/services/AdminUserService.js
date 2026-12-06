@@ -10,11 +10,13 @@
 import { prisma } from '../config/database.js';
 import { operationError } from '../utils/operationError.js';
 import { sendInvitation } from './UserInvitationService.js';
+import { shouldAutoApproveNewMentor } from './MentorApprovalSettingsService.js';
+import { getMentorApprovalStatus } from '../utils/mentorApproval.js';
+import { getStaffAuditActor, recordStaffAudit } from './StaffAuditService.js';
 
 const accountSelect = { id: true, name: true, email: true, role: true, isActive: true };
-const audit = (tx, actorId, action, targetId, details) => tx.adminAuditLog.create({
-  data: { actorId, action, targetId, details },
-});
+const audit = (tx, actorId, action, targetId, details) =>
+  recordStaffAudit(tx, actorId, { action, targetId, targetType: 'User', details });
 
 const createServiceError = (statusCode, message) => {
   const error = new Error(message);
@@ -48,6 +50,7 @@ class AdminUserService {
           name: true,
           email: true,
           role: true,
+          autoApproveMentorProfile: true,
           provider: true,
           isActive: true,
           isVerified: true,
@@ -85,7 +88,7 @@ class AdminUserService {
         createdAt: u.createdAt,
         invitationExpiresAt: u.invitation?.expiresAt ?? null,
         hasProfile: u.role === 'MENTOR' ? !!u.mentorProfile : !!u.menteeProfile,
-        mentorApprovalStatus: u.mentorProfile?.approvalStatus || null,
+        mentorApprovalStatus: getMentorApprovalStatus(u),
       })),
       pagination: {
         page,
@@ -154,7 +157,10 @@ class AdminUserService {
   async inviteUser(actorId, { name, email, role }) {
     try {
       return await prisma.$transaction(async (tx) => {
-        const user = await tx.user.create({ data: { name, email, role }, select: accountSelect });
+        const user = await tx.user.create({
+          data: { name, email, role, autoApproveMentorProfile: await shouldAutoApproveNewMentor(role, tx) },
+          select: accountSelect,
+        });
         await sendInvitation(tx, user);
         await audit(tx, actorId, 'USER_INVITED', user.id, { role });
         return user;
@@ -216,15 +222,23 @@ class AdminUserService {
 
         const updated = await tx.user.update({
           where: { id: userId },
-          data: { ...changes, role, isActive, ...(remove && { deletedAt: new Date() }) },
+          data: {
+            ...changes,
+            role,
+            isActive,
+            ...(role !== user.role && { autoApproveMentorProfile: false }),
+            ...(remove && { deletedAt: new Date() }),
+          },
           select: accountSelect,
         });
         if (!isActive || role !== 'SUPPORT') {
           const tickets = await tx.supportTicket.findMany({ where: { assigneeId: userId }, select: { id: true } });
           if (tickets.length) {
             await tx.supportTicket.updateMany({ where: { assigneeId: userId }, data: { assigneeId: null } });
+            const actor = await getStaffAuditActor(tx, actorId);
+            const completedAt = new Date();
             await tx.adminAuditLog.createMany({ data: tickets.map(({ id }) => ({
-              actorId, action: 'TICKET_ASSIGNED', targetId: id,
+              ...actor, completedAt, action: 'TICKET_ASSIGNED', targetId: id, targetType: 'Support ticket',
               details: { previousAssigneeId: userId, assigneeId: null },
             })) });
           }

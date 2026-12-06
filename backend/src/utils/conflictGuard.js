@@ -92,6 +92,7 @@ export async function createBookingWithGuard(params) {
     specificQuestions,
     sharedDocumentIds,
     sharedFeedbackBookingId,
+    paymentData,
   } = params;
 
   return prisma.$transaction(async (tx) => {
@@ -112,6 +113,7 @@ export async function createBookingWithGuard(params) {
 
     // 2. Create the booking
     const booking = await tx.booking.create({
+      include: { payment: Boolean(paymentData) },
       data: {
         menteeId,
         mentorProfileId,
@@ -119,6 +121,7 @@ export async function createBookingWithGuard(params) {
         startTime,
         endTime,
         status: 'PAYMENT_PENDING',
+        ...(paymentData && { payment: { create: paymentData } }),
         purposeOfCall,
         notes,
         menteePhone,

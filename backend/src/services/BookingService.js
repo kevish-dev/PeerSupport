@@ -1,7 +1,8 @@
+import { beginCashfreeCheckout } from './cashfree/checkout.js';
+import cancellationService from './CancellationService.js';
+import bookingServiceV2 from './v2/BookingService.js';
 import { assertCheckoutAvailable } from './MaintenanceService.js';
-import payments from './PaymentService.js';
 import { prisma } from '../config/database.js';
-import { razorpayInstance } from '../config/razorpay.js';
 import {
   createBookingSchema,
   cancelBookingSchema,
@@ -13,7 +14,6 @@ import { generateSlots } from '../utils/slotGenerator.js';
 import { istToUtc, utcToIst } from '../utils/timezoneUtils.js';
 import emailService from './EmailService.js';
 import { ACTIVE_STATUSES } from '../utils/bookingStateMachine.js';
-import { calculatePlatformFee, calculateMentorEarning } from '../utils/financialCalculator.js';
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -214,106 +214,13 @@ class BookingService {
       throw createServiceError(400, `Slot duration must be ${service.durationMinutes} minutes for this service`);
     }
 
-    // Check for conflicts
-    const conflicting = await prisma.booking.findFirst({
-      where: {
-        mentorProfileId: data.mentorProfileId,
-        status: { in: ACTIVE_STATUSES },
-        startTime: { lt: endTimeUtc },
-        endTime: { gt: startTimeUtc },
-      },
-    });
-
-    if (conflicting) {
-      throw createServiceError(409, 'This slot is already booked');
-    }
-
-    const result = await prisma.$transaction(async (tx) => {
-      const newBooking = await tx.booking.create({
-        data: {
-          menteeId,
-          mentorProfileId: data.mentorProfileId,
-          mentorServiceId: data.mentorServiceId,
-          startTime: startTimeUtc,
-          endTime: endTimeUtc,
-          purposeOfCall: data.purposeOfCall,
-          notes: data.notes,
-          menteePhone: data.menteePhone,
-          menteeEmail: data.menteeEmail,
-          discussionTopic: data.discussionTopic,
-          specificQuestions: data.specificQuestions,
-          shareProfile: (data.sharedDocumentIds?.length ?? 0) > 0,
-          sharedFeedbackBookingId: data.sharedFeedbackBookingId ?? null,
-          status: 'PAYMENT_PENDING',
-          ...(data.sharedDocumentIds?.length
-            ? {
-                sharedDocuments: {
-                  create: data.sharedDocumentIds.map((documentId) => ({ documentId })),
-                },
-              }
-            : {}),
-        },
-        include: bookingInclude,
-      });
-
-      const platformFee = calculatePlatformFee(service.price);
-      const mentorAmount = calculateMentorEarning(service.price);
-
-      const payment = await tx.payment.create({
-        data: {
-          bookingId: newBooking.id,
-          amount: service.price,
-          platformFee,
-          mentorAmount,
-          currency: 'INR',
-          paymentStatus: 'PENDING',
-        },
-      });
-
-      return { booking: newBooking, payment, service };
-    });
-
-    // Create Razorpay order
-    const amountInPaise = Math.round(result.payment.amount * 100);
-
-    let razorpayOrder;
-    try {
-      await assertCheckoutAvailable();
-      razorpayOrder = await razorpayInstance.orders.create({
-        amount: amountInPaise,
-        currency: result.payment.currency || 'INR',
-        receipt: `booking_${result.booking.id.substring(0, 8)}`,
-        notes: {
-          bookingId: result.booking.id,
-          menteeId,
-          serviceName: result.service?.service?.name || '',
-        },
-      });
-
-      // Save Razorpay order ID
-      await prisma.payment.update({
-        where: { id: result.payment.id },
-        data: { razorpayOrderId: razorpayOrder.id },
-      });
-    } catch (error) {
-      await payments.handlePaymentFailure(menteeId, { bookingId: result.booking.id });
-      throw error;
-    }
-
-    return {
-      booking: mapBooking(result.booking),
-      order: {
-        orderId: razorpayOrder.id,
-        amount: razorpayOrder.amount,
-        currency: razorpayOrder.currency,
-        bookingId: result.booking.id,
-        keyId: process.env.RAZORPAY_KEY_ID,
-        prefill: {
-          name: result.booking.mentee?.name,
-          email: result.booking.mentee?.email,
-        },
-      },
-    };
+    const checkout = await beginCashfreeCheckout({
+      ...data, menteeId, startTime: startTimeUtc, endTime: endTimeUtc,
+    }, service.price, data.checkoutRequestId, () => bookingServiceV2.assertSlotAvailable({
+      mentorProfileId: data.mentorProfileId, mentorService: service, startTimeUtc, endTimeUtc,
+    }));
+    const booking = await prisma.booking.findUnique({ where: { id: checkout.bookingId }, include: bookingInclude });
+    return { ...checkout, booking: mapBooking(booking) };
   }
 
   /**
@@ -331,11 +238,18 @@ class BookingService {
         menteeId: true,
         mentorProfileId: true,
         status: true,
+        payment: { select: { provider: true } },
         mentorProfile: { select: { userId: true } },
       },
     });
 
     if (!booking) throw createServiceError(404, 'Booking not found');
+
+    if (booking.payment?.provider === 'CASHFREE') {
+      await cancellationService.cancelBooking(userId, validId, { reason: cancelledReason });
+      const updated = await prisma.booking.findUnique({ where: { id: validId }, include: bookingInclude });
+      return mapBooking(updated);
+    }
 
     // Only the mentee or mentor can cancel
     const isMentee = booking.menteeId === userId;
@@ -423,7 +337,11 @@ class BookingService {
         },
       },
       payment: {
-        select: { id: true, amount: true, paymentStatus: true, paidAt: true, currency: true },
+        select: {
+          id: true, amount: true, paymentStatus: true, paidAt: true, currency: true,
+          provider: true, checkoutExpiresAt: true, needsRefundReview: true, refundedAmount: true,
+          refunds: { orderBy: { createdAt: 'desc' }, take: 1, select: { status: true } },
+        },
       },
       review: {
         select: { id: true, rating: true, review: true, createdAt: true },
@@ -449,7 +367,10 @@ class BookingService {
         where: {
           menteeId,
           OR: [
-            { status: { in: ['COMPLETED', 'CANCELLED_BY_MENTOR', 'CANCELLED_BY_MENTEE'] } },
+            { status: { in: [
+              'COMPLETED', 'CANCELLED_BY_MENTOR', 'CANCELLED_BY_MENTEE',
+              'REFUND_INITIATED', 'REFUND_COMPLETED', 'NO_SHOW_MENTOR', 'NO_SHOW_MENTEE',
+            ] } },
             { status: { in: ['CONFIRMED', 'IN_PROGRESS'] }, endTime: { lte: now } },
           ],
         },

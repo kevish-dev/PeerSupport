@@ -1,7 +1,7 @@
 "use client";
 
 import { useMaintenanceStore } from "../../../store/useMaintenanceStore";
-import { useEffect, useState, useCallback, Fragment } from "react";
+import { useEffect, useState, useCallback, useRef, Fragment } from "react";
 import { toast } from "sonner";
 import { adminApi } from "../../../lib/api";
 
@@ -33,6 +33,7 @@ export default function AdminPaymentsPage() {
   // Refund state
   const [refundAmount, setRefundAmount] = useState("");
   const [refundReason, setRefundReason] = useState("");
+  const refundRequest = useRef(null);
 
   const loadData = useCallback(async (page = 1) => {
     setLoading(true);
@@ -56,15 +57,18 @@ export default function AdminPaymentsPage() {
   }, [loadData]);
 
   const handleRefund = async (paymentId, maxAmount) => {
-    const amount = Number(refundAmount) || maxAmount;
-    if (amount > maxAmount) return toast.error("Refund amount cannot exceed payment amount");
+    const amount = refundAmount.trim() ? Number(refundAmount) : maxAmount;
+    if (!Number.isFinite(amount) || amount <= 0 || amount > maxAmount) return toast.error("Enter a valid refund amount");
+    const key = paymentId + ":" + amount;
+    if (refundRequest.current?.key !== key) refundRequest.current = { key, id: crypto.randomUUID() };
     
     if (!confirm(`Are you sure you want to refund ${formatCurrency(amount)}?`)) return;
     
     setMutatingId(paymentId);
     try {
-      await adminApi.adminRefund(paymentId, { amount, reason: refundReason || "Admin refund" });
-      toast.success("Refund processed successfully");
+      const { data } = await adminApi.adminRefund(paymentId, { amount, reason: refundReason || "Admin refund", requestId: refundRequest.current.id });
+      refundRequest.current = null;
+      toast.success(data?.message || "Refund requested");
       setRefundAmount("");
       setRefundReason("");
       setExpandedId("");
@@ -92,14 +96,14 @@ export default function AdminPaymentsPage() {
             <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">{summary.allTime.transactionCount} transactions</p>
           </div>
           <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#0a0a0a] p-5 shadow-xs transition-colors">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.15em] text-zinc-500 dark:text-zinc-400">Platform Revenue</p>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.15em] text-zinc-500 dark:text-zinc-400">Booked Platform Fees</p>
             <p className="mt-3 text-3xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400">{formatCurrency(summary.allTime.platformEarnings)}</p>
             <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">This month: {formatCurrency(summary.thisMonth.platformEarnings)}</p>
           </div>
           <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#0a0a0a] p-5 shadow-xs transition-colors">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.15em] text-zinc-500 dark:text-zinc-400">Mentor Earnings</p>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.15em] text-zinc-500 dark:text-zinc-400">Booked Mentor Share</p>
             <p className="mt-3 text-3xl font-bold tracking-tight text-zinc-900 dark:text-white">{formatCurrency(summary.allTime.mentorEarnings)}</p>
-            <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">Total generated for mentors</p>
+            <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">Before refunds and withdrawals</p>
           </div>
           <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#0a0a0a] p-5 shadow-xs transition-colors">
             <p className="text-[11px] font-semibold uppercase tracking-[0.15em] text-zinc-500 dark:text-zinc-400">Total Refunded</p>
@@ -123,7 +127,7 @@ export default function AdminPaymentsPage() {
         </select>
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={refundReview} onChange={(event) => setRefundReview(event.target.checked)} />
-          Needs refund review
+          Needs payment or refund review
         </label>
         <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 pl-2">
           {pagination.total} payments
@@ -157,8 +161,8 @@ export default function AdminPaymentsPage() {
                   <Fragment key={p.id}>
                     <tr className="hover:bg-zinc-50 dark:hover:bg-zinc-900/20 transition-colors">
                       <td className="px-6 py-4">
-                        <p className="font-mono text-xs font-medium text-zinc-900 dark:text-white">{p.razorpayPaymentId || p.id.slice(0, 13)}</p>
-                        <p className="mt-1 text-[11px] text-zinc-500 dark:text-zinc-400">{formatDateTime(p.createdAt)}</p>
+                        <p className="font-mono text-xs font-medium text-zinc-900 dark:text-white">{p.providerPaymentId || p.id.slice(0, 13)}</p>
+                        <p className="mt-1 text-[11px] text-zinc-500 dark:text-zinc-400">{p.provider} · {formatDateTime(p.createdAt)}</p>
                       </td>
                       <td className="px-6 py-4">
                         <p className="font-semibold text-zinc-900 dark:text-white">{formatCurrency(p.amount)}</p>
@@ -178,9 +182,18 @@ export default function AdminPaymentsPage() {
                       </td>
                       <td className="px-6 py-4 text-right">
                         {p.needsRefundReview && <p className="text-xs text-amber-700 dark:text-amber-300">
-                          Review charge in Razorpay{p.razorpayPaymentId && <> · {p.razorpayPaymentId}</>}
+                          {p.disputed ? "Dispute requires review in Cashfree" : `Review in ${p.provider === "CASHFREE" ? "Cashfree" : "Razorpay"}`}
                         </p>}
-                        {p.paymentStatus === "SUCCESS" && (
+                        {p.latestRefund && (
+                          <p className="text-xs text-zinc-500">
+                            Refund {p.latestRefund.status.toLowerCase()} · {formatCurrency(p.latestRefund.amount)}
+                            {p.latestRefund.overdue && " · Over 24 hours"}
+                            {p.latestRefund.providerStatus === "DETAILS_MISMATCH" && " · Cashfree details differ"}
+                            {p.latestRefund.recovery > 0 && ` · Recovery ${formatCurrency(p.latestRefund.recovery)}`}
+                          </p>
+                        )}
+                        {!p.disputed && !["REQUESTED", "PENDING"].includes(p.latestRefund?.status) &&
+                          (p.paymentStatus === "SUCCESS" || (p.provider === "CASHFREE" && p.paymentStatus === "PARTIALLY_REFUNDED")) && (
                           <button
                             disabled={maintenance}
                             onClick={() => setExpandedId(expandedId === p.id ? "" : p.id)}
@@ -218,7 +231,7 @@ export default function AdminPaymentsPage() {
                                 />
                               </div>
                               <button
-                                onClick={() => handleRefund(p.id, p.amount)}
+                                onClick={() => handleRefund(p.id, Math.round((p.amount - (p.refundedAmount || 0)) * 100) / 100)}
                                 disabled={!!mutatingId}
                                 className="rounded-lg border border-red-900/50 bg-red-950/30 px-5 py-2 text-sm font-semibold text-red-600 dark:text-red-400 hover:bg-red-900/50 transition-colors disabled:opacity-50 h-[38px] cursor-pointer"
                               >

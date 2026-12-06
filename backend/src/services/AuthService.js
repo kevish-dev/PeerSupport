@@ -3,6 +3,8 @@ import jwt from 'jsonwebtoken';
 import { z } from 'zod';
 import { prisma } from '../config/database.js';
 import emailService from './EmailService.js';
+import { shouldAutoApproveNewMentor } from './MentorApprovalSettingsService.js';
+import { getMentorApprovalStatus } from '../utils/mentorApproval.js';
 import { ADMIN_ROLES, STAFF_ROLES } from '../utils/staffRoles.js';
 import { operationError } from '../utils/operationError.js';
 import { registerSchema, loginSchema, changePasswordSchema } from '../validators/auth.validator.js';
@@ -31,7 +33,7 @@ export const mapUserWithOnboardingState = (user) => {
     isActive: user.isActive !== false,
     createdAt: user.createdAt,
     onboardingCompleted,
-    mentorApprovalStatus: user.mentorProfile?.approvalStatus || null,
+    mentorApprovalStatus: getMentorApprovalStatus(user),
     mentorIsVerified: Boolean(user.mentorProfile?.isVerified),
     mentorProfileId: user.mentorProfile?.id || null,
     menteeProfileId: user.menteeProfile?.id || null,
@@ -122,7 +124,8 @@ class AuthService {
         password: hashedPassword,
         name: name || null,
         provider: 'LOCAL',
-        role: role || "MENTEE",
+        role,
+        autoApproveMentorProfile: await shouldAutoApproveNewMentor(role),
       },
       include: {
         menteeProfile: {
@@ -235,9 +238,7 @@ class AuthService {
 
     const updatedUser = await prisma.user.update({
       where: { id: userId, role: currentUser.role, isActive: true, deletedAt: null },
-      data: {
-        role,
-      },
+      data: { role, ...(role !== currentUser.role && { autoApproveMentorProfile: false }) },
       include: {
         mentorProfile: {
           select: {

@@ -1,6 +1,7 @@
 import jwt from "jsonwebtoken";
 import { prisma } from "../config/database.js";
 import { ApiError } from "../utils/apiError.js";
+import { getMentorApprovalStatus } from "../utils/mentorApproval.js";
 import { ADMIN_ROLES, STAFF_ROLES } from "../utils/staffRoles.js";
 
 const mapRequestUser = (user) => {
@@ -17,7 +18,7 @@ const mapRequestUser = (user) => {
   return {
     ...safeUser,
     onboardingCompleted,
-    mentorApprovalStatus: mentorProfile?.approvalStatus || null,
+    mentorApprovalStatus: getMentorApprovalStatus(user),
     mentorIsVerified: Boolean(mentorProfile?.isVerified),
     mentorProfileId: mentorProfile?.id || null,
     menteeProfileId: menteeProfile?.id || null,
@@ -51,9 +52,11 @@ const authenticateJWT = async (req, res, next) => {
       where: { id: decoded.id },
       select: {
         id: true,
+        name: true,
         role: true,
         isActive: true,
         deletedAt: true,
+        autoApproveMentorProfile: true,
         mentorProfile: { select: { approvalStatus: true, isVerified: true, id: true } },
         menteeProfile: { select: { id: true } },
       },
@@ -74,9 +77,10 @@ const authenticateJWT = async (req, res, next) => {
     req.user = {
       ...decoded,
       id: user.id,
+      name: user.name,
       role: user.role,
       isActive: user.isActive,
-      mentorApprovalStatus: user.mentorProfile?.approvalStatus || null,
+      mentorApprovalStatus: getMentorApprovalStatus(user),
       mentorIsVerified: Boolean(user.mentorProfile?.isVerified),
       mentorProfileId: user.mentorProfile?.id || null,
       menteeProfileId: user.menteeProfile?.id || null,
@@ -188,7 +192,7 @@ const requireApprovedMentor = (req, res, next) => {
   if (req.user?.role !== 'MENTOR') {
     return res.status(403).json(new ApiError(403, 'Access denied', 'Mentor access is required'));
   }
-  if (req.user.mentorApprovalStatus !== 'APPROVED' || !req.user.mentorIsVerified) {
+  if (!req.user.mentorProfileId || req.user.mentorApprovalStatus !== 'APPROVED' || !req.user.mentorIsVerified) {
     return res.status(403).json(new ApiError(403, 'Mentor approval pending', 'This action is available after your mentor application is approved'));
   }
   next();

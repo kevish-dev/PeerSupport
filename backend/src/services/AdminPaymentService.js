@@ -1,3 +1,4 @@
+import { requestRefund } from './cashfree/refunds.js';
 /**
  * Admin Payment Service
  *
@@ -25,7 +26,14 @@ class AdminPaymentService {
     const where = {};
 
     if (status) where.paymentStatus = status;
-    if (refundReview) where.needsRefundReview = true;
+    if (refundReview) {
+      const reviewCutoff = new Date(Date.now() - 24 * 3600000);
+      where.OR = [
+        { needsRefundReview: true },
+        { refunds: { some: { providerStatus: 'DETAILS_MISMATCH' } } },
+        { refunds: { some: { status: { in: ['REQUESTED', 'PENDING'] }, createdAt: { lt: reviewCutoff } } } },
+      ];
+    }
 
     if (from || to) {
       where.createdAt = {};
@@ -37,6 +45,7 @@ class AdminPaymentService {
       prisma.payment.findMany({
         where,
         include: {
+          refunds: { orderBy: { createdAt: 'desc' }, take: 1 },
           booking: {
             select: {
               id: true,
@@ -67,6 +76,14 @@ class AdminPaymentService {
         currency: p.currency,
         paymentStatus: p.paymentStatus,
         needsRefundReview: p.needsRefundReview,
+        provider: p.provider,
+        providerPaymentId: p.providerPaymentId || p.razorpayPaymentId,
+        disputed: p.disputed,
+        latestRefund: p.refunds[0] ? {
+          id: p.refunds[0].id, amount: p.refunds[0].amountMinor / 100, status: p.refunds[0].status,
+          providerStatus: p.refunds[0].providerStatus, recovery: p.refunds[0].recoveryMinor / 100,
+          overdue: ['REQUESTED', 'PENDING'].includes(p.refunds[0].status) && Date.now() - +p.refunds[0].createdAt > 24 * 3600000,
+        } : null,
         paidAt: p.paidAt,
         refundedAmount: p.refundedAmount,
         refundReason: p.refundReason,
@@ -98,6 +115,7 @@ class AdminPaymentService {
     const lastMonthStart = new Date(now.getFullYear(), now.getMonth() - 1, 1);
     const lastMonthEnd = new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59, 999);
 
+    const captured = { in: ['SUCCESS', 'PARTIALLY_REFUNDED', 'REFUNDED'] };
     const [
       allTimeAgg,
       thisMonthAgg,
@@ -108,20 +126,20 @@ class AdminPaymentService {
     ] = await Promise.all([
       // All-time
       prisma.payment.aggregate({
-        where: { paymentStatus: 'SUCCESS' },
+        where: { paymentStatus: captured },
         _sum: { amount: true, platformFee: true, mentorAmount: true },
         _count: { id: true },
       }),
       // This month
       prisma.payment.aggregate({
-        where: { paymentStatus: 'SUCCESS', paidAt: { gte: monthStart } },
+        where: { paymentStatus: captured, paidAt: { gte: monthStart } },
         _sum: { amount: true, platformFee: true, mentorAmount: true },
         _count: { id: true },
       }),
       // Last month
       prisma.payment.aggregate({
         where: {
-          paymentStatus: 'SUCCESS',
+          paymentStatus: captured,
           paidAt: { gte: lastMonthStart, lte: lastMonthEnd },
         },
         _sum: { amount: true, platformFee: true },
@@ -181,7 +199,7 @@ class AdminPaymentService {
   /**
    * Admin-initiated refund.
    */
-  async adminRefund(paymentId, { amount, reason } = {}) {
+  async adminRefund(paymentId, { amount, reason, requestId } = {}) {
     const payment = await prisma.payment.findUnique({
       where: { id: paymentId },
       include: {
@@ -192,6 +210,9 @@ class AdminPaymentService {
     });
 
     if (!payment) throw createServiceError(404, 'Payment not found');
+
+    if (payment.provider === 'CASHFREE') return requestRefund(paymentId, { amount, reason, requestId });
+    if (!razorpayInstance) throw createServiceError(503, 'Razorpay is unavailable for this legacy payment');
 
     if (payment.paymentStatus !== 'SUCCESS') {
       throw createServiceError(400, `Cannot refund payment with status: ${payment.paymentStatus}`);

@@ -53,7 +53,6 @@ export default function BookMentorPage({ params }) {
 
   return (
     <div className="min-h-screen bg-[#FFF7F5]">
-      <script src="https://checkout.razorpay.com/v1/checkout.js" async />
       {/* Top bar */}
       <div className="border-b-2 border-black bg-white px-6 py-4">
         <div className="mx-auto flex max-w-6xl items-center gap-4">

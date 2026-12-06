@@ -1,6 +1,8 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useMaintenanceStore } from "../../../store/useMaintenanceStore";
+
+import { useState, useEffect, useCallback, useRef } from "react";
 import {
   IndianRupee,
   Wallet,
@@ -27,6 +29,7 @@ const TX_TYPE_META = {
     iconBg: "bg-[#DCFCE7]",
     iconColor: "text-[#16A34A]",
   },
+  REFUND_HOLD: { label: "Refund hold", bg: "bg-[#F59E0B]", icon: AlertCircle, iconBg: "bg-[#FEF3C7]", iconColor: "text-[#D97706]" },
   REFUND_DEBIT: {
     label: "Refund",
     bg: "bg-[#EF4444]",
@@ -56,6 +59,7 @@ const PAYOUT_STATUS_META = {
   PROCESSING: { label: "Processing", bg: "bg-[#8B5CF6]" },
   COMPLETED: { label: "Completed", bg: "bg-[#22C55E]" },
   FAILED: { label: "Failed", bg: "bg-[#EF4444]" },
+  REVERSED: { label: "Reversed", bg: "bg-[#F97316]" },
 };
 
 const PAYMENT_STATUS_META = {
@@ -65,6 +69,7 @@ const PAYMENT_STATUS_META = {
 };
 
 export default function MentorPaymentsPage() {
+  const maintenance = useMaintenanceStore((state) => state.status?.active);
   // Shared state
   const [loading, setLoading] = useState(true);
 
@@ -81,6 +86,8 @@ export default function MentorPaymentsPage() {
 
   // Payout request form
   const [payoutAmount, setPayoutAmount] = useState("");
+  const payoutRequest = useRef(null);
+  const payoutDisabled = maintenance || !wallet?.payoutAccountLinked || !wallet?.payoutsEnabled;
   const [requestingPayout, setRequestingPayout] = useState(false);
   const [payoutError, setPayoutError] = useState("");
   const [payoutSuccess, setPayoutSuccess] = useState("");
@@ -115,11 +122,11 @@ export default function MentorPaymentsPage() {
 
   const handleRequestPayout = async () => {
     const amount = parseFloat(payoutAmount);
-    if (!amount || amount <= 0) {
+    if (!amount || amount <= 1) {
       setPayoutError("Enter a valid amount");
       return;
     }
-    if (amount > (wallet?.availableBalance || 0)) {
+    if (amount > (wallet?.withdrawableBalance || 0)) {
       setPayoutError("Amount exceeds available balance");
       return;
     }
@@ -127,7 +134,9 @@ export default function MentorPaymentsPage() {
     try {
       setRequestingPayout(true);
       setPayoutError("");
-      await payoutApi.request({ amount });
+      if (payoutRequest.current?.amount !== amount) payoutRequest.current = { amount, id: crypto.randomUUID() };
+      await payoutApi.request({ amount, requestId: payoutRequest.current.id });
+      payoutRequest.current = null;
       setPayoutSuccess("Payout request submitted! Admin will review it.");
       setPayoutAmount("");
       await fetchAllData();
@@ -149,8 +158,8 @@ export default function MentorPaymentsPage() {
       iconColor: "text-[#5061E4]",
     },
     {
-      label: "Available Balance",
-      value: `₹${(wallet?.availableBalance || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}`,
+      label: "Available for Withdrawal",
+      value: `₹${(wallet?.withdrawableBalance || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}`,
       subtitle: "Ready for payout",
       icon: Wallet,
       shadowColor: "#22C55E",
@@ -175,7 +184,7 @@ export default function MentorPaymentsPage() {
   ];
 
   const earningsFilterTabs = ["All", "SUCCESS", "PENDING", "FAILED"];
-  const walletTxTypeFilters = ["", "EARNING", "PENALTY", "REFUND_DEBIT", "PAYOUT"];
+  const walletTxTypeFilters = ["", "EARNING", "PENALTY", "REFUND_DEBIT", "REFUND_HOLD", "PAYOUT"];
 
   // Filtered earnings transactions
   const filteredEarnings = (earningsData?.transactions || []).filter((txn) => {
@@ -301,6 +310,16 @@ export default function MentorPaymentsPage() {
           Withdraw your available balance to your registered bank account. Earnings are after platform fee deduction.
         </p>
 
+        <p className="mt-2 text-sm text-gray-600">
+          In withdrawal ₹{(wallet?.reservedBalance || 0).toFixed(2)} · Held for refunds ₹{(wallet?.refundHoldBalance || 0).toFixed(2)}
+        </p>
+        {!wallet?.payoutAccountLinked && (
+          <p className="mt-2 text-sm text-amber-800">Contact support to link a verified payout account.</p>
+        )}
+        {wallet?.payoutAccountLinked && !wallet?.payoutsEnabled && (
+          <p className="mt-2 text-sm text-amber-800">Withdrawals are currently paused.</p>
+        )}
+
         <div className="mt-6 flex flex-wrap gap-4 items-start">
           <div className="flex items-center rounded-xl border-[3px] border-black overflow-hidden flex-1 min-w-[200px] max-w-sm">
             <span className="px-4 py-3 bg-gray-100 text-gray-500 font-bold text-sm border-r-[3px] border-black">
@@ -315,16 +334,17 @@ export default function MentorPaymentsPage() {
                 setPayoutSuccess("");
               }}
               placeholder="Enter amount"
-              min="1"
-              max={wallet?.availableBalance || 0}
+              min="1.01"
+              step="0.01"
+              max={wallet?.withdrawableBalance || 0}
               className="flex-1 px-4 py-3 outline-none text-sm font-semibold bg-transparent"
             />
           </div>
           <button
             onClick={handleRequestPayout}
-            disabled={requestingPayout || !payoutAmount}
+            disabled={payoutDisabled || requestingPayout || !payoutAmount}
             className={`rounded-xl border-[3px] border-black px-6 py-3 text-sm font-bold transition-all ${
-              requestingPayout || !payoutAmount
+              payoutDisabled || requestingPayout || !payoutAmount
                 ? "bg-gray-200 text-gray-400 cursor-not-allowed border-gray-300"
                 : "bg-[#22C55E] text-black hover:bg-[#16A34A] cursor-pointer"
             }`}
@@ -546,6 +566,13 @@ export default function MentorPaymentsPage() {
                               year: "numeric",
                             })}
                           </p>
+                          {(tx.bookingId || tx.payoutId || tx.refundId) && (
+                            <p className="mt-1 text-xs text-gray-500">
+                              {tx.bookingId && `Booking ${tx.bookingId.slice(0, 8)}`}
+                              {tx.payoutId && `Withdrawal ${tx.payoutId.slice(0, 8)}`}
+                              {tx.refundId && ` · Refund ${tx.refundId.slice(0, 8)}`}
+                            </p>
+                          )}
                         </div>
                       </div>
                       <div className="flex flex-col sm:items-end gap-2 justify-start pt-1">

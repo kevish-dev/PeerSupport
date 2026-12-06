@@ -1,3 +1,5 @@
+import { queueRefund } from './cashfree/refunds.js';
+import { financialTransaction } from './cashfree/ledger.js';
 /**
  * Admin Booking Service
  *
@@ -108,7 +110,7 @@ class AdminBookingService {
   async overrideStatus(bookingId, { status, adminNote }) {
     const booking = await prisma.booking.findUnique({
       where: { id: bookingId },
-      select: { id: true, status: true },
+      select: { id: true, status: true, notes: true, endTime: true, payment: true },
     });
 
     if (!booking) throw createServiceError(404, 'Booking not found');
@@ -122,8 +124,21 @@ class AdminBookingService {
       throw createServiceError(400, `Invalid target status: ${status}`);
     }
 
+    if (booking.payment?.provider === 'CASHFREE') {
+      if (['CANCELLED_BY_MENTOR', 'CANCELLED_BY_MENTEE'].includes(status)) {
+        throw createServiceError(409, 'Use the cancellation action to apply the booking refund');
+      }
+      if (['CONFIRMED', 'REFUND_INITIATED', 'REFUND_COMPLETED'].includes(status)) {
+        throw createServiceError(409, 'Cashfree sets this status after provider verification');
+      }
+      if (!booking.payment.providerPaymentId || !['CONFIRMED', 'IN_PROGRESS'].includes(booking.status) ||
+          booking.payment.needsRefundReview || booking.payment.disputed || booking.endTime > new Date()) {
+        throw createServiceError(409, 'Only verified bookings that have ended can be marked complete or as a no-show');
+      }
+    }
+
     const updated = await prisma.booking.update({
-      where: { id: bookingId },
+      where: { id: bookingId, status: booking.status },
       data: {
         status,
         notes: adminNote
@@ -166,6 +181,29 @@ class AdminBookingService {
     const terminalStatuses = ['COMPLETED', 'CANCELLED_BY_MENTOR', 'CANCELLED_BY_MENTEE', 'REFUND_COMPLETED'];
     if (terminalStatuses.includes(booking.status)) {
       throw createServiceError(400, `Cannot cancel booking with status: ${booking.status}`);
+    }
+
+    if (booking.payment?.provider === 'CASHFREE') {
+      return financialTransaction(async (tx) => {
+        const current = await tx.booking.findUnique({ where: { id: bookingId }, include: { payment: true } });
+        if (!current || terminalStatuses.includes(current.status) || current.status === 'REFUND_INITIATED') {
+          throw createServiceError(409, 'Booking status changed. Refresh and try again.');
+        }
+        const cancelledReason = reason ? `[Admin] ${reason}` : '[Admin] Cancelled by administrator';
+        await tx.booking.update({
+          where: { id: bookingId },
+          data: { status: 'CANCELLED_BY_MENTEE', cancelledReason, cancelledBy: 'ADMIN' },
+        });
+        let refund;
+        if (current.payment.providerPaymentId && current.payment.paymentStatus !== 'REFUNDED') {
+          refund = await queueRefund(tx, { ...current.payment, booking: current }, {
+            key: 'admin-cancel:' + bookingId, reason: cancelledReason, cancelBooking: true,
+          });
+        }
+        return {
+          bookingId, message: 'Booking cancelled by admin', refundInitiated: Boolean(refund), refundStatus: refund?.status,
+        };
+      });
     }
 
     // Transaction: cancel booking + process refund

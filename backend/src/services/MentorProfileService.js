@@ -156,24 +156,35 @@ class MentorProfileService {
     const baseUsername = `mentor_${userId}`;
 
     const createdProfile = await prisma.$transaction(async (tx) => {
-      await tx.user.update({
-        where: { id: userId },
+      const user = await tx.user.update({
+        where: { id: userId, role: 'MENTOR', isActive: true, deletedAt: null },
         data: { name: fullName, profilePicture: profilePhotoUrl },
+        select: { autoApproveMentorProfile: true },
       });
-      return tx.mentorProfile.create({
+      const profile = await tx.mentorProfile.create({
         data: {
           userId,
           username: baseUsername,
           ...restData,
           pgCollegeProfile: pgProfile,
           mentoringQA,
-          isVerified: false,
-          approvalStatus: 'PENDING',
+          isVerified: user.autoApproveMentorProfile,
+          approvalStatus: user.autoApproveMentorProfile ? 'APPROVED' : 'PENDING',
         },
         include: profileInclude,
       });
+      if (user.autoApproveMentorProfile) {
+        await tx.user.update({ where: { id: userId }, data: { autoApproveMentorProfile: false } });
+      }
+      return profile;
     });
 
+    if (createdProfile.isVerified) {
+      await emailService.sendMentorApprovedEmail({
+        name: createdProfile.user.name,
+        email: createdProfile.user.email,
+      });
+    }
     return mapProfile(createdProfile);
   }
 

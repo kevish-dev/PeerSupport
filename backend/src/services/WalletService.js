@@ -1,3 +1,5 @@
+import { cashfreeMode, cashfreeEnabled, rupees, toMinor } from '../config/cashfree.js';
+import { scheduleCashfreeEarnings } from './cashfree/earnings.js';
 /**
  * Wallet Service
  *
@@ -42,19 +44,33 @@ class WalletService {
   async getWallet(userId) {
     const profile = await prisma.mentorProfile.findUnique({
       where: { userId },
-      select: { id: true },
+      select: { id: true, cashfreeBeneficiaryId: true, cashfreeBeneficiaryMode: true },
     });
 
     if (!profile) throw createServiceError(404, 'Mentor profile not found');
 
     const wallet = await this.getOrCreateWallet(profile.id);
 
+    const eligible = await prisma.payment.aggregate({
+      where: {
+        provider: 'CASHFREE', providerMode: cashfreeMode(), earningAvailableMinor: { gt: 0 },
+        needsRefundReview: false, disputed: false, booking: { mentorProfileId: profile.id },
+        refunds: { none: { status: { in: ['REQUESTED', 'PENDING'] } } },
+      },
+      _sum: { earningAvailableMinor: true },
+    });
     return {
       id: wallet.id,
       pendingBalance: wallet.pendingBalance,
       availableBalance: wallet.availableBalance,
       withdrawnBalance: wallet.withdrawnBalance,
-      totalEarned: wallet.pendingBalance + wallet.availableBalance + wallet.withdrawnBalance,
+      reservedBalance: rupees(wallet.reservedMinor),
+      refundHoldBalance: rupees(wallet.refundHoldMinor),
+      withdrawableBalance: rupees(Math.max(0, Math.min(wallet.availableMinor ?? toMinor(wallet.availableBalance), eligible._sum.earningAvailableMinor || 0))),
+      payoutAccountLinked: Boolean(profile.cashfreeBeneficiaryId && profile.cashfreeBeneficiaryMode === cashfreeMode()),
+      payoutsEnabled: cashfreeEnabled('payout'),
+      totalEarned: wallet.pendingBalance + wallet.availableBalance + wallet.withdrawnBalance +
+        rupees(wallet.reservedMinor + wallet.refundHoldMinor),
     };
   }
 
@@ -93,6 +109,8 @@ class WalletService {
         balanceBefore: t.balanceBefore,
         balanceAfter: t.balanceAfter,
         bookingId: t.bookingId,
+        payoutId: t.payoutId,
+        refundId: t.refundId,
         createdAt: t.createdAt,
       })),
       pagination: {
@@ -150,7 +168,7 @@ class WalletService {
         where: { id: bookingId },
         include: {
           payment: {
-            select: { mentorAmount: true, paymentStatus: true },
+            select: { provider: true, mentorAmount: true, paymentStatus: true },
           },
           mentorProfile: {
             select: { id: true },
@@ -159,6 +177,7 @@ class WalletService {
       });
 
       if (!booking || booking.status !== 'COMPLETED') return false;
+      if (booking.payment?.provider === 'CASHFREE') return scheduleCashfreeEarnings(bookingId);
       if (!booking.payment || booking.payment.paymentStatus !== 'SUCCESS') return false;
 
       const mentorAmount = booking.payment.mentorAmount;

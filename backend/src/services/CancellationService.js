@@ -1,3 +1,5 @@
+import { queueRefund } from './cashfree/refunds.js';
+import { financialTransaction } from './cashfree/ledger.js';
 /**
  * Cancellation Service
  *
@@ -70,8 +72,42 @@ class CancellationService {
     assertTransition(booking.status, targetStatus);
 
     // Calculate refund
-    const hoursUntilSession = (new Date(booking.startTime).getTime() - Date.now()) / (1000 * 60 * 60);
-    const refundResult = this._calculateRefund(booking, isMentor, hoursUntilSession);
+    const refundResult = this._calculateRefund(booking, isMentor);
+
+    if (booking.payment?.provider === 'CASHFREE') {
+      const result = await financialTransaction(async (tx) => {
+        const current = await tx.booking.findUnique({ where: { id: bookingId }, include: { payment: true } });
+        assertTransition(current.status, targetStatus);
+        const hoursUntil = (+current.startTime - Date.now()) / 3600000;
+        const percentage = isMentor || hoursUntil > 24 ? 100 : hoursUntil >= 12 ? 50 : 0;
+        const captured = Boolean(current.payment.providerPaymentId);
+        const amountMinor = captured ? Math.max(0, Math.round(current.payment.amountMinor * percentage / 100) -
+          (current.payment.refundedMinor || 0)) : 0;
+        let request;
+        await tx.booking.update({
+          where: { id: bookingId }, data: { status: targetStatus, cancelledReason: reason || null, cancelledBy: userId },
+        });
+        if (amountMinor > 0) {
+          request = await queueRefund(tx, { ...current.payment, booking: current }, {
+            key: 'cancel:' + bookingId, amountMinor, mentorDebitMinor: current.payment.mentorAmountMinor,
+            reason, cancelBooking: true,
+          });
+        } else if (captured && current.payment.earningPendingMinor > 0) {
+          await tx.payment.update({ where: { id: current.payment.id }, data: { needsRefundReview: true } });
+        }
+        if (isMentor) await this._recordMentorCancellation(tx, booking.mentorProfileId);
+        return {
+          bookingId, status: request ? 'REFUND_INITIATED' : targetStatus,
+          cancelledBy: isMentor ? 'mentor' : 'mentee',
+          refund: {
+            eligible: Boolean(request), status: request?.status, percentage: captured ? percentage : 0,
+            amount: request ? request.amountMinor / 100 : 0, currency: current.payment.currency,
+          },
+        };
+      });
+      this._afterCancellation(booking, isMentor, reason);
+      return result;
+    }
 
     // Execute cancellation in transaction
     const result = await prisma.$transaction(async (tx) => {
@@ -139,26 +175,7 @@ class CancellationService {
         }
       }
 
-      // 4. Track mentor cancellation stats (if mentor cancelled)
-      if (isMentor) {
-        const currentYear = new Date().getFullYear();
-        await tx.mentorCancellationStat.upsert({
-          where: {
-            mentorProfileId_year: {
-              mentorProfileId: booking.mentorProfileId,
-              year: currentYear,
-            },
-          },
-          update: {
-            cancellationCount: { increment: 1 },
-          },
-          create: {
-            mentorProfileId: booking.mentorProfileId,
-            year: currentYear,
-            cancellationCount: 1,
-          },
-        });
-      }
+      if (isMentor) await this._recordMentorCancellation(tx, booking.mentorProfileId);
 
       return updatedBooking;
     });
@@ -168,16 +185,7 @@ class CancellationService {
       this._processRazorpayRefund(booking.payment, refundResult.refundAmount, bookingId);
     }
 
-    // Emit slot release
-    emitSlotUpdate(booking.mentorProfileId, {
-      startTime: utcToIst(booking.startTime),
-      endTime: utcToIst(booking.endTime),
-      serviceId: booking.mentorServiceId,
-      action: 'released',
-    });
-
-    // Fire-and-forget: cancellation emails
-    this._sendCancellationEmails(booking, isMentor, reason);
+    this._afterCancellation(booking, isMentor, reason);
 
     return {
       bookingId: result.id,
@@ -192,10 +200,33 @@ class CancellationService {
     };
   }
 
+  async _recordMentorCancellation(tx, mentorProfileId) {
+    const year = new Date().getFullYear();
+    await tx.mentorCancellationStat.upsert({
+      where: { mentorProfileId_year: { mentorProfileId, year } },
+      update: { cancellationCount: { increment: 1 } },
+      create: { mentorProfileId, year, cancellationCount: 1 },
+    });
+  }
+
+  _afterCancellation(booking, isMentor, reason) {
+    // Emit slot release
+    emitSlotUpdate(booking.mentorProfileId, {
+      startTime: utcToIst(booking.startTime),
+      endTime: utcToIst(booking.endTime),
+      serviceId: booking.mentorServiceId,
+      action: 'released',
+    });
+
+    // Fire-and-forget: cancellation emails
+    this._sendCancellationEmails(booking, isMentor, reason);
+
+  }
+
   /**
    * Calculate refund based on who cancelled and when.
    */
-  _calculateRefund(booking, isMentor, hoursUntilSession) {
+  _calculateRefund(booking, isMentor) {
     const paymentAmount = booking.payment?.amount || 0;
 
     if (paymentAmount === 0 || booking.payment?.paymentStatus !== 'SUCCESS') {
