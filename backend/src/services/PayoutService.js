@@ -6,7 +6,7 @@
  */
 
 import { prisma } from '../config/database.js';
-import { reserveCashfreePayout, rejectCashfreePayout } from './cashfree/payouts.js';
+import { processCashfreePayout, reserveCashfreePayout, rejectCashfreePayout } from './cashfree/payouts.js';
 import { requireCashfree } from '../config/cashfree.js';
 
 const createServiceError = (statusCode, message) => {
@@ -20,7 +20,16 @@ class PayoutService {
    * Mentor requests a payout from their available balance.
    */
   async requestPayout(userId, payload) {
-    return this._mapPayout(await reserveCashfreePayout(userId, payload));
+    const payout = await reserveCashfreePayout(userId, payload);
+    if (payout.autoApproved && payout.status === 'APPROVED' && !payout.providerCheckedAt) {
+      // The committed withdrawal remains available to the worker if immediate processing is interrupted.
+      void processCashfreePayout(payout, true).catch((error) => {
+        console.warn('[Cashfree] Automatic payout processing will be retried', {
+          payoutId: payout.id, code: error.providerCode || error.code || error.statusCode,
+        });
+      });
+    }
+    return this._mapPayout(payout);
   }
 
   /**
@@ -209,6 +218,7 @@ class PayoutService {
       platformFee: p.platformFee,
       netAmount: p.netAmount,
       status: p.status,
+      autoApproved: p.autoApproved,
       payoutMethod: p.payoutMethod,
       provider: p.cashfreeTransferId ? 'CASHFREE' : null,
       providerStatus: p.cashfreeStatus,

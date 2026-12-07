@@ -37,6 +37,8 @@ router.delete('/users/:userId', superAdmin, operations.deleteUser);
 router.post('/users/:userId/invitation', superAdmin, operations.resendInvitation);
 router.get('/settings/mentor-verification', superAdmin, operations.mentorVerificationSettings);
 router.put('/settings/mentor-verification', superAdmin, operations.updateMentorVerificationSettings);
+router.get('/settings/payout-approval', superAdmin, operations.payoutSettings);
+router.put('/settings/payout-approval', superAdmin, operations.updatePayoutSettings);
 router.get('/notifications/rules', superAdmin, operations.listRules);
 router.put('/notifications/rules/:event', superAdmin, operations.updateRule);
 router.get('/notifications/recipients', superAdmin, operations.searchRecipients);

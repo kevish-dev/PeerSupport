@@ -772,6 +772,12 @@ export const adminApi = {
   getMentorVerificationSettings() {
     return apiRequest('/admin/settings/mentor-verification', { cache: 'no-store' });
   },
+  getPayoutSettings() {
+    return apiRequest('/admin/settings/payout-approval', { cache: 'no-store' });
+  },
+  setPayoutAutoApproval(autoApprovePayouts) {
+    return apiRequest('/admin/settings/payout-approval', { method: 'PUT', body: { autoApprovePayouts } });
+  },
   setMentorAutoApproval(autoApproveNewMentors) {
     return apiRequest('/admin/settings/mentor-verification', { method: 'PUT', body: { autoApproveNewMentors } });
   },

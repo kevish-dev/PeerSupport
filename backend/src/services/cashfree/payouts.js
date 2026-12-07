@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { prisma } from '../../config/database.js';
 import { cashfreeMode, cashfreeRequest, requireCashfree, rupees, serviceError, toMinor } from '../../config/cashfree.js';
 import { assertCheckoutAvailable } from '../MaintenanceService.js';
+import { getPayoutSettings } from '../PayoutSettingsService.js';
 import { financialTransaction, lockWallet, recordWalletChange } from './ledger.js';
 
 export async function linkCashfreeBeneficiary(mentorProfileId, value) {
@@ -81,12 +82,14 @@ export async function reserveCashfreePayout(userId, { amount, requestId } = {}) 
     if (remaining > 0 || (wallet.availableMinor ?? toMinor(wallet.availableBalance)) < amountMinor) {
       throw serviceError(400, 'Insufficient eligible Cashfree earnings for this withdrawal');
     }
+    const { autoApprovePayouts } = await getPayoutSettings(tx);
     const id = randomUUID();
     const payout = await tx.payout.create({
       data: {
         id, mentorProfileId: profile.id, amount, netAmount: amount, amountMinor, requestKey: key,
         cashfreeMode: mode, cashfreeTransferId: 'ps' + id.replaceAll('-', ''),
         cashfreeBeneficiaryId: profile.cashfreeBeneficiaryId,
+        ...(autoApprovePayouts && { status: 'APPROVED', autoApproved: true, approvedAt: new Date() }),
         allocations: { create: allocations },
       },
     });
@@ -112,6 +115,14 @@ export async function rejectCashfreePayout(id, reason) {
     }
     return applyPayoutState(tx, payout, 'FAILED', { failedReason: reason || 'Rejected before submission' });
   });
+}
+
+export async function processCashfreePayout(payout, allowSubmit, checkedAt = new Date()) {
+  const claimed = await prisma.payout.updateMany({
+    where: { id: payout.id, status: payout.status, providerCheckedAt: payout.providerCheckedAt },
+    data: { providerCheckedAt: checkedAt },
+  });
+  if (claimed.count) await reconcilePayout(payout, allowSubmit);
 }
 
 export async function reconcilePayout(payout, allowSubmit) {

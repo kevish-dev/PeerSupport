@@ -765,6 +765,7 @@ model Payout {
   providerCheckedAt DateTime?
 
   status PayoutStatus @default(REQUESTED)
+  autoApproved Boolean @default(false)
 
   /// How the payout was processed (e.g., "bank_transfer", "upi")
   payoutMethod String?
@@ -1045,6 +1046,11 @@ model AdminAuditLog {
 model MentorVerificationSettings {
   id Int @id
   autoApproveNewMentors Boolean @default(false)
+}
+
+model PayoutSettings {
+  id Int @id
+  autoApprovePayouts Boolean @default(false)
 }
 
 model EmailNotificationRule {

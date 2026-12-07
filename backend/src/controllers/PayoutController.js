@@ -6,7 +6,12 @@ class PayoutController {
   async requestPayout(req, res, next) {
     try {
       const result = await payoutService.requestPayout(req.user.id, req.body);
-      res.status(201).json({ success: true, data: result });
+      let message = 'Track this withdrawal in Payout History.';
+      if (result.status === 'REQUESTED') message = 'Payout request submitted for admin review.';
+      if (result.autoApproved && result.status === 'APPROVED') {
+        message = 'Withdrawal approved automatically. Track its status in Payout History.';
+      }
+      res.status(201).json({ success: true, data: result, message });
     } catch (err) {
       next(err);
     }

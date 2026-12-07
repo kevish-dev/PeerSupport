@@ -203,7 +203,7 @@ export default function AdminPayoutsPage() {
                         {p.status}
                       </span>
                     </div>
-                    <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">Gross: {formatCurrency(p.amount)} · Fee: {formatCurrency(p.platformFee)}</p>
+                    <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">Gross: {formatCurrency(p.amount)} · Fee: {formatCurrency(p.platformFee)}{p.autoApproved && " · Auto-approved"}</p>
                     <p className="mt-2 text-sm font-medium text-zinc-900 dark:text-white">Mentor ID: <span className="font-mono text-xs text-zinc-500 dark:text-zinc-400">{p.mentorProfileId}</span></p>
                   </div>
                   <div className="text-right">

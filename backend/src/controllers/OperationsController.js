@@ -6,6 +6,7 @@ import { acceptInvitation } from '../services/UserInvitationService.js';
 import { getMaintenanceStatus, startMaintenance, stopMaintenance } from '../services/MaintenanceService.js';
 import { operationError } from '../utils/operationError.js';
 import { getMentorVerificationSettings, updateMentorVerificationSettings } from '../services/MentorApprovalSettingsService.js';
+import { getPayoutSettings, updatePayoutSettings } from '../services/PayoutSettingsService.js';
 import { respond } from '../utils/controllerResponse.js';
 import { STAFF_ROLES, USER_ROLES } from '../utils/staffRoles.js';
 import { listStaffAudit, recordStaffAudit } from '../services/StaffAuditService.js';
@@ -98,6 +99,22 @@ const operations = {
       action: () => {
         const { autoApproveNewMentors } = z.object({ autoApproveNewMentors: z.boolean() }).strict().parse(req.body);
         return updateMentorVerificationSettings(req.user.id, autoApproveNewMentors);
+      },
+    });
+  },
+  payoutSettings(_req, res) {
+    res.set('Cache-Control', 'no-store');
+    return respond(res, {
+      message: 'Payout approval settings fetched',
+      action: () => getPayoutSettings(),
+    });
+  },
+  updatePayoutSettings(req, res) {
+    return respond(res, {
+      message: 'Payout approval settings saved',
+      action: () => {
+        const { autoApprovePayouts } = z.object({ autoApprovePayouts: z.boolean() }).strict().parse(req.body);
+        return updatePayoutSettings(req.user.id, autoApprovePayouts);
       },
     });
   },

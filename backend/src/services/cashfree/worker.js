@@ -4,7 +4,7 @@ import { cashfreeEnabled, cashfreeMode, verifyCashfreeWebhook } from '../../conf
 import { getMaintenanceStatus } from '../MaintenanceService.js';
 import { reconcileOrder } from './checkout.js';
 import { releaseCashfreeEarnings, scheduleUnscheduledEarnings } from './earnings.js';
-import { reconcilePayout } from './payouts.js';
+import { processCashfreePayout, reconcilePayout } from './payouts.js';
 import { reconcileRefund } from './refunds.js';
 
 const MINUTE = 60000;
@@ -131,13 +131,7 @@ export async function runCashfreeWorker() {
         });
         if (claim.count) await reconcileRefund(refund, canRefund);
       })),
-      ...payouts.map((payout) => probe('payout', payout.id, async () => {
-        const claim = await prisma.payout.updateMany({
-          where: { id: payout.id, providerCheckedAt: payout.providerCheckedAt },
-          data: { providerCheckedAt: now },
-        });
-        if (claim.count) await reconcilePayout(payout, canPayout);
-      })),
+      ...payouts.map((payout) => probe('payout', payout.id, () => processCashfreePayout(payout, canPayout, now))),
     ]);
 
     await scheduleUnscheduledEarnings();

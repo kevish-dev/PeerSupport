@@ -135,9 +135,9 @@ export default function MentorPaymentsPage() {
       setRequestingPayout(true);
       setPayoutError("");
       if (payoutRequest.current?.amount !== amount) payoutRequest.current = { amount, id: crypto.randomUUID() };
-      await payoutApi.request({ amount, requestId: payoutRequest.current.id });
+      const { message } = await payoutApi.request({ amount, requestId: payoutRequest.current.id });
       payoutRequest.current = null;
-      setPayoutSuccess("Payout request submitted! Admin will review it.");
+      setPayoutSuccess(message || "Payout request submitted.");
       setPayoutAmount("");
       await fetchAllData();
     } catch (err) {

@@ -109,9 +109,9 @@ export default function WalletDashboard() {
       setRequestingPayout(true);
       setError("");
       if (payoutRequest.current?.amount !== amount) payoutRequest.current = { amount, id: crypto.randomUUID() };
-      await payoutApi.request({ amount, requestId: payoutRequest.current.id });
+      const { message } = await payoutApi.request({ amount, requestId: payoutRequest.current.id });
       payoutRequest.current = null;
-      setSuccess("Payout request submitted! Admin will review it.");
+      setSuccess(message || "Payout request submitted.");
       setPayoutAmount("");
       await fetchData();
     } catch (err) {
