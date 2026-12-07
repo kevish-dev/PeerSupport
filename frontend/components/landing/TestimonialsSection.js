@@ -1,23 +1,13 @@
-"use client";
-
-import { useEffect, useState } from "react";
 import { Star } from "lucide-react";
-import { contentApi } from "../../lib/api";
+import { readPublicIndex } from "../../lib/publicContent";
 
 /**
  * Homepage social proof. Renders nothing until an admin publishes testimonials,
  * so an empty platform doesn't show an empty section.
  */
-export default function TestimonialsSection() {
-  const [testimonials, setTestimonials] = useState([]);
-
-  useEffect(() => {
-    contentApi
-      .listTestimonials()
-      .then((res) => setTestimonials(res.data?.testimonials || []))
-      .catch(() => setTestimonials([]));
-  }, []);
-
+export default async function TestimonialsSection() {
+  const data = await readPublicIndex("/content/testimonials");
+  const testimonials = data?.testimonials || [];
   if (testimonials.length === 0) return null;
 
   return (

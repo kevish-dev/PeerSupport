@@ -54,7 +54,9 @@ const vitalSignal = z.strictObject({
 
 const publicPaths = z.enum([
   '/', '/about', '/cat-mentorship', '/mba-mock-interviews', '/find-mentors',
-  '/resources', '/resources/iim-interview-preparation', '/resources/:article',
+  '/cat-mock-analysis', '/resources', '/resources/iim-interview-preparation',
+  '/resources/cat-study-plan', '/resources/mba-interview-questions', '/resources/mba-interview-experiences',
+  '/resources/:article', '/student-stories',
   '/mentors/:mentor', '/faq', '/privacy-policy', '/terms-of-service',
   '/refund-policy', '/cookie-policy',
 ]);

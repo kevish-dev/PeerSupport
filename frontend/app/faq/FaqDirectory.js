@@ -1,16 +1,16 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { HelpCircle, LifeBuoy } from "lucide-react";
+import { LifeBuoy } from "lucide-react";
 import { toast } from "sonner";
 import PublicShell from "../../components/public/PublicShell";
 import { contentApi, supportApi } from "../../lib/api";
+import { mentorshipAnswers } from "../../lib/mentorshipAnswers";
 import useAuthStore from "../../store/useAuthStore";
 import {
   Accordion,
   Button,
   Card,
-  EmptyState,
   Field,
   Input,
   Modal,
@@ -20,13 +20,17 @@ import {
   Tabs,
 } from "../../components/ui/kit";
 
-const CATEGORIES = ["General", "Booking", "Payments", "Mentors", "Technical"];
+const normalizeQuestion = (question) => question.trim().toLowerCase().replace(/[?!.]+$/, "").trim();
 
 export default function FaqDirectory({ initialFaqs }) {
   const [faqs, setFaqs] = useState(initialFaqs || []);
   const [loading, setLoading] = useState(!initialFaqs);
   const [category, setCategory] = useState("all");
   const [contactOpen, setContactOpen] = useState(false);
+  const answers = useMemo(() => {
+    const published = new Set(faqs.map(({ question }) => normalizeQuestion(question)));
+    return [...mentorshipAnswers.filter(({ question }) => !published.has(normalizeQuestion(question))), ...faqs];
+  }, [faqs]);
 
   useEffect(() => {
     if (initialFaqs) return;
@@ -38,18 +42,19 @@ export default function FaqDirectory({ initialFaqs }) {
   }, [initialFaqs]);
 
   const categories = useMemo(() => {
-    const present = [...new Set(faqs.map((f) => f.category))];
+    const present = [...new Set(answers.map((f) => f.category))];
     return [
-      { value: "all", label: "All", count: faqs.length },
+      { value: "all", label: "All", count: answers.length },
       ...present.map((c) => ({
         value: c,
         label: c,
-        count: faqs.filter((f) => f.category === c).length,
+        count: answers.filter((f) => f.category === c).length,
       })),
     ];
-  }, [faqs]);
+  }, [answers]);
 
-  const visible = category === "all" ? faqs : faqs.filter((f) => f.category === category);
+  const activeCategory = categories.some(({ value }) => value === category) ? category : "all";
+  const visible = activeCategory === "all" ? answers : answers.filter((f) => f.category === activeCategory);
 
   return (
     <PublicShell
@@ -64,30 +69,11 @@ export default function FaqDirectory({ initialFaqs }) {
         </div>
       )}
 
-      {!loading && faqs.length === 0 && (
-        <EmptyState
-          icon={HelpCircle}
-          title="No FAQs published yet"
-          description="In the meantime, reach out and we'll answer directly."
-          action={<Button onClick={() => setContactOpen(true)}>Contact support</Button>}
-        />
+      {categories.length > 2 && (
+        <Tabs tabs={categories} value={activeCategory} onChange={setCategory} className="mb-6" />
       )}
 
-      {!loading && faqs.length > 0 && (
-        <>
-          {categories.length > 2 && (
-            <Tabs tabs={categories} value={category} onChange={setCategory} className="mb-6" />
-          )}
-
-          <Accordion
-            items={visible.map((faq) => ({
-              id: faq.id,
-              title: faq.question,
-              body: faq.answer,
-            }))}
-          />
-        </>
-      )}
+      <Accordion items={visible.map(({ id, question, answer }) => ({ id, title: question, body: answer }))} />
 
       <Card className="mt-10 flex flex-col items-start gap-4 p-6 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-start gap-3">

@@ -11,9 +11,9 @@ export const getPublicContent = cache(async (path, fresh = false) => {
   return (await response.json())?.data ?? null;
 });
 
-export async function readPublicIndex(path) {
+export async function readPublicIndex(path, fresh = false) {
   try {
-    return await getPublicContent(path);
+    return await getPublicContent(path, fresh);
   } catch (error) {
     console.warn(error.message);
     return null;

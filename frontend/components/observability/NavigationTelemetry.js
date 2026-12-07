@@ -3,8 +3,9 @@
 import { useEffect, useRef } from "react";
 import { API_BASE_URL } from "../../lib/api";
 import { PUBLIC_ROUTES, SITE_URL } from "../../lib/seo";
+import { editorialCollections } from "../../lib/editorialGuides";
 
-const publicPaths = new Set(PUBLIC_ROUTES);
+const publicPaths = new Set([...PUBLIC_ROUTES, ...Object.values(editorialCollections).map(({ path }) => path)]);
 const idleTimeout = 30 * 60 * 1000;
 const sessionLifetime = 24 * 60 * 60 * 1000;
 

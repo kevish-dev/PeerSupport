@@ -8,6 +8,16 @@
 import { prisma } from '../config/database.js';
 import { notifySearchIndex } from './SearchIndexService.js';
 
+const collectionPaths = new Map([
+  ['Interview Experiences', '/resources/mba-interview-experiences'],
+  ['Student Stories', '/student-stories'],
+]);
+
+function notifyArticleIndex(post, previousTags = []) {
+  const collections = [...(post.tags || []), ...previousTags].map((tag) => collectionPaths.get(tag)).filter(Boolean);
+  notifySearchIndex('/resources', '/resources/' + post.slug, ...collections);
+}
+
 const createServiceError = (statusCode, message) => {
   const error = new Error(message);
   error.statusCode = statusCode;
@@ -125,7 +135,7 @@ class ContentService {
       include: { author: { select: { name: true } } },
     });
 
-    if (post.status === 'PUBLISHED') notifySearchIndex('/resources', '/resources/' + post.slug);
+    if (post.status === 'PUBLISHED') notifyArticleIndex(post);
     return mapPost(post);
   }
 
@@ -153,21 +163,21 @@ class ContentService {
     });
 
     if (existing.status === 'PUBLISHED' || post.status === 'PUBLISHED') {
-      notifySearchIndex('/resources', '/resources/' + post.slug);
+      notifyArticleIndex(post, existing.tags);
     }
     return mapPost(post);
   }
 
   async deletePost(id) {
-    const post = await prisma.blogPost.delete({ where: { id }, select: { status: true, slug: true } }).catch(() => {
+    const post = await prisma.blogPost.delete({ where: { id }, select: { status: true, slug: true, tags: true } }).catch(() => {
       throw createServiceError(404, 'Article not found');
     });
-    if (post.status === 'PUBLISHED') notifySearchIndex('/resources', '/resources/' + post.slug);
+    if (post.status === 'PUBLISHED') notifyArticleIndex(post);
     return { id };
   }
 
   async _uniqueSlug(base) {
-    if (base === 'iim-interview-preparation') base += '-article';
+    if (['iim-interview-preparation', 'cat-study-plan', 'mba-interview-questions', 'mba-interview-experiences'].includes(base)) base += '-article';
     const taken = await prisma.blogPost.findUnique({ where: { slug: base }, select: { id: true } });
     if (!taken) return base;
     return `${base}-${Date.now().toString(36).slice(-4)}`;
@@ -185,19 +195,24 @@ class ContentService {
   }
 
   async createFaq(data) {
-    return prisma.faq.create({ data });
+    const faq = await prisma.faq.create({ data });
+    if (faq.isPublished) notifySearchIndex('/faq');
+    return faq;
   }
 
   async updateFaq(id, data) {
-    const existing = await prisma.faq.findUnique({ where: { id }, select: { id: true } });
+    const existing = await prisma.faq.findUnique({ where: { id }, select: { isPublished: true } });
     if (!existing) throw createServiceError(404, 'FAQ not found');
-    return prisma.faq.update({ where: { id }, data });
+    const faq = await prisma.faq.update({ where: { id }, data });
+    if (existing.isPublished || faq.isPublished) notifySearchIndex('/faq');
+    return faq;
   }
 
   async deleteFaq(id) {
-    await prisma.faq.delete({ where: { id } }).catch(() => {
+    const faq = await prisma.faq.delete({ where: { id }, select: { isPublished: true } }).catch(() => {
       throw createServiceError(404, 'FAQ not found');
     });
+    if (faq.isPublished) notifySearchIndex('/faq');
     return { id };
   }
 

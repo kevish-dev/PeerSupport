@@ -104,6 +104,7 @@ export default function IimInterviewGuide() {
         <aside className="rounded-xl bg-indigo-50 p-5">
           <Link href="/mba-mock-interviews" className="font-semibold text-indigo-800 hover:underline">Explore MBA mock interview sessions</Link>
           <p className="mt-1 text-sm text-gray-700">Bring your profile sheet and the two questions you most want feedback on.</p>
+          <Link href="/resources/mba-interview-questions" className="mt-3 inline-block font-semibold text-indigo-800 hover:underline">Practise more MBA interview prompts and follow-ups</Link>
         </aside>
       </article>
     </PublicShell>

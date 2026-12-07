@@ -25,6 +25,7 @@ import uploadRoutes from './upload.routes.js';
 import operations from '../controllers/OperationsController.js';
 import { enforceMaintenance } from '../middleware/maintenance.js';
 import { databaseReady } from '../config/database.js';
+import { searchIndexVerificationKey } from '../services/SearchIndexService.js';
 
 // V2 routes — new booking & availability system
 import v2MentorRoutes from './v2/mentor.routes.js';
@@ -53,6 +54,7 @@ router.get('/ready', async (_req, res) => {
 });
 
 router.get('/maintenance', operations.maintenanceStatus);
+router.get('/indexnow-key.txt', searchIndexVerificationKey);
 router.use(enforceMaintenance);
 
 // Mount route groups

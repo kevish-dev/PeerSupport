@@ -1,3 +1,5 @@
+import { editorialGuides } from "./editorialGuides";
+
 export const SITE_NAME = "PeerSupport";
 export const SITE_URL = new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://peersupport.space").origin;
 export const SITE_DESCRIPTION = "PeerSupport offers one-to-one CAT mentorship, MBA mock interviews and preparation resources for applicants in India.";
@@ -11,7 +13,7 @@ export const PUBLIC_ROUTES = [
   "/mba-mock-interviews",
   "/find-mentors",
   "/resources",
-  "/resources/iim-interview-preparation",
+  ...Object.values(editorialGuides).map(({ path }) => path),
   "/faq",
   "/privacy-policy",
   "/terms-of-service",

@@ -6,6 +6,7 @@ const title = "One-to-One CAT Mentorship";
 const description = "Get one-to-one guidance for the Common Admission Test (CAT). Bring your mock scores, identify what is holding you back and build a study plan around the time you have.";
 
 export const metadata = pageMetadata({ path, title, description });
+export const dynamic = "force-dynamic";
 
 const sections = [
   {
@@ -27,9 +28,17 @@ const sections = [
   },
 ];
 
+const questions = [
+  ["Can I bring mocks from my current test series?", "Yes. Bring the section scores, your attempt and accuracy figures, and a few questions or sets where you want to understand what went wrong."],
+  ["Can a mentor help me plan around a job or college?", "Bring the time you can protect each week and your recent mock results. Use the session to decide which sections need attention and how to split practice and review."],
+  ["How is a single session priced?", "Each mentor lists the price and duration for their service. Check the individual listing before choosing a slot."],
+];
+
 export default function CatMentorshipPage() {
-  return <ServiceOverview path={path} title={title} description={description} topic="cat" sections={sections}
+  return <ServiceOverview path={path} title={title} description={description} topic="cat" sections={sections} questions={questions}
     related={[
+      { href: "/cat-mock-analysis", label: "Review your mock with a free CAT analysis worksheet" },
+      { href: "/resources/cat-study-plan", label: "Build a CAT study plan around a full-time job" },
       { href: "/mba-mock-interviews", label: "Preparing for interviews? Explore MBA mock interviews" },
       { href: "/resources", label: "Browse CAT and MBA preparation guides" },
     ]} />;

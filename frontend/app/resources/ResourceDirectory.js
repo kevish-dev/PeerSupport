@@ -52,6 +52,8 @@ export default function ResourceDirectory({ initialPosts, initialTags }) {
     };
   }, [load, initialPosts, activeTag, search]);
 
+  if (!loading && posts.length === 0 && !search.trim() && !activeTag) return null;
+
   return (
     <>
       <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center">

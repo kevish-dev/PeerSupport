@@ -1,3 +1,5 @@
+import { editorialGuides } from "./editorialGuides";
+
 export const publicDiscoveryPages = [
   {
     title: "CAT Mentorship",
@@ -9,11 +11,7 @@ export const publicDiscoveryPages = [
     path: "/mba-mock-interviews",
     description: "Practise MBA personal interviews with a mentor and get feedback.",
   },
-  {
-    title: "IIM Interview Preparation",
-    path: "/resources/iim-interview-preparation",
-    description: "A seven-day preparation plan for IIM and MBA personal interviews.",
-  },
+  ...Object.values(editorialGuides),
   {
     title: "Find a Mentor",
     path: "/find-mentors",

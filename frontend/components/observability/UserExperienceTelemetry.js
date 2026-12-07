@@ -24,7 +24,7 @@ function vitalSurface(path) {
   const [, group] = path.split("/");
   if (!group) return "landing";
   if (discoveryPages.has(group)) return "discovery";
-  if (group === "resources") return "article";
+  if (group === "resources" || group === "cat-mock-analysis") return "article";
   if (group === "mentee") return getSurface(path, "mentee") === "checkout" ? "checkout" : "mentee";
   if (["auth", "onboarding", "mentor", "meeting", "admin"].includes(group)) return group;
   return "other";

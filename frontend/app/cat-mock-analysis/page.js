@@ -1,0 +1,61 @@
+import GuideArticle from "../../components/public/GuideArticle";
+import { editorialGuides } from "../../lib/editorialGuides";
+import { pageMetadata } from "../../lib/seo";
+
+const guide = editorialGuides.mockAnalysis;
+export const metadata = pageMetadata({ ...guide, type: "article", publishedTime: guide.publishedAt });
+
+const example = [
+  ["VARC", "A response went beyond what the passage said.", "Underline the sentence that supports the answer before comparing close options."],
+  ["DILR", "Seven minutes went into a set before any useful constraint was found.", "Scan the sets first. Move on if you still cannot write a useful table or constraint after your initial attempt."],
+  ["QA", "A familiar ratio question was missed after time was spent on a harder one.", "Scan for familiar question types before committing to a long calculation."],
+];
+
+export default function CatMockAnalysisPage() {
+  return (
+    <GuideArticle guide={guide}
+      answer="Review a CAT mock in three passes. Find the marks you lost on questions you understood, review the choices that cost you time, and choose one change per section to test in the next mock."
+      related={[
+        { href: "/cat-mentorship", label: "Get feedback on your mocks with a CAT mentor" },
+        { href: "/resources/cat-study-plan", label: "Turn your mock review into a weekly CAT study plan" },
+      ]}>
+      <section>
+        <h2 className="text-xl font-bold text-gray-900">A repeatable CAT mock review</h2>
+        <ol className="mt-3 list-decimal space-y-3 pl-5">
+          <li><strong>Record what happened.</strong> For each section, write down attempts, correct answers, and the questions or sets that took most of your time.</li>
+          <li><strong>Reattempt selected misses.</strong> Start with questions you expected to solve and skipped questions that now look approachable. Try them before reading the solution.</li>
+          <li><strong>Choose a fix.</strong> Label each miss as a concept gap, an execution mistake, a poor selection, or a time decision. Pick one rule you can apply in your next mock.</li>
+        </ol>
+      </section>
+      <section>
+        <h2 className="text-xl font-bold text-gray-900">Worked example across VARC, DILR and QA</h2>
+        <p className="mt-2">This practice example shows how to turn a mistake into a specific action for the next mock.</p>
+        <div className="mt-4 overflow-x-auto rounded-lg border border-gray-200">
+          <table className="w-full min-w-[36rem] text-left text-sm">
+            <thead className="bg-gray-50">
+              <tr>{["Section", "What happened", "What to test next"].map((heading) => <th key={heading} scope="col" className="p-3">{heading}</th>)}</tr>
+            </thead>
+            <tbody className="divide-y divide-gray-200">
+              {example.map(([section, observation, action]) => (
+                <tr key={section}>
+                  <th scope="row" className="p-3 align-top">{section}</th>
+                  <td className="p-3 align-top">{observation}</td>
+                  <td className="p-3 align-top">{action}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <section>
+        <h2 className="text-xl font-bold text-gray-900">Download the CAT mock-analysis worksheet</h2>
+        <p className="mt-2">Open the CSV in a spreadsheet. Record the question, time spent, what went wrong, and what you’ll try next. Use it with the mock series you already take.</p>
+        <a download href="/worksheets/cat-mock-analysis.csv" className="mt-3 inline-flex rounded-lg bg-indigo-700 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-800">Download worksheet (CSV)</a>
+      </section>
+      <section>
+        <h2 className="text-xl font-bold text-gray-900">How do I know whether my change worked?</h2>
+        <p className="mt-2">Compare the decision you were trying to improve. If your change was to skip an unproductive DILR set earlier, check how long you stayed on it and what you solved with the time you saved. Keep notes for several mocks so one paper’s difficulty carries less weight.</p>
+      </section>
+    </GuideArticle>
+  );
+}

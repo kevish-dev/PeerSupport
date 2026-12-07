@@ -24,7 +24,7 @@ const solutions = [
   {
     icon: CheckCircle2,
     title: "Direct Access",
-    description: "Connect 1:1 with IIM & FMS alumni"
+    description: "Choose a mentor for a one-to-one session"
   },
   {
     icon: Sparkles,
@@ -33,8 +33,8 @@ const solutions = [
   },
   {
     icon: Trophy,
-    title: "Proven Results",
-    description: "Real experiences, real success stories"
+    title: "Clear Next Steps",
+    description: "Decide what to practise after each session"
   }
 ];
 

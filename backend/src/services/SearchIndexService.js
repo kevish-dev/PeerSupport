@@ -1,6 +1,6 @@
 import { prisma } from '../config/database.js';
 
-const eligiblePath = /^\/(?:resources(?:\/[a-z0-9-]+)?|mentors\/[a-f0-9-]{36}|find-mentors|cat-mentorship|mba-mock-interviews)$/i;
+const eligiblePath = /^\/(?:resources(?:\/[a-z0-9-]+)?|mentors\/[a-f0-9-]{36}|find-mentors|cat-mentorship|cat-mock-analysis|mba-mock-interviews|student-stories|faq)$/i;
 
 function configuration() {
   const key = process.env.INDEXNOW_KEY;
@@ -11,6 +11,13 @@ function configuration() {
   } catch {
     return null;
   }
+}
+
+export function searchIndexVerificationKey(_req, res) {
+  res.set({ 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' });
+  const { key } = configuration() || {};
+  if (!key) return res.sendStatus(404);
+  return res.type('text/plain').send(key);
 }
 
 export function notifySearchIndex(...paths) {
@@ -32,6 +39,7 @@ export function notifySearchIndex(...paths) {
     signal: AbortSignal.timeout(4000),
   }).then((response) => {
     if (!response.ok) console.warn('[SearchIndex] IndexNow submission returned', response.status);
+    if (response.body) return response.body.cancel();
   }).catch(() => console.warn('[SearchIndex] IndexNow submission unavailable'));
 }
 
