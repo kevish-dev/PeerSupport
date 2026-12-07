@@ -20,6 +20,7 @@ import {
 import useAuthStore from "../../store/useAuthStore";
 import { mentorProfileApi, resolveUploadUrl } from "../../lib/api";
 import UniversalButton from "../ui/universalButton";
+import CollegeDocumentUpload from "./CollegeDocumentUpload";
 
 const STEPS = [
   { id: 1, code: "basic_info", title: "Basic Info", fullTitle: "Basic Information", icon: User },
@@ -272,23 +273,17 @@ export default function MentorOnboardingWizard({
     });
   };
 
-  const handleFileChange = async (e) => {
-    const { name, files: selectedFiles } = e.target;
-    if (selectedFiles?.[0]) {
-      const file = selectedFiles[0];
-      if (name === "profilePhoto") {
-        if (!file.type.startsWith("image/")) {
-          toast.error("Please choose an image file.");
-          return;
-        }
-        setPhotoPreviewUrl(URL.createObjectURL(file));
-        setFormData((prev) => ({ ...prev, profilePhotoUrl: "" }));
-        const compressed = await compressImage(file, 800, 800, 0.85);
-        setFiles((prev) => ({ ...prev, profilePhoto: compressed }));
-      } else {
-        setFiles((prev) => ({ ...prev, [name]: file }));
-      }
+  const handlePhotoChange = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      toast.error("Please choose an image file.");
+      return;
     }
+    setPhotoPreviewUrl(URL.createObjectURL(file));
+    setFormData((prev) => ({ ...prev, profilePhotoUrl: "" }));
+    const compressed = await compressImage(file, 800, 800, 0.85);
+    setFiles((prev) => ({ ...prev, profilePhoto: compressed }));
   };
 
   const validateStep = (stepNumber, showError = true) => {
@@ -657,7 +652,7 @@ export default function MentorOnboardingWizard({
                       id="profilePhoto"
                       name="profilePhoto"
                       accept="image/*"
-                      onChange={handleFileChange}
+                      onChange={handlePhotoChange}
                       className="hidden"
                     />
                     <label
@@ -815,27 +810,12 @@ export default function MentorOnboardingWizard({
                 </div>
               </div>
 
-              {/* College Document Upload */}
-              <div className="rounded-xl border border-dashed border-gray-300 bg-white p-3.5 sm:p-4">
-                <label className="block text-xs sm:text-sm font-bold text-gray-700">
-                  College document for verification <span className="font-normal text-gray-400">(optional)</span>
-                </label>
-                <p className="mt-0.5 text-[11px] text-gray-500">
-                  Upload student ID, degree, or marksheet (JPG, PNG, WEBP, PDF, DOC, DOCX).
-                </p>
-                <input
-                  type="file"
-                  name="collegeDocument"
-                  accept="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-                  onChange={handleFileChange}
-                  className="mt-2 block w-full text-xs"
-                />
-                {(files.collegeDocument || existingProfile?.collegeDocumentUrl) && (
-                  <p className="mt-1.5 text-xs font-semibold text-emerald-600">
-                    ✓ Document ready for review.
-                  </p>
-                )}
-              </div>
+              <CollegeDocumentUpload
+                file={files.collegeDocument}
+                hasSavedDocument={Boolean(existingProfile?.collegeDocumentUrl)}
+                onChange={(file) => setFiles((prev) => ({ ...prev, collegeDocument: file }))}
+                disabled={isSubmitting}
+              />
 
               {/* Undergraduate Details Card */}
               <div className="bg-[#fff5f2] border border-gray-200 rounded-xl p-3.5 sm:p-5">
