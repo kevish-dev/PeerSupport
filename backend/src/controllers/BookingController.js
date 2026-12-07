@@ -1,3 +1,4 @@
+import { recordExperienceError } from '../observability/userExperienceMetrics.js';
 import bookingService from '../services/BookingService.js';
 import { ApiResponse } from '../utils/apiResponse.js';
 
@@ -24,6 +25,7 @@ class BookingController {
       const result = await bookingService.getAvailableSlots(req.params.mentorId, req.query);
       return res.status(200).json(new ApiResponse(200, 'Available slots fetched', result));
     } catch (error) {
+      recordExperienceError(res, error);
       const statusCode = getStatusCode(error);
       return res.status(statusCode).json({
         success: false,
@@ -56,6 +58,7 @@ class BookingController {
           message: 'You already have a booking for this slot on this date',
         });
       }
+      recordExperienceError(res, error);
       const statusCode = getStatusCode(error);
       return res.status(statusCode).json({
         success: false,
@@ -73,6 +76,7 @@ class BookingController {
       const booking = await bookingService.cancelBooking(req.user.id, req.params.bookingId, req.body);
       return res.status(200).json(new ApiResponse(200, 'Booking cancelled', { booking }));
     } catch (error) {
+      recordExperienceError(res, error);
       const statusCode = getStatusCode(error);
       return res.status(statusCode).json({
         success: false,
@@ -90,6 +94,7 @@ class BookingController {
       const sessions = await bookingService.getMenteeSessions(req.user.id);
       return res.status(200).json(new ApiResponse(200, 'Sessions fetched', sessions));
     } catch (error) {
+      recordExperienceError(res, error);
       const statusCode = getStatusCode(error);
       return res.status(statusCode).json({
         success: false,
@@ -107,6 +112,7 @@ class BookingController {
       const booking = await bookingService.getBookingById(req.user.id, req.params.bookingId);
       return res.status(200).json(new ApiResponse(200, 'Booking fetched', { booking }));
     } catch (error) {
+      recordExperienceError(res, error);
       const statusCode = getStatusCode(error);
       return res.status(statusCode).json({
         success: false,

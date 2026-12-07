@@ -2,25 +2,28 @@ import { performance } from 'node:perf_hooks';
 import { z } from 'zod';
 import { metric } from './prometheusText.js';
 
-const areas = [
+const mentorAreas = [
   'account', 'profile', 'profile_uploads', 'dashboard', 'analytics', 'mentee_records', 'services',
   'availability', 'bookings', 'meeting', 'feedback', 'wallet', 'payouts', 'support',
+];
+const menteeAreas = [
+  'account', 'profile', 'profile_uploads', 'dashboard', 'analytics', 'discovery', 'availability',
+  'checkout', 'payment_confirmation', 'bookings', 'meeting', 'feedback', 'documents', 'support',
 ];
 const readMethods = new Set(['GET', 'HEAD']);
 const writeMethods = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 const outcomes = ['success', 'redirect', 'client_error', 'server_error', 'aborted'];
 const boundaries = [0.025, 0.05, 0.1, 0.25, 0.5, 1, 2, 4, 8, 15, 30];
 
-const browserSurfaces = [
+const mentorSurfaces = [
   'onboarding', 'profile', 'dashboard', 'analytics', 'bookings', 'availability', 'mentees', 'wallet', 'meeting',
+];
+const menteeSurfaces = [
+  'onboarding', 'profile', 'dashboard', 'analytics', 'discovery', 'checkout', 'bookings', 'meeting', 'support',
 ];
 const browserErrors = [
   'type_error', 'reference_error', 'runtime_error', 'unhandled_rejection', 'network_error', 'invalid_response',
 ];
-const browserSignal = z.strictObject({
-  surface: z.enum(browserSurfaces),
-  error_type: z.enum(browserErrors),
-});
 
 const statusErrors = new Map([
   [400, 'invalid_request'], [401, 'authentication'], [403, 'access_denied'], [404, 'not_found'],
@@ -49,30 +52,37 @@ const mentorRoutes = new Map([
 const mentorBookingAreas = new Map([
   ['dashboard', 'dashboard'], ['analytics', 'analytics'], ['mentees', 'mentee_records'], ['earnings', 'wallet'],
 ]);
+const menteeRoutes = new Map([
+  ['mentee-profile', 'profile'], ['mentee-dashboard', 'dashboard'],
+  ['mentee-analytics', 'analytics'], ['mentee-bookings', 'bookings'],
+]);
 const sharedRoutes = new Map([
   ['auth', 'account'], ['bookings', 'bookings'], ['cancellations', 'bookings'], ['meetings', 'meeting'],
   ['feedback', 'feedback'], ['upload', 'profile_uploads'],
 ]);
 
-const requests = new Map(areas.map((area) => [area, new Map(['read', 'write'].map((operation) => [
-  operation,
-  {
-    outcomes: new Map(outcomes.map((outcome) => [outcome, 0])),
-    errors: new Map(errorTypes.map((type) => [type, 0])),
-    buckets: boundaries.map(() => 0),
-    count: 0,
-    sum: 0,
-  },
-]))]));
-const browserCounts = new Map(browserSurfaces.map((surface) => [
-  surface, new Map(browserErrors.map((type) => [type, 0])),
-]));
 const browserLimits = new Map();
 
-function mentorExperienceArea(path, role) {
-  if (role && role !== 'MENTOR') return null;
+function createExperience(name, areas, surfaces, classify) {
+  return {
+    name,
+    classify,
+    requests: new Map(areas.map((area) => [area, new Map(['read', 'write'].map((operation) => [
+      operation,
+      {
+        outcomes: new Map(outcomes.map((outcome) => [outcome, 0])),
+        errors: new Map(errorTypes.map((type) => [type, 0])),
+        buckets: boundaries.map(() => 0),
+        count: 0,
+        sum: 0,
+      },
+    ]))])),
+    browserSignal: z.strictObject({ surface: z.enum(surfaces), error_type: z.enum(browserErrors) }),
+    browserCounts: new Map(surfaces.map((surface) => [surface, new Map(browserErrors.map((type) => [type, 0]))])),
+  };
+}
 
-  const [, group, section, detail] = path.toLowerCase().split('/');
+function mentorExperienceArea([, group, section, detail], identified) {
   if (group === 'mentor-profile' && ['onboarding-events', 'diagnostics'].includes(section)) return null;
   if (group === 'mentor-bookings') return mentorBookingAreas.get(section) || 'bookings';
   if (group === 'payouts' && (!section || section === 'my')) return 'payouts';
@@ -82,11 +92,38 @@ function mentorExperienceArea(path, role) {
   if (mentorArea) return mentorArea;
 
   // Shared endpoints are attributed only after the application establishes the caller's role.
-  if (role !== 'MENTOR') return null;
+  if (!identified) return null;
   if (group === 'v2' && section === 'bookings') return 'bookings';
   if (group === 'content' && section === 'support') return 'support';
   return sharedRoutes.get(group);
 }
+
+function menteeExperienceArea([, group, section, detail], identified, method) {
+  if (group === 'mentee-profile' && section === 'diagnostics') return null;
+
+  const menteeArea = menteeRoutes.get(group);
+  if (menteeArea) return menteeArea;
+
+  // The interactive catalogue is part of discovery, including visits before sign-in.
+  // Search profile listings also serve sitemaps and crawlers and are excluded.
+  if (group === 'mentors' && section !== 'search-profiles' && readMethods.has(method)) return 'discovery';
+  if (group === 'v2' && section === 'mentors' && readMethods.has(method)) return 'availability';
+  if (group === 'bookings' && section === 'mentors' && readMethods.has(method)) return 'availability';
+  if (method === 'POST' && ((group === 'v2' && section === 'bookings' && !detail)
+    || (group === 'bookings' && !section))) return 'checkout';
+  if (group === 'payments' && section === 'checkout') return method === 'POST' ? 'checkout' : 'payment_confirmation';
+  if (group === 'payments' && (section === 'verify' || section === 'failure')) return 'payment_confirmation';
+  if (!identified) return null;
+  if (group === 'v2' && section === 'bookings') return 'bookings';
+  if (group === 'content' && section === 'support') return 'support';
+  if (group === 'mentee-documents') return 'documents';
+  return sharedRoutes.get(group);
+}
+
+const experiences = new Map([
+  ['MENTOR', createExperience('mentor', mentorAreas, mentorSurfaces, mentorExperienceArea)],
+  ['MENTEE', createExperience('mentee', menteeAreas, menteeSurfaces, menteeExperienceArea)],
+]);
 
 export function recordExperienceError(res, error) {
   if (databaseErrors.has(error?.name)) res.locals.experienceErrorType = 'database_error';
@@ -99,11 +136,22 @@ export function recordExperienceMaintenance(res) {
   res.locals.experienceErrorType = 'maintenance';
 }
 
-function countRequest(path, operation, role, res, startedAt, aborted) {
-  const area = mentorExperienceArea(path, role);
-  if (!area) return;
+function requestObservation(path, method, operation, role) {
+  const segments = path.toLowerCase().split('/');
+  if (role) {
+    const experience = experiences.get(role);
+    if (!experience) return null;
+    return experience.requests.get(experience.classify(segments, true, method))?.get(operation);
+  }
+  for (const experience of experiences.values()) {
+    const area = experience.classify(segments, false, method);
+    if (area) return experience.requests.get(area).get(operation);
+  }
+  return null;
+}
 
-  const observation = requests.get(area).get(operation);
+function countRequest(observation, res, startedAt, aborted) {
+  if (!observation) return;
   const status = res.statusCode;
   const outcome = aborted ? 'aborted'
     : status >= 500 ? 'server_error'
@@ -127,21 +175,25 @@ function countRequest(path, operation, role, res, startedAt, aborted) {
 }
 
 // Mounted at /api so req.path is relative to that prefix and excludes query strings.
-export function observeMentorExperience(req, res) {
+export function observeUserExperience(req, res) {
   const operation = readMethods.has(req.method) ? 'read' : writeMethods.has(req.method) ? 'write' : null;
   if (!operation) return;
   const startedAt = performance.now();
   const path = req.path;
-  res.once('finish', () => countRequest(path, operation, req.user?.role, res, startedAt, false));
+  const observe = (aborted) => countRequest(
+    requestObservation(path, req.method, operation, req.user?.role), res, startedAt, aborted,
+  );
+  res.once('finish', () => observe(false));
   res.once('close', () => {
-    if (!res.writableFinished) countRequest(path, operation, req.user?.role, res, startedAt, true);
+    if (!res.writableFinished) observe(true);
   });
 }
 
-export function recordMentorBrowserSignal(req, res) {
+export function recordBrowserSignal(req, res) {
   if (process.env.GRAFANA_METRICS_ENABLED !== 'true') return res.sendStatus(204);
-  const signal = browserSignal.safeParse(req.body);
-  if (!signal.success) return res.status(400).json({ message: 'Invalid browser diagnostics event' });
+  const experience = experiences.get(req.user.role);
+  const signal = experience?.browserSignal.safeParse(req.body);
+  if (!signal?.success) return res.status(400).json({ message: 'Invalid browser diagnostics event' });
 
   const now = Date.now();
   const userId = req.user.id;
@@ -156,17 +208,19 @@ export function recordMentorBrowserSignal(req, res) {
   limit.count++;
 
   const { surface, error_type: type } = signal.data;
-  const counts = browserCounts.get(surface);
+  const counts = experience.browserCounts.get(surface);
   counts.set(type, counts.get(type) + 1);
   return res.sendStatus(204);
 }
 
-export function mentorExperienceMetricLines() {
+function experienceMetricLines({ name, requests, browserCounts }) {
   const httpCounts = [];
   const apiErrors = [];
-  const timing = 'peersupport_mentor_api_duration_seconds';
+  const prefix = `peersupport_${name}`;
+  const label = name === 'mentor' ? 'Mentor' : 'Mentee';
+  const timing = `${prefix}_api_duration_seconds`;
   const histogram = [
-    `# HELP ${timing} Server response time for completed mentor API requests in seconds.`,
+    `# HELP ${timing} Server response time for completed ${name} API requests in seconds.`,
     `# TYPE ${timing} histogram`,
   ];
 
@@ -191,11 +245,15 @@ export function mentorExperienceMetricLines() {
   }
 
   return [
-    ...metric('peersupport_mentor_api_requests_total', 'Mentor API requests by area, operation and outcome.', httpCounts, 'counter'),
-    ...metric('peersupport_mentor_api_errors_total', 'Mentor API errors by safe category.', apiErrors, 'counter'),
+    ...metric(`${prefix}_api_requests_total`, `${label} API requests by area, operation and outcome.`, httpCounts, 'counter'),
+    ...metric(`${prefix}_api_errors_total`, `${label} API errors by safe category.`, apiErrors, 'counter'),
     ...histogram,
-    ...metric('peersupport_mentor_browser_errors_total', 'Accepted mentor browser diagnostics by surface and safe error category.',
+    ...metric(`${prefix}_browser_errors_total`, `Accepted ${name} browser diagnostics by surface and safe error category.`,
       [...browserCounts].flatMap(([surface, counts]) => [...counts].map(([type, count]) =>
         [`{surface="${surface}",error_type="${type}"}`, count])), 'counter'),
   ];
+}
+
+export function userExperienceMetricLines() {
+  return [...experiences.values()].flatMap(experienceMetricLines);
 }

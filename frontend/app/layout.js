@@ -1,7 +1,7 @@
 import "./globals.css";
 import AppToaster from "../components/ui/AppToaster";
 import MaintenanceBanner from "../components/ui/MaintenanceBanner";
-import MentorExperienceTelemetry from "../components/mentor/MentorExperienceTelemetry";
+import UserExperienceTelemetry from "../components/observability/UserExperienceTelemetry";
 import { SITE_NAME, SITE_URL, SITE_DESCRIPTION, SITE_INDEXABLE } from "../lib/seo";
 
 export const metadata = {
@@ -31,7 +31,7 @@ export default function RootLayout({ children }) {
   return (
     <html lang="en">
       <body>
-        <MentorExperienceTelemetry />
+        <UserExperienceTelemetry />
         <MaintenanceBanner />
         {children}
         <AppToaster />

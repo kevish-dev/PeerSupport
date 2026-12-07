@@ -6,13 +6,13 @@ import mentorProfileController from '../controllers/MentorProfileController.js';
 import { authenticateJWT, authorizeRoles } from '../middleware/auth.js';
 import { mentorProfileUpload } from '../middleware/upload.js';
 import { recordWizardSignal } from '../observability/posthogOnboarding.js';
-import { recordMentorBrowserSignal } from '../observability/mentorExperienceMetrics.js';
+import { recordBrowserSignal } from '../observability/userExperienceMetrics.js';
 
 const router = Router();
 
 router.use(authenticateJWT, authorizeRoles('MENTOR'));
 router.post('/onboarding-events', recordWizardSignal);
-router.post('/diagnostics', recordMentorBrowserSignal);
+router.post('/diagnostics', recordBrowserSignal);
 
 router.get('/', mentorProfileController.getMyProfile);
 router.post('/', mentorProfileUpload, mentorProfileController.createMyProfile);

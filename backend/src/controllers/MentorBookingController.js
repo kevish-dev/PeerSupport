@@ -1,6 +1,6 @@
 import mentorBookingService from '../services/MentorBookingService.js';
 import { ApiResponse } from '../utils/apiResponse.js';
-import { recordExperienceError } from '../observability/mentorExperienceMetrics.js';
+import { recordExperienceError } from '../observability/userExperienceMetrics.js';
 
 const getStatusCode = (error) => {
   if (error?.statusCode) return error.statusCode;

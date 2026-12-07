@@ -1,5 +1,5 @@
 import { getMaintenanceStatus } from '../services/MaintenanceService.js';
-import { recordExperienceMaintenance } from '../observability/mentorExperienceMetrics.js';
+import { recordExperienceMaintenance } from '../observability/userExperienceMetrics.js';
 
 const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 const ALLOWED_WRITES = [

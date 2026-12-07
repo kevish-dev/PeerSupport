@@ -5,8 +5,76 @@ global:
 
 rule_files:
   - /etc/prometheus/mentor-onboarding.rules.yml
+  - /etc/prometheus/system.rules.yml
 
 scrape_configs:
   - job_name: peersupport-api
     static_configs:
       - targets: ["127.0.0.1:9464"]
+
+  - job_name: prometheus
+    static_configs:
+      - targets: ["127.0.0.1:9090"]
+
+  - job_name: node-exporter
+    static_configs:
+      - targets: ["127.0.0.1:9100"]
+
+  - job_name: cadvisor
+    static_configs:
+      - targets: ["127.0.0.1:9280"]
+    metric_relabel_configs:
+      - source_labels: [name]
+        regex: '/?(peersupport_db|peersupport-monitoring-(grafana|prometheus|loki|node-exporter|blackbox-exporter|cadvisor)-1)'
+        action: keep
+      - source_labels: [__name__]
+        regex: 'container_(cpu_usage_seconds_total|memory_working_set_bytes|oom_events_total|last_seen)'
+        action: keep
+      - source_labels: [name]
+        regex: '/?peersupport_db'
+        target_label: service
+        replacement: postgres
+      - source_labels: [name]
+        regex: '/?peersupport-monitoring-(.+)-1'
+        target_label: service
+
+  - job_name: loki
+    static_configs:
+      - targets: ["127.0.0.1:3100"]
+
+  - job_name: blackbox-exporter
+    static_configs:
+      - targets: ["127.0.0.1:9115"]
+
+  - job_name: peersupport-probes
+    metrics_path: /probe
+    static_configs:
+      - targets: ["http://127.0.0.1:8080/api/ready"]
+        labels:
+          check: Internal API
+          module: http_ready
+      - targets: ["https://api.peersupport.space/api/ready"]
+        labels:
+          check: Public API
+          module: https_ready
+      - targets: ["https://peersupport.space/"]
+        labels:
+          check: Public website
+          module: https_page
+      - targets: ["https://api.peersupport.space/api/mentors?limit=1"]
+        labels:
+          check: Mentor catalogue
+          module: https_catalogue
+      - targets: ["https://grafana.peersupport.space/api/health"]
+        labels:
+          check: Grafana
+          module: https_grafana
+    relabel_configs:
+      - source_labels: [module]
+        target_label: __param_module
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [check]
+        target_label: instance
+      - target_label: __address__
+        replacement: 127.0.0.1:9115

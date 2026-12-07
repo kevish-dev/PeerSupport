@@ -10,12 +10,21 @@ const mentorSurfaces = new Map([
   ["analytics", "analytics"], ["bookings", "bookings"], ["availability", "availability"],
   ["mentees", "mentees"], ["payments", "wallet"], ["wallet", "wallet"],
 ]);
+const menteeSurfaces = new Map([
+  ["dashboard", "dashboard"], ["profile", "profile"], ["analytics", "analytics"], ["book", "checkout"],
+  ["find-mentors", "discovery"], ["payments", "checkout"], ["sessions", "bookings"], ["support", "support"],
+]);
 
-function getSurface(path) {
-  const [, group, page, detail] = path.split("/");
+function getSurface(path, audience) {
+  const [, group, page, detail, action] = path.split("/");
   if (group === "onboarding") return "onboarding";
   if (group === "meeting") return "meeting";
-  if (group !== "mentor") return null;
+  if (audience === "mentee" && ["find-mentors", "mentors"].includes(group)) return "discovery";
+  if (group !== audience) return null;
+  if (audience === "mentee") {
+    if (page === "find-mentors" && action === "book") return "checkout";
+    return menteeSurfaces.get(page) || "dashboard";
+  }
   if (page === "profile" && detail === "availability") return "availability";
   return mentorSurfaces.get(page) || "dashboard";
 }
@@ -26,10 +35,11 @@ function errorType(error, fallback) {
   return fallback;
 }
 
-export default function MentorExperienceTelemetry() {
+export default function UserExperienceTelemetry() {
   const pathname = usePathname();
-  const isMentor = useAuthStore((state) => state.hasCheckedSession && state.user?.role === "MENTOR");
-  const surface = isMentor && pathname ? getSurface(pathname) : null;
+  const role = useAuthStore((state) => state.hasCheckedSession ? state.user?.role : null);
+  const audience = role === "MENTOR" ? "mentor" : role === "MENTEE" ? "mentee" : null;
+  const surface = audience && pathname ? getSurface(pathname, audience) : null;
 
   useEffect(() => {
     if (!surface) return;
@@ -40,7 +50,7 @@ export default function MentorExperienceTelemetry() {
       if (now - (lastReported.get(type) ?? -Infinity) < 60_000) return;
       lastReported.set(type, now);
 
-      void fetch(`${API_BASE_URL}/mentor-profile/diagnostics`, {
+      void fetch(`${API_BASE_URL}/${audience}-profile/diagnostics`, {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
@@ -65,7 +75,7 @@ export default function MentorExperienceTelemetry() {
       window.removeEventListener("unhandledrejection", onRejection);
       window.removeEventListener(API_TRANSPORT_FAILURE_EVENT, onTransportFailure);
     };
-  }, [surface]);
+  }, [audience, surface]);
 
   return null;
 }

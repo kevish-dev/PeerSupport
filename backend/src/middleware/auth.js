@@ -3,7 +3,7 @@ import { prisma } from "../config/database.js";
 import { ApiError } from "../utils/apiError.js";
 import { getMentorApprovalStatus } from "../utils/mentorApproval.js";
 import { ADMIN_ROLES, STAFF_ROLES } from "../utils/staffRoles.js";
-import { recordExperienceError } from "../observability/mentorExperienceMetrics.js";
+import { recordExperienceError } from "../observability/userExperienceMetrics.js";
 
 const mapRequestUser = (user) => {
   const hasMenteeProfile = Boolean(user.menteeProfile);

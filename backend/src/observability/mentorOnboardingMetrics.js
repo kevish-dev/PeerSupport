@@ -1,9 +1,13 @@
 import { createServer } from 'node:http';
 import { Prisma } from '@prisma/client';
-import { prisma } from '../config/database.js';
+import { databasePool, prisma } from '../config/database.js';
 import { isPostHogOnboardingEnabled, recordMentorOnboarding } from './posthogOnboarding.js';
-import { mentorExperienceMetricLines, observeMentorExperience } from './mentorExperienceMetrics.js';
+import { observeUserExperience, userExperienceMetricLines } from './userExperienceMetrics.js';
+import { menteeSnapshotMetricLines } from './menteeSnapshotMetrics.js';
 import { metric } from './prometheusText.js';
+import { requireCashfree } from '../config/cashfree.js';
+import { getMaintenanceStatus } from '../services/MaintenanceService.js';
+import { observeSystemApiRequest, startSystemRuntimeMetrics, systemRuntimeMetricLines } from './systemRuntimeMetrics.js';
 
 const stages = [
   'invited', 'invitation_expired', 'profile_not_submitted', 'pending_review', 'rejected', 'suspended',
@@ -76,7 +80,8 @@ export function trackBookingSetupAfterSuccess(req, res, next) {
 
 export function countApiResponses(req, res, next) {
   if (metricsEnabled()) {
-    observeMentorExperience(req, res);
+    observeUserExperience(req, res);
+    observeSystemApiRequest(req, res);
     res.once('finish', () => {
       const statusClass = `${Math.floor(res.statusCode / 100)}xx`;
       if (statusClass in httpResponses) httpResponses[statusClass]++;
@@ -149,24 +154,52 @@ async function mentorSnapshotMetricLines() {
   ];
 }
 
-let pendingSnapshot;
+function snapshotReader(loadMetrics) {
+  let pending;
+  return () => {
+    pending ??= loadMetrics().catch(() => null).finally(() => { pending = null; });
+    let timeout;
+    return Promise.race([
+      pending,
+      new Promise((resolve) => { timeout = setTimeout(resolve, 2_000, null); }),
+    ]).finally(() => clearTimeout(timeout));
+  };
+}
+
+const readMentorSnapshot = snapshotReader(mentorSnapshotMetricLines);
+const readMenteeSnapshot = snapshotReader(menteeSnapshotMetricLines);
+const readSystemSnapshot = snapshotReader(async () => {
+  const { active } = await getMaintenanceStatus();
+  return metric('peersupport_system_maintenance_active', 'Whether the API is in read-only maintenance mode.', [['', Number(active)]]);
+});
+
+function cashfreeCheckoutConfigured() {
+  try {
+    requireCashfree('pg');
+    return 1;
+  } catch {
+    return 0;
+  }
+}
 
 export async function renderMentorOnboardingMetrics() {
-  pendingSnapshot ??= mentorSnapshotMetricLines().catch(() => null).finally(() => { pendingSnapshot = null; });
-  let timeout;
-  const snapshot = await Promise.race([
-    pendingSnapshot,
-    new Promise((resolve) => { timeout = setTimeout(resolve, 2_000, null); }),
-  ]).finally(() => clearTimeout(timeout));
+  const [mentorSnapshot, menteeSnapshot, systemSnapshot] = await Promise.all([
+    readMentorSnapshot(), readMenteeSnapshot(), readSystemSnapshot(),
+  ]);
 
   // Keep serving process counters while the database is unavailable or slow.
   return [
-    ...metric('peersupport_mentor_snapshot_available', 'Whether the database snapshot was available during this scrape.', [['', Number(Boolean(snapshot))]]),
-    ...(snapshot ?? []),
+    ...metric('peersupport_mentor_snapshot_available', 'Whether the mentor database snapshot was available during this scrape.', [['', Number(Boolean(mentorSnapshot))]]),
+    ...(mentorSnapshot ?? []),
+    ...metric('peersupport_mentee_snapshot_available', 'Whether the mentee database snapshot was available during this scrape.', [['', Number(Boolean(menteeSnapshot))]]),
+    ...(menteeSnapshot ?? []),
+    ...metric('peersupport_mentee_cashfree_checkout_configured', 'Whether Cashfree checkout is enabled and its API credentials are present.', [['', cashfreeCheckoutConfigured()]]),
     ...metric('peersupport_posthog_onboarding_enabled', 'Whether PostHog Cloud capture is configured.', [['', Number(isPostHogOnboardingEnabled())]]),
     ...metric('peersupport_api_http_responses_total', 'API responses by HTTP status class.',
       Object.entries(httpResponses).map(([statusClass, count]) => [`{status_class="${statusClass}"}`, count]), 'counter'),
-    ...mentorExperienceMetricLines(),
+    ...userExperienceMetricLines(),
+    ...systemRuntimeMetricLines(databasePool),
+    ...(systemSnapshot ?? []),
     '',
   ].join('\n');
 }
@@ -178,6 +211,7 @@ export function startMentorOnboardingMetrics() {
     console.error('[Mentor onboarding] Invalid Grafana metrics port');
     return;
   }
+  startSystemRuntimeMetrics();
 
   let scrape;
   const server = createServer(async (req, res) => {

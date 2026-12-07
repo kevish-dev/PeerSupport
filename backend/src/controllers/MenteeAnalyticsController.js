@@ -1,5 +1,6 @@
 import menteeAnalyticsService from '../services/MenteeAnalyticsService.js';
 import { ApiResponse } from '../utils/apiResponse.js';
+import { recordExperienceError } from '../observability/userExperienceMetrics.js';
 
 class MenteeAnalyticsController {
   async getAnalytics(req, res) {
@@ -11,6 +12,7 @@ class MenteeAnalyticsController {
         new ApiResponse(200, 'Mentee analytics fetched successfully', analytics)
       );
     } catch (error) {
+      recordExperienceError(res, error);
       const statusCode = error.statusCode || 500;
       return res.status(statusCode).json({
         success: false,

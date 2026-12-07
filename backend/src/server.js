@@ -15,7 +15,7 @@ import routes from "./routes/index.routes.js";
 import cronScheduler from "./jobs/cronScheduler.js";
 import { receiveCashfreeWebhook } from "./services/cashfree/worker.js";
 import { countApiResponses, startMentorOnboardingMetrics } from "./observability/mentorOnboardingMetrics.js";
-import { recordExperienceError } from "./observability/mentorExperienceMetrics.js";
+import { recordExperienceError } from "./observability/userExperienceMetrics.js";
 
 export const app = express();
 const httpServer = createServer(app);

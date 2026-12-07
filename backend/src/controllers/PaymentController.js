@@ -1,3 +1,4 @@
+import { recordExperienceError } from '../observability/userExperienceMetrics.js';
 import paymentService from '../services/PaymentService.js';
 import { ApiResponse } from '../utils/apiResponse.js';
 
@@ -27,6 +28,7 @@ class PaymentController {
       const result = await paymentService.verifyPayment(req.user.id, req.body);
       return res.status(200).json(new ApiResponse(200, 'Payment verified', result));
     } catch (error) {
+      recordExperienceError(res, error);
       const statusCode = getStatusCode(error);
       return res.status(statusCode).json({
         success: false,
@@ -47,6 +49,7 @@ class PaymentController {
       const result = await paymentService.handlePaymentFailure(req.user.id, req.body);
       return res.status(200).json(new ApiResponse(200, 'Payment failure recorded', result));
     } catch (error) {
+      recordExperienceError(res, error);
       const statusCode = getStatusCode(error);
       return res.status(statusCode).json({
         success: false,

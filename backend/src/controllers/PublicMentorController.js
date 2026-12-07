@@ -1,3 +1,4 @@
+import { recordExperienceError } from '../observability/userExperienceMetrics.js';
 import { prisma } from '../config/database.js';
 import { ApiResponse } from '../utils/apiResponse.js';
 import { getDayOfWeekFromDate } from '../utils/timeUtils.js';
@@ -292,6 +293,7 @@ class PublicMentorController {
         new ApiResponse(200, 'Mentor profile fetched', result)
       );
     } catch (error) {
+      recordExperienceError(res, error);
       return res.status(500).json({
         success: false,
         message: error.message || 'Failed to fetch mentor profile',
@@ -500,6 +502,7 @@ class PublicMentorController {
         })
       );
     } catch (error) {
+      recordExperienceError(res, error);
       return res.status(500).json({
         success: false,
         message: error.message || 'Failed to fetch mentors',

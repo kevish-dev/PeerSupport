@@ -1,0 +1,63 @@
+groups:
+  - name: peersupport-system
+    rules:
+      - alert: PeerSupportAvailabilityProbeFailed
+        expr: probe_success{job="peersupport-probes"} == 0
+        for: 3m
+        labels:
+          severity: critical
+        annotations:
+          summary: PeerSupport probe failed for {{ $labels.check }}
+      - alert: PeerSupportMonitoringCollectorUnavailable
+        expr: up{job=~"peersupport-api|prometheus|node-exporter|cadvisor|loki|blackbox-exporter"} == 0
+        for: 3m
+        labels:
+          severity: warning
+        annotations:
+          summary: The {{ $labels.job }} collector cannot be scraped
+      - alert: PeerSupportCertificateExpiring
+        expr: probe_ssl_earliest_cert_expiry{job="peersupport-probes"} - time() < 14 * 24 * 3600
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: The certificate for {{ $labels.check }} expires within 14 days
+      - alert: PeerSupportHostRootDiskLow
+        expr: node_filesystem_avail_bytes{job="node-exporter",mountpoint="/"} / node_filesystem_size_bytes{job="node-exporter",mountpoint="/"} < 0.15
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: The VPS root filesystem has under 15% free space
+      - alert: PeerSupportPostgresPoolWaiters
+        expr: peersupport_system_postgres_pool_waiters > 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: API requests are waiting for a PostgreSQL connection
+      - alert: PeerSupportApiHighServerErrorRate
+        expr: |
+          (
+            sum(increase(peersupport_system_http_requests_total{status=~"5.."}[10m]))
+            / clamp_min(sum(increase(peersupport_system_http_requests_total[10m])), 1)
+          ) > 0.05
+          and on () sum(increase(peersupport_system_http_requests_total[10m])) >= 10
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: PeerSupport API server errors are above 5%
+      - alert: PeerSupportContainerOutOfMemory
+        expr: increase(container_oom_events_total{job="cadvisor",service!=""}[15m]) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: The {{ $labels.service }} container reported an OOM event
+      - alert: PeerSupportApiErrorLogsDropped
+        expr: increase(peersupport_system_error_logs_total{outcome="dropped"}[10m]) > 0
+        for: 3m
+        labels:
+          severity: warning
+        annotations:
+          summary: The API is dropping structured error logs before Loki ingestion

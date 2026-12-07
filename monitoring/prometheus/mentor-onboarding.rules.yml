@@ -51,3 +51,32 @@ groups:
           severity: warning
         annotations:
           summary: Elevated mentor API server errors in {{ $labels.area }}
+  - name: mentee-experience
+    rules:
+      - alert: MenteeDatabaseSnapshotUnavailable
+        expr: peersupport_mentee_snapshot_available == 0
+        for: 3m
+        labels:
+          severity: warning
+        annotations:
+          summary: The PeerSupport API cannot read the mentee operations snapshot
+      - alert: MenteeApiHighServerErrorRate
+        expr: |
+          (
+            sum by (area) (increase(peersupport_mentee_api_requests_total{outcome="server_error"}[10m]))
+            / clamp_min(sum by (area) (increase(peersupport_mentee_api_requests_total{outcome!="aborted"}[10m])), 1)
+          ) > 0.05
+          and on (area)
+          sum by (area) (increase(peersupport_mentee_api_requests_total{outcome!="aborted"}[10m])) >= 10
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: Elevated mentee API server errors in {{ $labels.area }}
+      - alert: MenteeExpiredCheckoutsHoldingBookings
+        expr: peersupport_mentee_expired_pending_checkouts > 0
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: Expired Cashfree checkouts still hold payment-pending bookings

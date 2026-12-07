@@ -1,5 +1,6 @@
 import menteeDashboardService from '../services/MenteeDashboardService.js';
 import { ApiResponse } from '../utils/apiResponse.js';
+import { recordExperienceError } from '../observability/userExperienceMetrics.js';
 
 class MenteeDashboardController {
   async getDashboardData(req, res) {
@@ -20,6 +21,7 @@ class MenteeDashboardController {
         })
       );
     } catch (error) {
+      recordExperienceError(res, error);
       return res.status(500).json({
         success: false,
         message: error.message || 'Failed to fetch dashboard data',

@@ -1,5 +1,5 @@
 import { ApiResponse } from './apiResponse.js';
-import { recordExperienceError } from '../observability/mentorExperienceMetrics.js';
+import { recordExperienceError } from '../observability/userExperienceMetrics.js';
 
 export const getErrorStatusCode = (error) => {
   if (error?.statusCode) return error.statusCode;

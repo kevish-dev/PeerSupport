@@ -3,7 +3,7 @@ import authService, { mapUserWithOnboardingState } from "../services/AuthService
 import { prisma } from "../config/database.js";
 import { ApiResponse } from "../utils/apiResponse.js";
 import { destroyAsset } from "../config/cloudinary.js";
-import { recordExperienceError } from "../observability/mentorExperienceMetrics.js";
+import { recordExperienceError } from "../observability/userExperienceMetrics.js";
 
 const cleanupNewUploads = async (uploadedFiles = {}) => {
   await Promise.allSettled(Object.values(uploadedFiles).filter(Boolean).map(destroyAsset));

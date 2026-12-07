@@ -1,3 +1,4 @@
+import { recordExperienceError } from '../observability/userExperienceMetrics.js';
 import menteeProfileService from "../services/MenteeProfileService.js";
 import { ApiResponse } from "../utils/apiResponse.js";
 
@@ -25,6 +26,7 @@ class MenteeProfileController {
           }),
         );
     } catch (error) {
+      recordExperienceError(res, error);
       const statusCode = getStatusCode(error);
       return res.status(statusCode).json({
         success: false,
@@ -71,6 +73,7 @@ class MenteeProfileController {
           }),
         );
     } catch (error) {
+      recordExperienceError(res, error);
       const statusCode = getStatusCode(error);
       return res.status(statusCode).json({
         success: false,
@@ -117,6 +120,7 @@ class MenteeProfileController {
           }),
         );
     } catch (error) {
+      recordExperienceError(res, error);
       const statusCode = getStatusCode(error);
       return res.status(statusCode).json({
         success: false,
@@ -132,6 +136,7 @@ class MenteeProfileController {
         .status(200)
         .json(new ApiResponse(200, "Mentee profile deleted successfully"));
     } catch (error) {
+      recordExperienceError(res, error);
       const statusCode = getStatusCode(error);
       return res.status(statusCode).json({
         success: false,

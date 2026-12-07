@@ -2,7 +2,7 @@ import { Router } from 'express';
 import multer from 'multer';
 import { authenticateJWT } from '../middleware/auth.js';
 import { uploadSingleFile } from '../controllers/UploadController.js';
-import { recordExperienceError } from '../observability/mentorExperienceMetrics.js';
+import { recordExperienceError } from '../observability/userExperienceMetrics.js';
 
 const router = Router();
 

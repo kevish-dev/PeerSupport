@@ -24,6 +24,7 @@ import { documentRouter } from './document.routes.js';
 import uploadRoutes from './upload.routes.js';
 import operations from '../controllers/OperationsController.js';
 import { enforceMaintenance } from '../middleware/maintenance.js';
+import { databaseReady } from '../config/database.js';
 
 // V2 routes — new booking & availability system
 import v2MentorRoutes from './v2/mentor.routes.js';
@@ -45,6 +46,10 @@ router.get('/health', (_req, res) => {
     timestamp: new Date().toISOString(),
     uptime: process.uptime(),
   });
+});
+router.get('/ready', async (_req, res) => {
+  const ready = await databaseReady();
+  res.set('Cache-Control', 'no-store').status(ready ? 200 : 503).json({ ready });
 });
 
 router.get('/maintenance', operations.maintenanceStatus);

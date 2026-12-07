@@ -21,6 +21,7 @@ services:
     restart: unless-stopped
     depends_on:
       - prometheus
+      - loki
     environment:
       GF_SERVER_HTTP_ADDR: 127.0.0.1
       GF_SERVER_HTTP_PORT: "3001"
@@ -35,6 +36,66 @@ services:
       - ./dashboards:/etc/grafana/peersupport-dashboards:ro
       - grafana-data:/var/lib/grafana
 
+  blackbox-exporter:
+    image: prom/blackbox-exporter:v0.27.0
+    network_mode: host
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/blackbox_exporter/config.yml
+      - --web.listen-address=127.0.0.1:9115
+    volumes:
+      - ./prometheus/blackbox.yml:/etc/blackbox_exporter/config.yml:ro
+
+  node-exporter:
+    image: prom/node-exporter:v1.10.2
+    network_mode: host
+    pid: host
+    restart: unless-stopped
+    command:
+      - --web.listen-address=127.0.0.1:9100
+      - --path.rootfs=/host
+      - --collector.disable-defaults
+      - --collector.cpu
+      - --collector.filesystem
+      - --collector.filesystem.mount-points-exclude=^/(dev|proc|sys|run|var/lib/docker)(/|$)
+      - --collector.loadavg
+      - --collector.meminfo
+      - --collector.netdev
+      - --collector.stat
+      - --collector.vmstat
+    volumes:
+      - /:/host:ro,rslave
+
+  cadvisor:
+    image: ghcr.io/google/cadvisor:v0.60.5
+    network_mode: host
+    cgroup: host
+    restart: unless-stopped
+    command:
+      - --listen_ip=127.0.0.1
+      - --port=9280
+      - --docker_only=true
+      - --store_container_labels=false
+      - --housekeeping_interval=30s
+    volumes:
+      - /:/rootfs:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /sys:/sys:ro
+      - /var/lib/docker:/var/lib/docker:ro
+    devices:
+      - /dev/kmsg:/dev/kmsg:r
+
+  loki:
+    image: grafana/loki:3.7.0
+    network_mode: host
+    restart: unless-stopped
+    command:
+      - -config.file=/etc/loki/peersupport.yml
+    volumes:
+      - ./loki/loki.yml:/etc/loki/peersupport.yml:ro
+      - loki-data:/loki
+
 volumes:
   prometheus-data:
   grafana-data:
+  loki-data:
