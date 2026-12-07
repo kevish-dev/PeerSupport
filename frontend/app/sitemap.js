@@ -3,7 +3,7 @@ import { getPublicContent } from "../lib/publicContent";
 import { editorialCollections, editorialGuides } from "../lib/editorialGuides";
 
 export const revalidate = 300;
-const editorialDates = new Map(Object.values(editorialGuides).map(({ path, publishedAt }) => [path, publishedAt]));
+const editorialDates = new Map(Object.values(editorialGuides).map(({ path, publishedAt, updatedAt }) => [path, updatedAt || publishedAt]));
 
 async function listPublicEntries(path, key) {
   const entries = [];

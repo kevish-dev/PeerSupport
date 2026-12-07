@@ -21,6 +21,24 @@ const topics = {
   interviews: ['interview', 'mock PI', 'WAT', 'GDPI'],
 };
 const serviceSelect = { id: true, title: true, description: true, price: true, durationMinutes: true };
+const publicProfileSelect = {
+  id: true, bio: true, education: true, pgCollegeProfile: true, ugCollegeProfile: true,
+  user: { select: { name: true, profilePicture: true } },
+};
+
+function publicProfileSummary(profile) {
+  const { mba, undergraduate } = profile.education || {};
+  return {
+    id: profile.id,
+    name: profile.user.name,
+    image: profile.user.profilePicture,
+    bio: profile.bio,
+    mbaCollege: mba?.college || profile.pgCollegeProfile?.split('|')[0],
+    undergraduateCollege: undergraduate?.college || profile.ugCollegeProfile?.split('|')[0],
+    mbaGraduationYear: Number.isInteger(mba?.graduationYear) ? mba.graduationYear : undefined,
+    undergraduateGraduationYear: Number.isInteger(undergraduate?.graduationYear) ? undergraduate.graduationYear : undefined,
+  };
+}
 
 router.get('/offers/:topic', (req, res) => respond(res, {
   action: async () => {
@@ -74,6 +92,21 @@ router.get('/', (req, res) => respond(res, {
   },
 }));
 
+router.get('/featured', (_req, res) => {
+  res.set('Cache-Control', 'no-store');
+  return respond(res, {
+    action: async () => {
+      const profiles = await prisma.mentorProfile.findMany({
+        where: { ...visible, mentorServices: { some: { isActive: true } } },
+        select: publicProfileSelect,
+        take: 3,
+        orderBy: [{ averageRating: 'desc' }, { id: 'asc' }],
+      });
+      return { profiles: profiles.map(publicProfileSummary) };
+    },
+  });
+});
+
 router.get('/:id', (req, res) => {
   // Consent and eligibility are checked for every profile request.
   res.set('Cache-Control', 'no-store');
@@ -83,9 +116,9 @@ router.get('/:id', (req, res) => {
       const profile = id.success ? await prisma.mentorProfile.findFirst({
         where: { id: id.data, ...visible },
         select: {
-          id: true, bio: true, expertiseTags: true, education: true, pgCollegeProfile: true, ugCollegeProfile: true,
+          ...publicProfileSelect,
+          expertiseTags: true,
           createdAt: true, updatedAt: true,
-          user: { select: { name: true, profilePicture: true } },
           mentorServices: {
             where: { isActive: true }, orderBy: [{ price: 'asc' }, { id: 'asc' }],
             select: { ...serviceSelect, updatedAt: true },
@@ -95,13 +128,8 @@ router.get('/:id', (req, res) => {
       if (!profile) throw Object.assign(new Error('Mentor not found'), { statusCode: 404 });
       return {
         profile: {
-          id: profile.id,
-          name: profile.user.name,
-          image: profile.user.profilePicture,
-          bio: profile.bio,
+          ...publicProfileSummary(profile),
           expertise: profile.expertiseTags,
-          mbaCollege: profile.education?.mba?.college || profile.pgCollegeProfile?.split('|')[0],
-          undergraduateCollege: profile.education?.undergraduate?.college || profile.ugCollegeProfile?.split('|')[0],
           createdAt: profile.createdAt,
           updatedAt: new Date(Math.max(+profile.updatedAt, ...profile.mentorServices.map(({ updatedAt }) => +updatedAt))),
           services: profile.mentorServices.map(({ updatedAt, ...service }) => service),

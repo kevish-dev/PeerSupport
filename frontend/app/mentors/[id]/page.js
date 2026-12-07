@@ -84,8 +84,8 @@ export default async function PublicMentorProfile({ params }) {
           <section>
             <h2 className="text-xl font-bold text-gray-900">Education</h2>
             <ul className="mt-3 space-y-1 text-gray-700">
-              {mentor.mbaCollege && <li>MBA or postgraduate studies · {mentor.mbaCollege}</li>}
-              {mentor.undergraduateCollege && <li>Undergraduate studies · {mentor.undergraduateCollege}</li>}
+              {mentor.mbaCollege && <li>MBA or postgraduate studies · {mentor.mbaCollege}{mentor.mbaGraduationYear && ` · ${mentor.mbaGraduationYear}`}</li>}
+              {mentor.undergraduateCollege && <li>Undergraduate studies · {mentor.undergraduateCollege}{mentor.undergraduateGraduationYear && ` · ${mentor.undergraduateGraduationYear}`}</li>}
             </ul>
           </section>
         )}

@@ -177,7 +177,11 @@ class ContentService {
   }
 
   async _uniqueSlug(base) {
-    if (['iim-interview-preparation', 'cat-study-plan', 'mba-interview-questions', 'mba-interview-experiences'].includes(base)) base += '-article';
+    const reserved = [
+      'iim-interview-preparation', 'cat-study-plan', 'mba-interview-questions', 'mba-interview-experiences',
+      'cat-percentile-checker', 'mba-profile-checklist', 'gdpi-wat-preparation',
+    ];
+    if (reserved.includes(base)) base += '-article';
     const taken = await prisma.blogPost.findUnique({ where: { slug: base }, select: { id: true } });
     if (!taken) return base;
     return `${base}-${Date.now().toString(36).slice(-4)}`;

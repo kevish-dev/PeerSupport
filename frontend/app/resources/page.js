@@ -8,7 +8,7 @@ import ResourceDirectory from "./ResourceDirectory";
 export const metadata = pageMetadata({
   path: "/resources",
   title: "CAT Preparation and MBA Interview Resources",
-  description: "Use a CAT mock-analysis worksheet, a weekly study plan, IIM interview preparation guidance and MBA interview practice questions.",
+  description: "Use free CAT mock worksheets, an IIM percentile cutoff checker, an MBA profile checklist and interview practice guides.",
 });
 
 export default async function ResourcesPage() {

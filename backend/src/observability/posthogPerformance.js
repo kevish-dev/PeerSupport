@@ -56,6 +56,7 @@ const publicPaths = z.enum([
   '/', '/about', '/cat-mentorship', '/mba-mock-interviews', '/find-mentors',
   '/cat-mock-analysis', '/resources', '/resources/iim-interview-preparation',
   '/resources/cat-study-plan', '/resources/mba-interview-questions', '/resources/mba-interview-experiences',
+  '/resources/cat-percentile-checker', '/resources/mba-profile-checklist', '/resources/gdpi-wat-preparation',
   '/resources/:article', '/student-stories',
   '/mentors/:mentor', '/faq', '/privacy-policy', '/terms-of-service',
   '/refund-policy', '/cookie-policy',

@@ -1,4 +1,4 @@
-import { pageMetadata } from "../../lib/seo";
+import { pageMetadata, SUPPORT_EMAIL, SUPPORT_MAILTO } from "../../lib/seo";
 import PublicShell from "../../components/public/PublicShell";
 import { LegalSection, LegalList, LastUpdated } from "../../components/public/LegalDoc";
 
@@ -78,8 +78,8 @@ export default function RefundPolicyPage() {
         <p>
           If you believe a refund was calculated incorrectly, or you have a booking issue not
           covered above, contact us at{" "}
-          <a href="mailto:hello@peersupport.in" className="font-semibold text-[#5061E4] hover:underline">
-            hello@peersupport.in
+          <a href={SUPPORT_MAILTO} className="font-semibold text-[#5061E4] hover:underline">
+            {SUPPORT_EMAIL}
           </a>{" "}
           with your booking ID and we'll review it.
         </p>

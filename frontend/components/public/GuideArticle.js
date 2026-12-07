@@ -9,7 +9,7 @@ const formatPublishDate = new Intl.DateTimeFormat("en-IN", {
 
 export default function GuideArticle({ guide, answer, related, children }) {
   const publisher = organizationJsonLd();
-  const editorialTeam = { "@type": "Organization", "@id": publisher["@id"], name: publisher.name, url: publisher.url };
+  const editorialTeam = { "@type": publisher["@type"], "@id": publisher["@id"], name: publisher.name, url: publisher.url };
   return (
     <PublicShell>
       <Breadcrumbs items={[

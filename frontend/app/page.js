@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import HeroSection from "../components/landing/HeroSection";
 import FeaturedMentorSection from "../components/landing/FeaturedMentorSection";
 import CuratedServicesSection from "../components/landing/CuratedServicesSection";
@@ -9,9 +10,10 @@ import { JsonLd, organizationJsonLd, pageMetadata, SITE_DESCRIPTION, websiteJson
 
 export const metadata = pageMetadata({
   path: "/",
-  title: "CAT Mentorship and MBA Mock Interviews",
+  title: "1-on-1 CAT Mentorship and MBA Mock Interviews",
   description: SITE_DESCRIPTION,
 });
+export const dynamic = "force-dynamic";
 
 export default function HomePage() {
   return (
@@ -19,7 +21,7 @@ export default function HomePage() {
       <JsonLd data={organizationJsonLd()} />
       <JsonLd data={websiteJsonLd()} />
       <HeroSection />
-      <FeaturedMentorSection />
+      <Suspense fallback={null}><FeaturedMentorSection /></Suspense>
       <CuratedServicesSection />
       <CommunitySection />
       <TestimonialsSection />

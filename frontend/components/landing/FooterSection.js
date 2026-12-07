@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SUPPORT_EMAIL, SUPPORT_MAILTO } from "../../lib/seo";
 import {
   ArrowRight,
   ExternalLink,
@@ -7,7 +8,7 @@ import {
 } from "lucide-react";
 
 const contactInfo = [
-  { Icon: Mail, text: "hello@peersupport.in", href: "mailto:hello@peersupport.in" },
+  { Icon: Mail, text: SUPPORT_EMAIL, href: SUPPORT_MAILTO },
 ];
 
 const footerLinks = [
@@ -33,7 +34,7 @@ const footerLinks = [
     title: "Company",
     links: [
       { label: "About Us", href: "/about" },
-      { label: "Contact Us", href: "mailto:hello@peersupport.in" },
+      { label: "Contact Us", href: SUPPORT_MAILTO },
     ],
   },
   {
@@ -73,9 +74,9 @@ export default function FooterSection() {
                 <BrandMark />
                 <div className="flex flex-col">
                   <span className="text-xl sm:text-[1.35rem] font-bold leading-tight tracking-[-0.03em] text-white">
-                    Peer Support
+                    PeerSupport
                   </span>
-                  <span className="text-xs sm:text-sm font-medium text-gray-400">Your Path to Top B-Schools</span>
+                  <span className="text-xs sm:text-sm font-medium text-gray-400">CAT and MBA mentorship</span>
                 </div>
               </Link>
 
@@ -150,7 +151,7 @@ export default function FooterSection() {
 
         <div className="mx-auto max-w-7xl px-4 sm:px-6 py-6 lg:px-10">
           <div className="flex flex-col items-center justify-between gap-4 text-xs text-gray-500 sm:flex-row sm:gap-6">
-            <p className="text-center sm:text-left">© 2026 Peer Support. All rights reserved.</p>
+            <p className="text-center sm:text-left">© 2026 PeerSupport. All rights reserved.</p>
             <p className="inline-flex items-center justify-center gap-1 text-center">
               Made with{" "}
               <Heart className="inline-block h-3.5 w-3.5 fill-red-400 text-red-400" strokeWidth={2} aria-hidden />

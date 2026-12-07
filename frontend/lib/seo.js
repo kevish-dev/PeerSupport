@@ -2,7 +2,9 @@ import { editorialGuides } from "./editorialGuides";
 
 export const SITE_NAME = "PeerSupport";
 export const SITE_URL = new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://peersupport.space").origin;
-export const SITE_DESCRIPTION = "PeerSupport offers one-to-one CAT mentorship, MBA mock interviews and preparation resources for applicants in India.";
+export const SITE_DESCRIPTION = "Prepare for CAT and MBA admissions with one-to-one mentorship, mock interviews, CAT mock analysis and IIM interview preparation guides.";
+export const SUPPORT_EMAIL = process.env.NEXT_PUBLIC_SUPPORT_EMAIL?.trim() || "hello@peersupport.in";
+export const SUPPORT_MAILTO = `mailto:${SUPPORT_EMAIL}`;
 export const SITE_INDEXABLE = process.env.NEXT_PUBLIC_SITE_INDEXABLE !== "false" &&
   process.env.VERCEL_ENV !== "preview";
 
@@ -30,16 +32,18 @@ export const ORGANIZATION_ID = absoluteUrl("/#organization");
 
 const socialTitle = (title) => `${title} | ${SITE_NAME}`;
 
-export function pageMetadata({ path, title, description, image, type = "website", ...details }) {
+export function pageMetadata({ path, title, description, image, type = "website", robots, ...details }) {
+  const displayTitle = path === "/" ? `${SITE_NAME} | ${title}` : socialTitle(title);
   return {
-    title,
+    title: path === "/" ? { absolute: displayTitle } : title,
     description,
+    ...(robots && { robots }),
     alternates: { canonical: path },
     openGraph: {
       type,
       siteName: SITE_NAME,
       locale: "en_IN",
-      title: socialTitle(title),
+      title: displayTitle,
       description,
       url: absoluteUrl(path),
       ...(image && { images: [image] }),
@@ -47,7 +51,7 @@ export function pageMetadata({ path, title, description, image, type = "website"
     },
     twitter: {
       card: image ? "summary_large_image" : "summary",
-      title: socialTitle(title),
+      title: displayTitle,
       description,
       ...(image && { images: [image] }),
     },
@@ -63,7 +67,7 @@ export function summarize(text, max = 155) {
 
 export const organizationJsonLd = () => ({
   "@context": "https://schema.org",
-  "@type": "Organization",
+  "@type": "EducationalOrganization",
   "@id": ORGANIZATION_ID,
   name: SITE_NAME,
   url: SITE_URL,

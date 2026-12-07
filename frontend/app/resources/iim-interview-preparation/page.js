@@ -2,11 +2,13 @@ import Link from "next/link";
 import Breadcrumbs from "../../../components/public/Breadcrumbs";
 import PublicShell from "../../../components/public/PublicShell";
 import { interviewGuide } from "../../../lib/publicContent";
+import { editorialGuides } from "../../../lib/editorialGuides";
 import { absoluteUrl, JsonLd, ORGANIZATION_ID, pageMetadata } from "../../../lib/seo";
 
 const path = "/resources/iim-interview-preparation";
+const { updatedAt } = editorialGuides.interviewPreparation;
 const { title, excerpt, publishedAt } = interviewGuide;
-export const metadata = pageMetadata({ path, title, description: excerpt, type: "article", publishedTime: publishedAt });
+export const metadata = pageMetadata({ path, title, description: excerpt, type: "article", publishedTime: publishedAt, modifiedTime: updatedAt });
 
 const preparation = [
   ["Day 1", "Read each school’s shortlist instructions", "Write down the format, required documents and any deadline in your invitation. Use the school’s current admissions page and your invitation to confirm whether there is a writing or group exercise."],
@@ -40,6 +42,7 @@ export default function IimInterviewGuide() {
         headline: title,
         description: excerpt,
         datePublished: publishedAt,
+        dateModified: updatedAt,
         author: { "@id": ORGANIZATION_ID, "@type": "Organization", name: "PeerSupport", url: absoluteUrl("/about") },
         publisher: { "@id": ORGANIZATION_ID },
         mainEntityOfPage: absoluteUrl(path),
@@ -72,6 +75,7 @@ export default function IimInterviewGuide() {
         <section>
           <h2 className="text-xl font-bold text-gray-900">A simple mock interview rubric</h2>
           <p className="mt-3">Give each answer a score from one to three on the dimensions below. Rewrite the lowest-scoring answer and have someone ask a new follow-up before you score it again. This rubric is a PeerSupport practice exercise.</p>
+          <a href="/worksheets/iim-mock-interview.csv" download className="mt-3 inline-block font-semibold text-indigo-700 hover:underline">Download the IIM mock interview worksheet (CSV)</a>
           <div className="mt-4 overflow-x-auto rounded-lg border border-gray-200">
             <table className="w-full min-w-[38rem] text-left text-sm">
               <thead className="bg-gray-50 font-semibold text-gray-900">

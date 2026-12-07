@@ -4,6 +4,7 @@ export const editorialGuides = {
     title: "How to Prepare for an IIM Interview After CAT",
     description: "A seven-day preparation plan with practice questions, a mock interview rubric and links to official admissions policies.",
     publishedAt: "2026-12-07",
+    updatedAt: "2026-12-08",
   },
   mockAnalysis: {
     path: "/cat-mock-analysis",
@@ -21,6 +22,24 @@ export const editorialGuides = {
     path: "/resources/mba-interview-questions",
     title: "MBA Personal Interview Questions and Sample Follow-ups",
     description: "Practise Why MBA, Tell me about yourself, work experience and academic questions with examples of how a panel might follow up.",
+    publishedAt: "2026-12-08",
+  },
+  percentileChecker: {
+    path: "/resources/cat-percentile-checker",
+    title: "CAT 2026 Percentile and IIM Cutoff Checker",
+    description: "Check your overall and sectional CAT 2026 percentiles against published first-stage cutoffs for IIM Calcutta and IIM Lucknow.",
+    publishedAt: "2026-12-08",
+  },
+  profileChecklist: {
+    path: "/resources/mba-profile-checklist",
+    title: "MBA Profile Evaluation Checklist",
+    description: "Review Class 10, Class 12, graduation marks and work experience before applying to MBA programmes in India.",
+    publishedAt: "2026-12-08",
+  },
+  gdpiWat: {
+    path: "/resources/gdpi-wat-preparation",
+    title: "GD-PI-WAT Current Affairs and Domain Preparation",
+    description: "Practise MBA group discussions, personal interviews and writing tests with current affairs exercises and prompts from your own academic or work domain.",
     publishedAt: "2026-12-08",
   },
 };

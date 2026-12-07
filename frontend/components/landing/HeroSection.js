@@ -102,12 +102,13 @@ export default function HeroSection() {
         <div className="mx-auto flex w-full max-w-7xl items-center justify-between">
           <Link
             href="/"
+            aria-label="PeerSupport home, CAT and MBA mentorship"
             className="flex min-w-0 items-center gap-3 transition-opacity hover:opacity-80"
             onClick={() => setMobileMenuOpen(false)}
           >
             <BrandMark />
             <div className="flex flex-col text-[1.35rem] font-bold leading-[0.95] tracking-[-0.04em] text-[#0d0d0f] sm:text-[1.5rem]">
-              <span>Peer Support</span>
+              <span>PeerSupport</span>
             </div>
           </Link>
 
@@ -182,7 +183,7 @@ export default function HeroSection() {
 
             {/* Heading */}
             <h1 className="mt-5 text-[2.8rem] font-extrabold leading-[1.1] tracking-[-0.03em] text-[#0d0d0f] sm:text-[3.4rem] lg:text-[3.8rem]">
-              CAT Mentorship and MBA Mock Interviews
+              One-to-one CAT Mentorship and MBA Mock Interviews
             </h1>
 
             {/* Subtitle */}
