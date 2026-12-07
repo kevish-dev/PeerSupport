@@ -37,6 +37,9 @@ const bookingInclude = {
       user: { select: { name: true, profilePicture: true } },
     },
   },
+  mentorService: {
+    select: { id: true, title: true, price: true, durationMinutes: true },
+  },
     payment: {
     select: { id: true, amount: true, paymentStatus: true, paidAt: true, currency: true },
   },
@@ -60,8 +63,7 @@ function mapBooking(b) {
     service: b.mentorService
       ? {
           id: b.mentorService.id,
-          serviceName: b.mentorService.service?.name,
-          serviceSlug: b.mentorService.service?.slug,
+          serviceName: b.mentorService.title,
           price: b.mentorService.price,
           durationMinutes: b.mentorService.durationMinutes,
         }
