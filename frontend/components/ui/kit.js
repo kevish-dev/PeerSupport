@@ -239,7 +239,7 @@ export function Spinner({ className }) {
 
 export function Tabs({ tabs, value, onChange, className }) {
   return (
-    <div className={cx("flex gap-1 overflow-x-auto border-b border-gray-200", className)}>
+    <div className={cx("flex gap-1 border-b border-gray-200", className)}>
       {tabs.map((tab) => {
         const active = tab.value === value;
         return (
