@@ -2,7 +2,7 @@ import passport from 'passport';
 import { Strategy as LocalStrategy } from 'passport-local';
 import { Strategy as GoogleStrategy } from 'passport-google-oauth20';
 import bcrypt from 'bcryptjs';
-import { recordMentorOnboarding } from '../observability/posthogOnboarding.js';
+import { recordOnboardingSignup } from '../observability/posthogOnboarding.js';
 import { prisma } from './database.js';
 import { createRegisteredUser } from '../services/AuthService.js';
 import { toFullSizeGooglePhoto } from '../utils/avatarUrl.js';
@@ -120,9 +120,7 @@ passport.use(
           role,
         });
 
-        if (user.role === 'MENTOR') {
-          await recordMentorOnboarding(user.id, 'mentor_signup_completed', { method: 'google' });
-        }
+        await recordOnboardingSignup(user.id, user.role, 'google');
         return done(null, user);
       } catch (error) {
         return done(error);

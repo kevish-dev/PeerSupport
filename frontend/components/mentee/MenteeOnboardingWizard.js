@@ -1,14 +1,14 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { User, Briefcase, GraduationCap, Upload, Award, ClipboardCheck, ChevronRight } from "lucide-react";
 import { menteeProfileApi } from "../../lib/api";
 import useAuthStore from "../../store/useAuthStore";
 
-const Card = ({ title, icon: Icon, children, shadowColor, titleSuffix }) => (
-  <div className="relative mb-6 rounded-xl border border-gray-300 bg-white" style={{ boxShadow: `4px 4px 0px 0px ${shadowColor}` }}> 
+const Card = ({ title, icon: Icon, children, shadowColor, titleSuffix, section }) => (
+  <div data-onboarding-section={section} className="relative mb-6 rounded-xl border border-gray-300 bg-white" style={{ boxShadow: `4px 4px 0px 0px ${shadowColor}` }}>
     <div className="flex items-center gap-2 border-b border-gray-300 bg-[#FDFBF9] px-5 py-4 rounded-t-[11px]">
       <Icon className="h-5 w-5 text-gray-500" />
       <h3 className="text-[16px] font-bold text-gray-500">
@@ -25,6 +25,20 @@ export default function MenteeOnboardingWizard({ existingProfile, onComplete }) 
   const router = useRouter();
   const { user } = useAuthStore();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const lastSignal = useRef(new Map());
+
+  const track = useCallback((event, section) => {
+    if (existingProfile) return;
+    const now = Date.now();
+    const key = `${event}:${section || ""}`;
+    if (now - (lastSignal.current.get(key) ?? -Infinity) < 60_000) return;
+    lastSignal.current.set(key, now);
+    void menteeProfileApi.trackOnboarding(event, section).catch(() => {});
+  }, [existingProfile]);
+
+  useEffect(() => {
+    if (user?.role === "MENTEE") track("started");
+  }, [track, user?.role]);
 
   const [form, setForm] = useState({
     name: existingProfile?.name || user?.name || "",
@@ -66,15 +80,18 @@ export default function MenteeOnboardingWizard({ existingProfile, onComplete }) 
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!form.name?.trim()) {
+      track("validation_failed", "basic_info");
       toast.error("Please enter your full name.");
       return;
     }
     const cleanNumber = form.contactNumber?.replace(/^\+91\s*/, '').replace(/\D/g, '');
     if (!cleanNumber || cleanNumber.length !== 10) {
+      track("validation_failed", "basic_info");
       toast.error("Please enter a valid 10-digit phone number.");
       return;
     }
     if (!form.dateOfBirth) {
+      track("validation_failed", "basic_info");
       toast.error("Please provide your date of birth.");
       return;
     }
@@ -82,10 +99,12 @@ export default function MenteeOnboardingWizard({ existingProfile, onComplete }) 
     for (let i = 0; i < form.education.length; i++) {
        const edu = form.education[i];
        if (!edu.institutionName?.trim() || !edu.fromYear || !edu.toYear || !edu.score) {
+          track("validation_failed", "education");
           toast.error(`Please fill all required fields in Education #${i + 1}.`);
           return;
        }
        if (Number(edu.fromYear) > Number(edu.toYear)) {
+          track("validation_failed", "education");
           toast.error(`From Year cannot be greater than To Year in Education #${i + 1}.`);
           return;
        }
@@ -135,6 +154,7 @@ export default function MenteeOnboardingWizard({ existingProfile, onComplete }) 
       toast.success("Profile saved successfully!");
       onComplete?.();
     } catch (err) {
+      track("submission_failed");
       toast.error(err?.response?.data?.message || "An error occurred");
     } finally {
       setIsSubmitting(false);
@@ -159,9 +179,12 @@ export default function MenteeOnboardingWizard({ existingProfile, onComplete }) 
         </p>
       </div>
 
-      <form onSubmit={handleSubmit} className="px-4">
+      <form onSubmit={handleSubmit} onInvalid={(event) => {
+        const section = event.target.closest("[data-onboarding-section]")?.dataset.onboardingSection;
+        if (section) track("validation_failed", section);
+      }} className="px-4">
         
-        <Card title="Basic Information" icon={User} shadowColor="#B388EB">
+        <Card title="Basic Information" icon={User} shadowColor="#B388EB" section="basic_info">
           <div className="space-y-4">
             <div>
               <label className="mb-1 block text-xs font-bold text-gray-500">Full Name <span className="text-red-500">*</span></label>
@@ -214,7 +237,7 @@ export default function MenteeOnboardingWizard({ existingProfile, onComplete }) 
           </div>
         </Card>
 
-        <Card title="Education Details" icon={GraduationCap} shadowColor="#44C2C9">
+        <Card title="Education Details" icon={GraduationCap} shadowColor="#44C2C9" section="education">
            <div className="space-y-4">
               {form.education.map((edu, idx) => (
                 <div key={idx} className="relative border border-gray-200 rounded-xl p-5 mb-4">
@@ -308,7 +331,7 @@ export default function MenteeOnboardingWizard({ existingProfile, onComplete }) 
           )}
         </Card>
 
-        <Card title="CAT Score" icon={ClipboardCheck} shadowColor="#45C89F">
+        <Card title="CAT Score" icon={ClipboardCheck} shadowColor="#45C89F" section="exam_scores">
           <div className="grid gap-4 sm:grid-cols-3">
              <div>
                 <label className="mb-1 block text-xs font-bold text-gray-500">LRDI Percentile</label>
@@ -343,7 +366,7 @@ export default function MenteeOnboardingWizard({ existingProfile, onComplete }) 
           </div>
         </Card>
 
-        <Card title="Other MBA Test Score" titleSuffix="(Optional)" icon={ClipboardCheck} shadowColor="#B388EB">
+        <Card title="Other MBA Test Score" titleSuffix="(Optional)" icon={ClipboardCheck} shadowColor="#B388EB" section="exam_scores">
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <label className="mb-1 block text-xs font-bold text-gray-500">Test Name (e.g. GMAT, XAT)</label>

@@ -1,6 +1,8 @@
 import { performance, monitorEventLoopDelay } from 'node:perf_hooks';
+import { randomUUID } from 'node:crypto';
 import { metric } from './prometheusText.js';
 import { queueApiError, startSystemErrorLogDelivery, systemErrorLogCounts } from './systemErrorLogs.js';
+import { isPostHogPerformanceEnabled, performanceDeliveryCounts, queuePerformanceEvent } from './posthogPerformance.js';
 
 const restMethods = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']);
 const routeGroups = new Set([
@@ -54,31 +56,44 @@ function routeName(path, template) {
   return `/api/${group}${template === '/' ? '' : template}`;
 }
 
-export function observeSystemApiRequest(req, res) {
+export function observeSystemApiRequest(req, res, metricsEnabled) {
+  const postHog = isPostHogPerformanceEnabled();
+  if (!metricsEnabled && !postHog) return;
   const path = req.path.replace(/\/+$/, '').toLowerCase() || '/';
   if (req.method === 'HEAD' || path === '/health' || path === '/ready') return;
-  if (/^\/(?:mentor|mentee)-profile\/(?:diagnostics|onboarding-events)$/.test(path)) return;
+  if (path === '/telemetry/web-vitals' || /^\/(?:mentor|mentee)-profile\/(?:diagnostics|onboarding-events)$/.test(path)) return;
   const started = performance.now();
   const method = restMethods.has(req.method) ? req.method : 'OTHER';
-  inFlight++;
+  const requestId = randomUUID();
+  res.setHeader('X-Request-Id', requestId);
+  if (metricsEnabled) inFlight++;
   res.once('finish', () => {
     const status = res.statusCode;
     const route = routeName(path, req.route?.path);
+    const durationSeconds = (performance.now() - started) / 1000;
+    const category = res.locals.experienceErrorType || (status >= 500 ? 'server_error' : 'client_error');
+    if (postHog && (status >= 500 || Math.random() < 0.1)) {
+      const role = req.user?.role;
+      const audience = role === 'MENTOR' || role === 'MENTEE' ? role.toLowerCase() : role ? 'staff' : 'public';
+      queuePerformanceEvent('platform_api_request', {
+        method, route, status, audience, duration_ms: Math.round(durationSeconds * 1000),
+        sample_rate: status >= 500 ? 1 : 0.1,
+        ...(status >= 400 ? { category, request_id: requestId } : {}),
+      }, status >= 500);
+    }
+
+    if (!metricsEnabled) return;
     const labels = `method="${method}",route="${route}"`;
     const statusLabels = `${labels},status="${status}"`;
     requestTotals.set(statusLabels, (requestTotals.get(statusLabels) || 0) + 1);
-    const durationSeconds = (performance.now() - started) / 1000;
     if (status >= 200 && status < 300) {
       if (!routeStats.has(labels)) routeStats.set(labels, histogram());
       observe(routeStats.get(labels), durationSeconds);
     } else if (status >= 400) {
-      queueApiError({
-        method, route, status, durationSeconds,
-        category: res.locals.experienceErrorType || (status >= 500 ? 'server_error' : 'client_error'),
-      });
+      queueApiError({ method, route, status, durationSeconds, category, requestId });
     }
   });
-  res.once('close', () => {
+  if (metricsEnabled) res.once('close', () => {
     inFlight--;
     if (!res.writableFinished) aborted++;
   });
@@ -109,6 +124,7 @@ export function systemRuntimeMetricLines(pool) {
   ]);
   eventLoop.reset();
   const logs = systemErrorLogCounts();
+  const postHog = performanceDeliveryCounts();
 
   return [
     ...metric('peersupport_system_http_requests_total', 'Completed API requests by HTTP method, route template and status.',
@@ -132,5 +148,8 @@ export function systemRuntimeMetricLines(pool) {
     ...metric('peersupport_system_error_logs_queued', 'Structured API error logs buffered for Loki.', [['', logs.queued]]),
     ...metric('peersupport_system_error_logs_total', 'Structured API error logs handled by the Loki sender.',
       [['{outcome="delivered"}', logs.delivered], ['{outcome="dropped"}', logs.dropped]], 'counter'),
+    ...metric('peersupport_posthog_performance_queued', 'Performance events buffered for PostHog Cloud.', [['', postHog.queued]]),
+    ...metric('peersupport_posthog_performance_delivery_total', 'Performance events handled by the PostHog sender.',
+      [['{outcome="delivered"}', postHog.delivered], ['{outcome="dropped"}', postHog.dropped]], 'counter'),
   ];
 }

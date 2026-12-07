@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
+import { useReportWebVitals } from "next/web-vitals";
 import { API_BASE_URL, API_TRANSPORT_FAILURE_EVENT } from "../../lib/api";
 import useAuthStore from "../../store/useAuthStore";
 
@@ -14,6 +15,43 @@ const menteeSurfaces = new Map([
   ["dashboard", "dashboard"], ["profile", "profile"], ["analytics", "analytics"], ["book", "checkout"],
   ["find-mentors", "discovery"], ["payments", "checkout"], ["sessions", "bookings"], ["support", "support"],
 ]);
+
+const vitalNames = new Set(["LCP", "INP", "CLS", "FCP", "TTFB"]);
+const discoveryPages = new Set(["find-mentors", "mentors", "explore-mentor", "cat-mentorship", "mba-mock-interviews"]);
+
+function vitalSurface(path) {
+  const [, group] = path.split("/");
+  if (!group) return "landing";
+  if (discoveryPages.has(group)) return "discovery";
+  if (group === "resources") return "article";
+  if (group === "mentee") return getSurface(path, "mentee") === "checkout" ? "checkout" : "mentee";
+  if (["auth", "onboarding", "mentor", "meeting", "admin"].includes(group)) return group;
+  return "other";
+}
+
+function WebVitals() {
+  const documentContext = useRef(null);
+  useEffect(() => {
+    documentContext.current = {
+      surface: vitalSurface(window.location.pathname),
+      device: window.matchMedia("(max-width: 767px)").matches ? "mobile" : "desktop",
+    };
+  }, []);
+
+  const report = useCallback(({ name, value }) => {
+    if (!documentContext.current || !vitalNames.has(name) || !Number.isFinite(value)) return;
+    void fetch(`${API_BASE_URL}/telemetry/web-vitals`, {
+      method: "POST",
+      credentials: "omit",
+      headers: { "Content-Type": "application/json" },
+      keepalive: true,
+      body: JSON.stringify({ ...documentContext.current, metric: name, value }),
+    }).catch(() => {});
+  }, []);
+
+  useReportWebVitals(report);
+  return null;
+}
 
 function getSurface(path, audience) {
   const [, group, page, detail, action] = path.split("/");
@@ -77,5 +115,5 @@ export default function UserExperienceTelemetry() {
     };
   }, [audience, surface]);
 
-  return null;
+  return process.env.NEXT_PUBLIC_POSTHOG_WEB_VITALS === "true" ? <WebVitals /> : null;
 }

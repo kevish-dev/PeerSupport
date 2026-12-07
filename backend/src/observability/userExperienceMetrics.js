@@ -1,6 +1,7 @@
 import { performance } from 'node:perf_hooks';
 import { z } from 'zod';
 import { metric } from './prometheusText.js';
+import { isPostHogPerformanceEnabled, queuePerformanceEvent } from './posthogPerformance.js';
 
 const mentorAreas = [
   'account', 'profile', 'profile_uploads', 'dashboard', 'analytics', 'mentee_records', 'services',
@@ -99,7 +100,7 @@ function mentorExperienceArea([, group, section, detail], identified) {
 }
 
 function menteeExperienceArea([, group, section, detail], identified, method) {
-  if (group === 'mentee-profile' && section === 'diagnostics') return null;
+  if (group === 'mentee-profile' && ['onboarding-events', 'diagnostics'].includes(section)) return null;
 
   const menteeArea = menteeRoutes.get(group);
   if (menteeArea) return menteeArea;
@@ -190,7 +191,9 @@ export function observeUserExperience(req, res) {
 }
 
 export function recordBrowserSignal(req, res) {
-  if (process.env.GRAFANA_METRICS_ENABLED !== 'true') return res.sendStatus(204);
+  const grafana = process.env.GRAFANA_METRICS_ENABLED === 'true';
+  const postHog = isPostHogPerformanceEnabled();
+  if (!grafana && !postHog) return res.sendStatus(204);
   const experience = experiences.get(req.user.role);
   const signal = experience?.browserSignal.safeParse(req.body);
   if (!signal?.success) return res.status(400).json({ message: 'Invalid browser diagnostics event' });
@@ -209,7 +212,8 @@ export function recordBrowserSignal(req, res) {
 
   const { surface, error_type: type } = signal.data;
   const counts = experience.browserCounts.get(surface);
-  counts.set(type, counts.get(type) + 1);
+  if (grafana) counts.set(type, counts.get(type) + 1);
+  if (postHog) queuePerformanceEvent('platform_browser_error', { audience: experience.name, surface, category: type });
   return res.sendStatus(204);
 }
 

@@ -1,9 +1,11 @@
 import { createHmac } from 'node:crypto';
 import { z } from 'zod';
 import { prisma } from '../config/database.js';
+import { postHogConfig, sendPostHogBatch } from './posthogCapture.js';
 
-const hosts = new Set(['https://us.i.posthog.com', 'https://eu.i.posthog.com']);
 const steps = z.enum(['basic_info', 'education', 'professional_background', 'expertise']);
+const menteeFields = z.enum(['basic_info', 'education', 'exam_scores']);
+const signup = z.object({ method: z.enum(['email', 'google', 'invitation', 'role_selection']) });
 const startSignal = z.object({ event: z.literal('started') }).strict();
 const stepSignal = z.object({
   event: z.literal('step_completed'),
@@ -12,8 +14,13 @@ const stepSignal = z.object({
 const validationSignal = z.object({ event: z.literal('validation_failed'), step: steps }).strict();
 const submissionSignal = z.object({ event: z.literal('submission_failed'), step: z.literal('expertise') }).strict();
 const signalSchema = z.union([startSignal, stepSignal, validationSignal, submissionSignal]);
+const menteeSignalSchema = z.union([
+  startSignal,
+  z.strictObject({ event: z.literal('validation_failed'), step: menteeFields }),
+  z.strictObject({ event: z.literal('submission_failed') }),
+]);
 const eventSchemas = {
-  mentor_signup_completed: z.object({ method: z.enum(['email', 'google', 'invitation', 'role_selection']) }),
+  mentor_signup_completed: signup,
   mentor_onboarding_started: z.object({}),
   mentor_onboarding_step_completed: z.object({ step: steps }),
   mentor_onboarding_validation_failed: z.object({ step: steps }),
@@ -24,20 +31,24 @@ const eventSchemas = {
   mentor_application_rejected: z.object({}),
   mentor_verification_call_updated: z.object({ status: z.enum(['scheduled', 'rescheduled', 'cancelled', 'completed', 'no_show']) }),
   mentor_booking_setup_ready: z.object({}),
+  mentee_signup_completed: signup,
+  mentee_onboarding_started: z.object({}),
+  mentee_onboarding_validation_failed: z.object({ step: menteeFields }),
+  mentee_onboarding_submission_failed: z.object({}),
+  mentee_profile_completed: z.object({}),
 };
 
 function config() {
-  const token = process.env.POSTHOG_PROJECT_TOKEN?.trim();
+  const capture = postHogConfig();
   const secret = process.env.POSTHOG_ONBOARDING_ID_SECRET;
-  const host = process.env.POSTHOG_HOST?.trim().replace(/\/$/, '') || 'https://us.i.posthog.com';
-  return token && secret?.length >= 32 && hosts.has(host) ? { token, secret, host } : null;
+  return capture && secret?.length >= 32 ? { ...capture, secret } : null;
 }
 
 export function isPostHogOnboardingEnabled() {
   return Boolean(config());
 }
 
-export async function recordMentorOnboarding(userId, event, properties = {}, occurrence = '') {
+async function recordOnboarding(role, userId, event, properties = {}, occurrence = '') {
   const settings = config();
   if (!settings) return;
 
@@ -46,26 +57,43 @@ export async function recordMentorOnboarding(userId, event, properties = {}, occ
     await prisma.mentorOnboardingEvent.createMany({
       data: [{
         eventKey: hash(['event', userId, event, occurrence]),
-        distinctId: hash(['mentor', userId]),
+        distinctId: hash([role, userId]),
         event,
         properties: eventSchemas[event].parse(properties),
       }],
       skipDuplicates: true,
     });
   } catch {
-    console.error('[Mentor onboarding] Could not queue analytics event', event);
+    console.error('[PostHog onboarding] Could not queue analytics event', event);
   }
 }
 
-export async function recordWizardSignal(req, res) {
-  const signal = signalSchema.safeParse(req.body);
-  if (!signal.success) return res.status(400).json({ message: 'Invalid mentor onboarding event' });
+export function recordMentorOnboarding(userId, event, properties, occurrence) {
+  return recordOnboarding('mentor', userId, event, properties, occurrence);
+}
 
-  const { event, step } = signal.data;
-  const bucket = Math.floor(Date.now() / (5 * 60 * 1000));
-  const occurrence = event.endsWith('_failed') ? `${step}:${bucket}` : step;
-  await recordMentorOnboarding(req.user.id, `mentor_onboarding_${event}`, step ? { step } : {}, occurrence);
-  return res.sendStatus(204);
+export function recordMenteeProfileCompleted(userId) {
+  return recordOnboarding('mentee', userId, 'mentee_profile_completed');
+}
+
+export function recordOnboardingSignup(userId, role, method) {
+  if (role !== 'MENTOR' && role !== 'MENTEE') return;
+  const audience = role.toLowerCase();
+  return recordOnboarding(audience, userId, `${audience}_signup_completed`, { method });
+}
+
+export function recordWizardSignal(role) {
+  const schema = role === 'mentor' ? signalSchema : menteeSignalSchema;
+  return async (req, res) => {
+    const signal = schema.safeParse(req.body);
+    if (!signal.success) return res.status(400).json({ message: `Invalid ${role} onboarding event` });
+
+    const { event, step } = signal.data;
+    const bucket = Math.floor(Date.now() / (5 * 60 * 1000));
+    const occurrence = event.endsWith('_failed') ? `${step || ''}:${bucket}` : step;
+    await recordOnboarding(role, req.user.id, `${role}_onboarding_${event}`, step ? { step } : {}, occurrence);
+    return res.sendStatus(204);
+  };
 }
 
 export async function recordVerificationCall(call, status = call.status.toLowerCase()) {
@@ -83,7 +111,7 @@ export async function recordVerificationCall(call, status = call.status.toLowerC
 
 let delivering = false;
 
-export async function deliverMentorOnboardingEvents() {
+export async function deliverOnboardingEvents() {
   const settings = config();
   if (!settings || delivering) return;
   delivering = true;
@@ -105,29 +133,15 @@ export async function deliverMentorOnboardingEvents() {
     `;
     if (events.length === 0) return;
 
-    const response = await fetch(`${settings.host}/batch/`, {
-      method: 'POST',
-      redirect: 'error',
-      headers: { 'Content-Type': 'application/json' },
-      signal: AbortSignal.timeout(8000),
-      body: JSON.stringify({
-        api_key: settings.token,
-        batch: events.map(({ id, event, distinctId, properties, createdAt }) => ({
-          uuid: id,
-          event,
-          timestamp: createdAt.toISOString(),
-          distinct_id: distinctId,
-          properties: {
-            ...properties,
-            $process_person_profile: false,
-            $geoip_disable: true,
-          },
-        })),
-      }),
-    });
-    if (response.body) await response.body.cancel();
-    if (!response.ok) {
-      console.error('[Mentor onboarding] PostHog did not accept the batch', response.status);
+    const accepted = await sendPostHogBatch(settings, events.map(({ id, event, distinctId, properties, createdAt }) => ({
+      uuid: id,
+      event,
+      timestamp: createdAt.toISOString(),
+      distinct_id: distinctId,
+      properties,
+    })));
+    if (!accepted) {
+      console.error('[PostHog onboarding] PostHog did not accept the batch, will retry');
       return;
     }
 
@@ -136,7 +150,7 @@ export async function deliverMentorOnboardingEvents() {
       data: { deliveredAt: new Date() },
     });
   } catch {
-    console.error('[Mentor onboarding] PostHog delivery failed, will retry');
+    console.error('[PostHog onboarding] PostHog delivery failed, will retry');
   } finally {
     delivering = false;
   }

@@ -80,9 +80,10 @@ export function trackBookingSetupAfterSuccess(req, res, next) {
 }
 
 export function countApiResponses(req, res, next) {
-  if (metricsEnabled()) {
+  const enabled = metricsEnabled();
+  observeSystemApiRequest(req, res, enabled);
+  if (enabled) {
     observeUserExperience(req, res);
-    observeSystemApiRequest(req, res);
     res.once('finish', () => {
       const statusClass = `${Math.floor(res.statusCode / 100)}xx`;
       if (statusClass in httpResponses) httpResponses[statusClass]++;
@@ -143,7 +144,7 @@ async function mentorSnapshotMetricLines() {
     ...metric('peersupport_mentor_verification_calls', 'Verification calls by current status for active mentors.',
       callStatuses.map((status) => [`{status="${status}"}`, snapshot.calls?.[status] ?? 0])),
     ...metric('peersupport_mentor_verification_calls_overdue', 'Scheduled verification calls past their end time.', [['', snapshot.callsOverdue]]),
-    ...metric('peersupport_posthog_onboarding_queue_depth', 'Mentor onboarding events awaiting PostHog delivery.', [['', snapshot.queueDepth]]),
+    ...metric('peersupport_posthog_onboarding_queue_depth', 'Mentor and mentee onboarding events awaiting PostHog delivery.', [['', snapshot.queueDepth]]),
     ...metric('peersupport_posthog_onboarding_oldest_event_seconds', 'Age of the oldest undelivered event in seconds.', [['', snapshot.queueAge]]),
     ...metric('peersupport_mentor_upcoming_sessions', 'Confirmed mentor sessions starting in the next seven days.', [['', snapshot.upcomingSessions]]),
     ...metric('peersupport_mentor_sessions_ended_last_24h', 'Sessions ending in the past 24 hours by current terminal session status.',

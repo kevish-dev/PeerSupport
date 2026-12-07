@@ -1,4 +1,5 @@
 import { prisma } from '../config/database.js';
+import { recordMenteeProfileCompleted } from '../observability/posthogOnboarding.js';
 import { destroyAsset, isSameCloudinaryAsset } from '../config/cloudinary.js';
 import {
   createMenteeProfileSchema,
@@ -98,6 +99,7 @@ class MenteeProfileService {
       if (profilePhotoUrl) createdProfile.user.profilePicture = profilePhotoUrl;
     }
 
+    await recordMenteeProfileCompleted(userId);
     return mapProfile(createdProfile);
   }
 

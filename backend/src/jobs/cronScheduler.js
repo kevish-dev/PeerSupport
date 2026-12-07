@@ -1,5 +1,6 @@
 import { runCashfreeWorker } from '../services/cashfree/worker.js';
-import { deliverMentorOnboardingEvents } from '../observability/posthogOnboarding.js';
+import { deliverOnboardingEvents } from '../observability/posthogOnboarding.js';
+import { deliverPerformanceEvents } from '../observability/posthogPerformance.js';
 /**
  * Cron Scheduler
  *
@@ -65,7 +66,8 @@ class CronScheduler {
     const reconcileCashfree = () => runCashfreeWorker()
       .catch((error) => console.error('[Cron] Cashfree reconciliation error:', error.code || error.statusCode || 'failed'));
     this._timers.push(setInterval(reconcileCashfree, 30_000));
-    this._timers.push(setInterval(deliverMentorOnboardingEvents, 30_000));
+    this._timers.push(setInterval(deliverOnboardingEvents, 30_000));
+    this._timers.push(setInterval(deliverPerformanceEvents, 10_000));
     void reconcileCashfree();
     void this._runOperations();
 

@@ -11,7 +11,7 @@ import { recordBrowserSignal } from '../observability/userExperienceMetrics.js';
 const router = Router();
 
 router.use(authenticateJWT, authorizeRoles('MENTOR'));
-router.post('/onboarding-events', recordWizardSignal);
+router.post('/onboarding-events', recordWizardSignal('mentor'));
 router.post('/diagnostics', recordBrowserSignal);
 
 router.get('/', mentorProfileController.getMyProfile);

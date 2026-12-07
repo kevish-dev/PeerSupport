@@ -19,7 +19,7 @@ async function parseResponse(response) {
 }
 
 async function apiRequest(path, options = {}) {
-  const { method = "GET", body, headers = {}, cache, signal } = options;
+  const { method = "GET", body, headers = {}, cache, signal, keepalive } = options;
   const isFormData = typeof FormData !== "undefined" && body instanceof FormData;
 
   const requestHeaders = isFormData
@@ -37,6 +37,7 @@ async function apiRequest(path, options = {}) {
       credentials: "include",
       cache,
       signal,
+      keepalive,
       headers: requestHeaders,
       body: requestBody,
     });
@@ -57,6 +58,7 @@ async function apiRequest(path, options = {}) {
     const requestError = new Error(errorMessage);
     requestError.status = response.status;
     requestError.payload = payload;
+    requestError.requestId = response.headers.get("X-Request-Id");
     throw requestError;
   }
 
@@ -104,6 +106,9 @@ export const authApi = {
 };
 
 export const menteeProfileApi = {
+  trackOnboarding(event, step) {
+    return apiRequest("/mentee-profile/onboarding-events", { method: "POST", body: { event, step }, keepalive: true });
+  },
   getMine() {
     return apiRequest('/mentee-profile');
   },

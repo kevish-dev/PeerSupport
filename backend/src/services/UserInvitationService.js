@@ -1,4 +1,4 @@
-import { recordMentorOnboarding } from '../observability/posthogOnboarding.js';
+import { recordOnboardingSignup } from '../observability/posthogOnboarding.js';
 import { createHash, randomBytes } from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import { prisma } from '../config/database.js';
@@ -55,7 +55,5 @@ export async function acceptInvitation(token, password) {
     await emailService.sendWelcomeEmail(updated, tx);
     return updated.role;
   });
-  if (activatedRole === 'MENTOR') {
-    await recordMentorOnboarding(candidate.userId, 'mentor_signup_completed', { method: 'invitation' });
-  }
+  await recordOnboardingSignup(candidate.userId, activatedRole, 'invitation');
 }

@@ -7,7 +7,7 @@ let sending = false;
 let timer;
 let lastTimestamp = 0n;
 
-export function queueApiError({ method, route, status, durationSeconds, category }) {
+export function queueApiError({ method, route, status, durationSeconds, category, requestId }) {
   if (queue.length >= capacity) {
     dropped++;
     return;
@@ -18,7 +18,7 @@ export function queueApiError({ method, route, status, durationSeconds, category
   queue.push({
     level: status >= 500 ? 'error' : 'warn',
     entry: [lastTimestamp.toString(), JSON.stringify({
-      method, route, status, category, duration_ms: Math.round(durationSeconds * 1000),
+      method, route, status, category, request_id: requestId, duration_ms: Math.round(durationSeconds * 1000),
     })],
   });
 }
