@@ -3,7 +3,7 @@
 import { useMaintenanceStore } from "../../../store/useMaintenanceStore";
 import { useState, useEffect } from "react";
 import { v2Api, authApi } from "../../../lib/api";
-import { checkoutRequestKey, openCashfreeCheckout } from "../../../lib/cashfreeCheckout";
+import { checkoutMobileNumber, checkoutRequestKey, openCashfreeCheckout } from "../../../lib/cashfreeCheckout";
 import { toast } from "sonner";
 import BookingExtras from "../BookingExtras";
 import {
@@ -159,8 +159,7 @@ function Step2({ form, setForm, service, date, slot }) {
             type="tel"
             value={form.menteePhone}
             onChange={(e) => setForm({ ...form, menteePhone: e.target.value.replace(/[^0-9+\s-]/g, "") })}
-            maxLength={10}
-            minLength={10}
+            maxLength={17}
             placeholder="+91 XXXXX XXXXX"
             className="w-full rounded-xl border-2 border-gray-200 bg-white pl-10 pr-4 py-3 text-sm focus:border-[#5061E4] focus:outline-none transition-colors"
           />
@@ -280,8 +279,8 @@ export default function BookingWizard({ mentor, service, date, slot, onBack }) {
       }
     }
     if (step === 2) {
-      if (!form.menteePhone || form.menteePhone.replace(/[\s-+]/g, "").length < 10) {
-        toast.error("Please enter a valid phone number");
+      if (!checkoutMobileNumber(form.menteePhone)) {
+        toast.error("Enter a valid 10-digit Indian mobile number for checkout.");
         return false;
       }
     }
@@ -298,6 +297,11 @@ export default function BookingWizard({ mentor, service, date, slot, onBack }) {
       toast.error("Please agree to the terms and conditions");
       return;
     }
+    const phone = checkoutMobileNumber(form.menteePhone);
+    if (!phone) {
+      toast.error("Enter a valid 10-digit Indian mobile number for checkout.");
+      return;
+    }
     setLoading(true);
     try {
       const res = await v2Api.createBooking({
@@ -308,7 +312,7 @@ export default function BookingWizard({ mentor, service, date, slot, onBack }) {
         endTime: slot.endTime,
         discussionTopic: form.discussionTopic,
         specificQuestions: form.specificQuestions || undefined,
-        menteePhone: form.menteePhone,
+        menteePhone: phone,
         menteeEmail: form.menteeEmail,
         purposeOfCall: form.discussionTopic,
         sharedDocumentIds: extras.sharedDocumentIds?.length ? extras.sharedDocumentIds : undefined,

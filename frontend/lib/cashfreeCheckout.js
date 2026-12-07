@@ -34,6 +34,12 @@ export function checkoutRequestKey(...bookingDetails) {
   return id;
 }
 
+export function checkoutMobileNumber(value) {
+  const digits = value.replace(/[\s()+-]/g, "");
+  const number = digits.length === 12 && digits.startsWith("91") ? digits.slice(2) : digits;
+  return /^[6-9]\d{9}$/.test(number) ? number : null;
+}
+
 export async function openCashfreeCheckout(order) {
   if (!order?.bookingId) throw new Error("Checkout could not be started");
   if (order.status === "PAID") {

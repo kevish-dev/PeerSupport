@@ -25,7 +25,7 @@ export async function beginCashfreeCheckout(bookingData, merchantPrice, supplied
   const requestId = suppliedKey || randomUUID();
   const customerPhone = String(bookingData.menteePhone || '').replace(/[\s()+-]/g, '');
   const phone = customerPhone.length === 12 && customerPhone.startsWith('91') ? customerPhone.slice(2) : customerPhone;
-  if (!/^\d{10}$/.test(phone)) throw serviceError(400, 'Enter a valid 10-digit customer phone number');
+  if (!/^[6-9]\d{9}$/.test(phone)) throw serviceError(400, 'Enter a valid 10-digit Indian mobile number for checkout.');
   const amountMinor = toMinor(merchantPrice);
   if (!Number.isSafeInteger(amountMinor) || amountMinor < 100 || amountMinor > 2147483647) {
     throw serviceError(400, 'This service price is unavailable for checkout');
@@ -120,7 +120,13 @@ async function openCheckoutOrder(booking) {
       },
     });
   } catch (error) {
-    if (!error.providerHttpStatus || error.providerHttpStatus >= 500) throw error;
+    if (error.providerHttpStatus !== 409 && error.providerCode !== 'order_already_exists') {
+      const code = typeof error.providerCode === 'string' && /^[a-z][a-z0-9_.-]{0,63}$/i.test(error.providerCode)
+        ? error.providerCode
+        : 'unknown';
+      console.warn('[Cashfree] Order creation failed', { requestId, status: error.providerHttpStatus, code });
+      throw error;
+    }
     order = await cashfreeRequest('pg', orderPath(payment.providerOrderId));
   }
   assertOrderMatches(order, payment);
