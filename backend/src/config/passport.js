@@ -8,6 +8,7 @@ import emailService from '../services/EmailService.js';
 import { toFullSizeGooglePhoto } from '../utils/avatarUrl.js';
 import { getMaintenanceStatus } from '../services/MaintenanceService.js';
 import { shouldAutoApproveNewMentor } from '../services/MentorApprovalSettingsService.js';
+import { readGoogleAuthFlow } from '../utils/googleAuthFlow.js';
 
 // Serialize user for session
 passport.serializeUser((user, done) => {
@@ -74,19 +75,7 @@ passport.use(
     },
     async (req, accessToken, refreshToken, profile, done) => {
       try {
-        let mode = 'login';
-        let role = 'MENTEE';
-        
-        if (req.query.state) {
-          try {
-            const decodedState = Buffer.from(req.query.state, 'base64').toString('utf8');
-            const stateObj = JSON.parse(decodedState);
-            mode = stateObj.mode || 'login';
-            role = stateObj.role === 'MENTOR' ? 'MENTOR' : 'MENTEE';
-          } catch (e) {
-            console.error('Failed to parse state:', e);
-          }
-        }
+        const { mode, role } = readGoogleAuthFlow(req.query.state);
 
         // Check if user already exists
         let user = await prisma.user.findUnique({
@@ -102,7 +91,16 @@ passport.use(
           return done(null, user);
         }
 
-        // If trying to log in but account doesn't exist, block registration
+        const googleEmail = profile.emails?.find(({ verified }) => verified === true)?.value?.trim().toLowerCase();
+        if (!googleEmail) return done(null, false, { message: 'google_email_unverified' });
+
+        const emailExists = await prisma.user.findUnique({ where: { email: googleEmail } });
+        if (emailExists) {
+          const message = emailExists.deletedAt || !emailExists.isActive ? 'account_inactive' : 'email_exists';
+          return done(null, false, { message });
+        }
+
+        // Account creation requires the explicit sign-up flow.
         if (mode !== 'register') {
           return done(null, false, {
             message: 'account_not_found',
@@ -113,25 +111,14 @@ passport.use(
           return done(null, false, { message: 'maintenance' });
         }
 
-        // Check if email already exists with local provider
-        const emailExists = await prisma.user.findUnique({
-          where: { email: profile.emails[0].value },
-        });
-
-        if (emailExists) {
-          return done(null, false, { 
-            message: 'email_exists' 
-          });
-        }
-
         // Create new user
         user = await prisma.user.create({
           data: {
-            email: profile.emails[0].value,
-            name: profile.displayName,
+            email: googleEmail,
+            name: profile.displayName || googleEmail.split('@')[0],
             googleId: profile.id,
             provider: 'GOOGLE',
-            profilePicture: toFullSizeGooglePhoto(profile.photos[0]?.value),
+            profilePicture: toFullSizeGooglePhoto(profile.photos?.[0]?.value),
             isVerified: true, // Google accounts are verified
             role,
             autoApproveMentorProfile: await shouldAutoApproveNewMentor(role),

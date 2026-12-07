@@ -17,6 +17,17 @@ const defaultForm = {
   role: "MENTEE",
 };
 
+const googleAuthErrors = {
+  account_not_found: "No PeerSupport account is linked to this Google account. Please sign up first.",
+  account_inactive: "Your PeerSupport account is inactive. Contact support if you need access.",
+  email_exists: "This email already has a PeerSupport account. Sign in with your original method.",
+  google_email_unverified: "Google did not provide a verified email. Verify your Google email and try again.",
+  google_cancelled: "Google sign-in was cancelled. You can try again whenever you're ready.",
+  maintenance: "New accounts are temporarily paused for maintenance. Please try again later.",
+  authentication_failed: "Google sign-in could not be completed. Please try again.",
+  server_error: "Google sign-in is temporarily unavailable. Please try again.",
+};
+
 const getPostAuthRoute = (user, fallbackRoute) => {
   if (!user) return fallbackRoute;
   if (!isStaff(user.role) && !user.onboardingCompleted) return "/onboarding";
@@ -47,28 +58,24 @@ export default function AuthPanel({ initialMode = "login", initialRole = "MENTEE
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const router = useRouter();
-  const searchParams = useSearchParams();
+  const authError = useSearchParams().get("error");
 
   useEffect(() => {
-    const errorParam = searchParams.get("error");
-    if (errorParam) {
-      if (errorParam === "account_not_found") {
-        toast.error("Account does not exist. Please sign up first.");
-      } else if (errorParam === "email_exists") {
-        toast.error("Email already registered with another provider.");
-      } else if (errorParam === "authentication_failed") {
-        toast.error("Authentication failed. Please try again.");
-      } else {
-        toast.error("An error occurred during authentication.");
-      }
+    if (!authError) return;
 
-      // Clean up search params to avoid showing the toast again on page reload
-      const params = new URLSearchParams(window.location.search);
-      params.delete("error");
-      const newRelativePathQuery = window.location.pathname + (params.toString() ? `?${params.toString()}` : "");
-      window.history.replaceState(null, "", newRelativePathQuery);
-    }
-  }, [searchParams]);
+    // Wait until the global toaster has subscribed after the OAuth page load.
+    const frame = window.requestAnimationFrame(() => {
+      const message = Object.hasOwn(googleAuthErrors, authError)
+        ? googleAuthErrors[authError]
+        : googleAuthErrors.authentication_failed;
+      toast.error(message, { id: "google-auth-error" });
+
+      const url = new URL(window.location.href);
+      url.searchParams.delete("error");
+      window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [authError]);
 
   const {
     user,

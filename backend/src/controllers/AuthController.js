@@ -6,6 +6,7 @@ import { ApiError } from "../utils/apiError.js";
 import { prisma as database } from "../config/database.js";
 import { STAFF_ROLES } from "../utils/staffRoles.js";
 import { recordStaffAudit } from "../services/StaffAuditService.js";
+import { googleAuthFailureUrl } from "../utils/googleAuthFlow.js";
 
 const auditStaffLogin = (user, method) => {
   if (!STAFF_ROLES.includes(user.role)) return;
@@ -153,14 +154,14 @@ class AuthController {
   // Google OAuth Callback Handler
   async googleCallback(req, res) {
     try {
-      const frontendUrl =
-        process.env.FRONTEND_URL ||
-        `http://localhost:${process.env.PORT || 5000}`;
-
       if (!req.user) {
-        return res.redirect(`${frontendUrl}/login?error=authentication_failed`);
+        return res.redirect(googleAuthFailureUrl(req.query.state, "authentication_failed"));
       }
 
+      const frontendUrl = process.env.FRONTEND_URL || "http://localhost:3000";
+      const path = await authService.getPostAuthRedirectPath(req.user.id);
+      const destination = new URL(path, frontendUrl);
+      destination.searchParams.set("success", "true");
       await auditStaffLogin(req.user, "google");
 
       // Generate JWT token with full stateless profile
@@ -175,17 +176,10 @@ class AuthController {
         maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
       });
 
-      const postAuthRedirectPath = await authService.getPostAuthRedirectPath(
-        req.user.id,
-      );
-
-      // Redirect to frontend without token in URL
-      res.redirect(`${frontendUrl}${postAuthRedirectPath}?success=true`);
-    } catch (error) {
-      const frontendUrl =
-        process.env.FRONTEND_URL ||
-        `http://localhost:${process.env.PORT || 5000}`;
-      res.redirect(`${frontendUrl}/?error=server_error`);
+      return res.redirect(destination.toString());
+    } catch {
+      console.error("[Google auth] Could not establish session");
+      return res.redirect(googleAuthFailureUrl(req.query.state, "server_error"));
     }
   }
 

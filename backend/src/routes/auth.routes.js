@@ -4,8 +4,12 @@ import authController from '../controllers/AuthController.js';
 import operations from '../controllers/OperationsController.js';
 import { authenticateJWT } from '../middleware/auth.js';
 import { auditStaffAction } from '../middleware/staffAudit.js';
+import { googleAuthFailureUrl, normalizeGoogleAuthFlow } from '../utils/googleAuthFlow.js';
 
 const router = express.Router();
+const googleAccountErrors = new Set([
+  'account_inactive', 'account_not_found', 'email_exists', 'google_email_unverified', 'maintenance',
+]);
 
 router.get('/me', authenticateJWT, authController.getMe);
 
@@ -19,10 +23,9 @@ router.post('/select-role', authenticateJWT, authController.selectRole);
 router.get(
   '/google',
   (req, res, next) => {
-    const mode = req.query.mode || 'login';
-    const role = req.query.role || 'MENTEE';
-    const stateObj = { mode, role };
-    const state = Buffer.from(JSON.stringify(stateObj)).toString('base64');
+    const flow = normalizeGoogleAuthFlow(req.query.mode, req.query.role);
+    const state = Buffer.from(JSON.stringify(flow)).toString('base64url');
+    res.set('Cache-Control', 'no-store');
     passport.authenticate('google', {
       scope: ['profile', 'email'],
       state: state,
@@ -33,14 +36,19 @@ router.get(
 router.get(
   '/google/callback',
   (req, res, next) => {
+    res.set('Cache-Control', 'no-store');
+    const fail = (code) => res.redirect(googleAuthFailureUrl(req.query.state, code));
+    if (req.query.error === 'access_denied') return fail('google_cancelled');
+    if (typeof req.query.code !== 'string' || !req.query.code) return fail('authentication_failed');
+
     passport.authenticate('google', { session: false }, (err, user, info) => {
-      const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:3000';
       if (err) {
-        return res.redirect(`${frontendUrl}/auth?mode=login&error=server_error`);
+        console.error('[Google auth] Callback failed');
+        return fail('server_error');
       }
       if (!user) {
-        const errorMsg = info?.message || 'authentication_failed';
-        return res.redirect(`${frontendUrl}/auth?mode=login&error=${errorMsg}`);
+        const code = googleAccountErrors.has(info?.message) ? info.message : 'authentication_failed';
+        return fail(code);
       }
       req.user = user;
       next();
