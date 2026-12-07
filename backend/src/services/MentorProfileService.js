@@ -1,3 +1,4 @@
+import { recordMentorOnboarding } from '../observability/posthogOnboarding.js';
 import { notifyMentorIndex } from './SearchIndexService.js';
 import { prisma } from '../config/database.js';
 import emailService from './EmailService.js';
@@ -170,6 +171,7 @@ class MentorProfileService {
           ...restData,
           pgCollegeProfile: pgProfile,
           mentoringQA,
+          onboardingSubmittedAt: new Date(),
           isVerified: user.autoApproveMentorProfile,
           approvalStatus: user.autoApproveMentorProfile ? 'APPROVED' : 'PENDING',
         },
@@ -181,7 +183,12 @@ class MentorProfileService {
       return profile;
     });
 
+    await recordMentorOnboarding(userId, 'mentor_onboarding_step_completed', { step: 'expertise' }, 'expertise');
+    await recordMentorOnboarding(userId, 'mentor_application_submitted');
     if (createdProfile.isVerified) {
+      await recordMentorOnboarding(
+        userId, 'mentor_application_approved', { method: 'automatic' }, createdProfile.onboardingSubmittedAt.toISOString(),
+      );
       await emailService.sendMentorApprovedEmail({
         name: createdProfile.user.name,
         email: createdProfile.user.email,
@@ -230,11 +237,22 @@ class MentorProfileService {
           ...(pgProfile !== undefined ? { pgCollegeProfile: pgProfile } : {}),
           ...(mentoringQA !== undefined ? { mentoringQA } : {}),
           collegeDocumentUrl: nextCollegeDocumentUrl,
-          ...(mustResubmit ? { approvalStatus: 'PENDING', isVerified: false, adminReviewNotes: null, reviewedAt: null } : {}),
+          ...(mustResubmit ? {
+            approvalStatus: 'PENDING',
+            isVerified: false,
+            adminReviewNotes: null,
+            reviewedAt: null,
+            onboardingSubmittedAt: new Date(),
+          } : {}),
         },
         include: profileInclude,
       });
     });
+
+    if (mustResubmit) {
+      await recordMentorOnboarding(userId, 'mentor_onboarding_step_completed', { step: 'expertise' }, 'expertise');
+      await recordMentorOnboarding(userId, 'mentor_application_resubmitted', {}, updatedProfile.onboardingSubmittedAt.toISOString());
+    }
 
     if (
       profilePhotoUrl
@@ -341,6 +359,15 @@ class MentorProfileService {
       },
       include: profileInclude,
     });
+
+    if (existingProfile.approvalStatus !== updatedProfile.approvalStatus) {
+      const submittedAt = updatedProfile.onboardingSubmittedAt ?? updatedProfile.createdAt;
+      if (updatedProfile.approvalStatus === 'APPROVED') {
+        await recordMentorOnboarding(updatedProfile.userId, 'mentor_application_approved', { method: 'manual' }, submittedAt.toISOString());
+      } else if (updatedProfile.approvalStatus === 'REJECTED') {
+        await recordMentorOnboarding(updatedProfile.userId, 'mentor_application_rejected', {}, submittedAt.toISOString());
+      }
+    }
 
     // Fire-and-forget; skip if the mentor was already approved (re-saved notes).
     if (parsedData.approvalStatus === 'APPROVED' && existingProfile.approvalStatus !== 'APPROVED') {

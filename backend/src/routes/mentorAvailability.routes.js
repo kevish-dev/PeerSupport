@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import availabilityController from '../controllers/AvailabilityController.js';
 import { authenticateJWT, authorizeRoles, requireApprovedMentor } from '../middleware/auth.js';
+import { trackBookingSetupAfterSuccess } from '../observability/mentorOnboardingMetrics.js';
 
 const router = Router();
 
@@ -11,7 +12,7 @@ router.use(authenticateJWT, authorizeRoles('MENTOR'), requireApprovedMentor);
 router.get('/', availabilityController.getMyAvailability);
 
 // PUT  /api/mentor-availability — bulk upsert availability windows
-router.put('/', availabilityController.upsertAvailability);
+router.put('/', trackBookingSetupAfterSuccess, availabilityController.upsertAvailability);
 
 // DELETE /api/mentor-availability/date/:date — delete all availability for a date
 router.delete('/date/:date', availabilityController.deleteDate);

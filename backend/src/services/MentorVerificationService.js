@@ -8,6 +8,7 @@
  * sends calendar invites automatically through Google Calendar API.
  */
 
+import { recordVerificationCall } from '../observability/posthogOnboarding.js';
 import { prisma } from '../config/database.js';
 import googleCalendarService from './GoogleCalendarService.js';
 
@@ -200,6 +201,7 @@ class MentorVerificationService {
       include: callInclude,
     });
 
+    await recordVerificationCall(call);
     return this._mapCall(call);
   }
 
@@ -323,6 +325,7 @@ class MentorVerificationService {
       }),
     ]);
 
+    await recordVerificationCall(newCall, 'rescheduled');
     return this._mapCall(newCall);
   }
 
@@ -357,6 +360,7 @@ class MentorVerificationService {
       include: callInclude,
     });
 
+    await recordVerificationCall(updated);
     return this._mapCall(updated);
   }
 
@@ -382,6 +386,7 @@ class MentorVerificationService {
       include: callInclude,
     });
 
+    await recordVerificationCall(updated);
     return this._mapCall(updated);
   }
 
@@ -407,6 +412,7 @@ class MentorVerificationService {
       include: callInclude,
     });
 
+    await recordVerificationCall(updated);
     return this._mapCall(updated);
   }
 

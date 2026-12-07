@@ -1,3 +1,4 @@
+import { recordMentorOnboarding } from '../observability/posthogOnboarding.js';
 import { createHash, randomBytes } from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import { prisma } from '../config/database.js';
@@ -38,16 +39,21 @@ export async function acceptInvitation(token, password) {
   if (!candidate || candidate.expiresAt <= new Date()) throw operationError(400, 'This invitation is invalid or has expired');
   const passwordHash = await bcrypt.hash(password, 12);
 
-  await prisma.$transaction(async (tx) => {
+  const activatedRole = await prisma.$transaction(async (tx) => {
     // Use the same lock order as account edits, which update User before UserInvitation.
-    const updated = await tx.user.updateMany({
+    const [updated] = await tx.user.updateManyAndReturn({
       where: {
         id: candidate.userId, provider: 'LOCAL', password: null, isActive: true, deletedAt: null,
       },
       data: { password: passwordHash, isVerified: true },
+      select: { role: true },
     });
-    if (!updated.count) throw operationError(400, 'This invitation is invalid or has expired');
+    if (!updated) throw operationError(400, 'This invitation is invalid or has expired');
     const consumed = await tx.userInvitation.deleteMany({ where: { tokenHash, expiresAt: { gt: new Date() } } });
     if (!consumed.count) throw operationError(400, 'This invitation is invalid or has expired');
+    return updated.role;
   });
+  if (activatedRole === 'MENTOR') {
+    await recordMentorOnboarding(candidate.userId, 'mentor_signup_completed', { method: 'invitation' });
+  }
 }

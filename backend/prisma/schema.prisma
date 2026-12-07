@@ -238,6 +238,7 @@ model MentorProfile {
 
   adminReviewNotes String?
   reviewedAt       DateTime?
+  onboardingSubmittedAt DateTime?
 
   isVerified Boolean @default(false)
 
@@ -993,6 +994,20 @@ model SupportTicket {
   @@index([userId])
   @@index([status])
   @@index([assigneeId])
+}
+
+model MentorOnboardingEvent {
+  id            String    @id @default(uuid())
+  eventKey      String    @unique
+  distinctId    String
+  event         String
+  properties    Json
+  createdAt     DateTime  @default(now())
+  nextAttemptAt DateTime  @default(now())
+  attempts      Int       @default(0)
+  deliveredAt   DateTime?
+
+  @@index([deliveredAt, nextAttemptAt])
 }
 
 model UserInvitation {

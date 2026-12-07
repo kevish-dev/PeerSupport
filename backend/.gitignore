@@ -40,6 +40,8 @@ prisma/migrations/*
 !prisma/migrations/20261206002000_staff_action_audit/migration.sql
 !prisma/migrations/20261206003000_cashfree_payments/
 !prisma/migrations/20261206003000_cashfree_payments/migration.sql
+!prisma/migrations/20261207001000_mentor_onboarding_observability/
+!prisma/migrations/20261207001000_mentor_onboarding_observability/migration.sql
 
 # Build
 dist/

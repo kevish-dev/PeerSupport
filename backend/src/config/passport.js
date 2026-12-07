@@ -2,6 +2,7 @@ import passport from 'passport';
 import { Strategy as LocalStrategy } from 'passport-local';
 import { Strategy as GoogleStrategy } from 'passport-google-oauth20';
 import bcrypt from 'bcryptjs';
+import { recordMentorOnboarding } from '../observability/posthogOnboarding.js';
 import { prisma } from './database.js';
 import emailService from '../services/EmailService.js';
 import { toFullSizeGooglePhoto } from '../utils/avatarUrl.js';
@@ -141,6 +142,9 @@ passport.use(
           },
         });
 
+        if (user.role === 'MENTOR') {
+          await recordMentorOnboarding(user.id, 'mentor_signup_completed', { method: 'google' });
+        }
         // Fire-and-forget welcome email for new Google signups
         emailService.sendWelcomeEmail({
           name: user.name,

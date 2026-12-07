@@ -22,11 +22,16 @@ import { mentorProfileApi, resolveUploadUrl } from "../../lib/api";
 import UniversalButton from "../ui/universalButton";
 
 const STEPS = [
-  { id: 1, title: "Basic Info", fullTitle: "Basic Information", icon: User },
-  { id: 2, title: "Education", fullTitle: "Education Details", icon: GraduationCap },
-  { id: 3, title: "Background", fullTitle: "Professional Background", icon: Briefcase },
-  { id: 4, title: "Expertise", fullTitle: "Expertise & Profile", icon: BookOpen },
+  { id: 1, code: "basic_info", title: "Basic Info", fullTitle: "Basic Information", icon: User },
+  { id: 2, code: "education", title: "Education", fullTitle: "Education Details", icon: GraduationCap },
+  { id: 3, code: "professional_background", title: "Background", fullTitle: "Professional Background", icon: Briefcase },
+  { id: 4, code: "expertise", title: "Expertise", fullTitle: "Expertise & Profile", icon: BookOpen },
 ];
+
+const trackOnboarding = (event, stepNumber) => {
+  const step = STEPS[stepNumber - 1]?.code;
+  void mentorProfileApi.trackOnboarding(event, step).catch(() => {});
+};
 
 const EXPERTISE_OPTIONS = [
   "Interview Preparation",
@@ -143,6 +148,9 @@ export default function MentorOnboardingWizard({
   const [currentStep, setCurrentStep] = useState(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const draftKey = user?.id ? `mentor-onboarding-draft:${user.id}` : null;
+  useEffect(() => {
+    if (draftKey) trackOnboarding("started");
+  }, [draftKey]);
 
   const initialEducation = getEducationData(existingProfile);
   const initialExperience = getExperienceData(existingProfile);
@@ -395,6 +403,13 @@ export default function MentorOnboardingWizard({
     return true;
   };
 
+  const validateAndTrackStep = (stepNumber) => {
+    const isValid = validateStep(stepNumber, true);
+    if (!isValid) trackOnboarding("validation_failed", stepNumber);
+    if (isValid && stepNumber < STEPS.length) trackOnboarding("step_completed", stepNumber);
+    return isValid;
+  };
+
   const handleStepClick = (targetStep) => {
     if (isSubmitting) return;
     if (targetStep === currentStep) return;
@@ -407,7 +422,7 @@ export default function MentorOnboardingWizard({
 
     // Moving forwards: validate current step and all intermediate steps sequentially
     for (let s = currentStep; s < targetStep; s++) {
-      const isValid = validateStep(s, true);
+      const isValid = validateAndTrackStep(s);
       if (!isValid) {
         if (s !== currentStep) {
           setCurrentStep(s);
@@ -421,7 +436,7 @@ export default function MentorOnboardingWizard({
 
   const handleNext = () => {
     if (currentStep >= 4) return;
-    if (validateStep(currentStep, true)) {
+    if (validateAndTrackStep(currentStep)) {
       setCurrentStep((prev) => prev + 1);
     }
   };
@@ -503,12 +518,13 @@ export default function MentorOnboardingWizard({
   };
 
   const handleSubmit = async () => {
-    if (!validateStep(4, true)) return;
+    if (!validateAndTrackStep(4)) return;
 
     setIsSubmitting(true);
     try {
       await submitProfile(buildPayload());
     } catch (err) {
+      trackOnboarding("submission_failed", 4);
       toast.error(err?.message || "Failed to save profile");
     } finally {
       setIsSubmitting(false);

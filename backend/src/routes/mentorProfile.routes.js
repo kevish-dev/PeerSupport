@@ -5,10 +5,12 @@ import mentorProfileService from '../services/MentorProfileService.js';
 import mentorProfileController from '../controllers/MentorProfileController.js';
 import { authenticateJWT, authorizeRoles } from '../middleware/auth.js';
 import { mentorProfileUpload } from '../middleware/upload.js';
+import { recordWizardSignal } from '../observability/posthogOnboarding.js';
 
 const router = Router();
 
 router.use(authenticateJWT, authorizeRoles('MENTOR'));
+router.post('/onboarding-events', recordWizardSignal);
 
 router.get('/', mentorProfileController.getMyProfile);
 router.post('/', mentorProfileUpload, mentorProfileController.createMyProfile);

@@ -1,0 +1,31 @@
+groups:
+  - name: mentor-onboarding
+    rules:
+      - alert: PeerSupportMetricsUnavailable
+        expr: up{job="peersupport-api"} == 0
+        for: 3m
+        labels:
+          severity: critical
+        annotations:
+          summary: Prometheus cannot scrape PeerSupport metrics
+      - alert: MentorReviewOverdue
+        expr: peersupport_mentor_reviews_overdue > 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: Mentor applications have been waiting over 24 hours
+      - alert: MentorVerificationCallOverdue
+        expr: peersupport_mentor_verification_calls_overdue > 0
+        for: 30m
+        labels:
+          severity: warning
+        annotations:
+          summary: A verification call has ended and is still marked scheduled
+      - alert: PostHogOnboardingDeliveryLagging
+        expr: peersupport_posthog_onboarding_oldest_event_seconds > 900
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: Mentor onboarding events are waiting for PostHog delivery

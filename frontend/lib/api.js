@@ -136,6 +136,9 @@ export const publicMenteeApi = {
 
 
 export const mentorProfileApi = {
+  trackOnboarding(event, step) {
+    return apiRequest("/mentor-profile/onboarding-events", { method: "POST", body: { event, step } });
+  },
   setSearchProfileVisibility(enabled) {
     return apiRequest("/mentor-profile/search-visibility", { method: "PATCH", body: { enabled } });
   },

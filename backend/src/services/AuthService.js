@@ -3,6 +3,7 @@ import jwt from 'jsonwebtoken';
 import { z } from 'zod';
 import { prisma } from '../config/database.js';
 import emailService from './EmailService.js';
+import { recordMentorOnboarding } from '../observability/posthogOnboarding.js';
 import { shouldAutoApproveNewMentor } from './MentorApprovalSettingsService.js';
 import { getMentorApprovalStatus } from '../utils/mentorApproval.js';
 import { ADMIN_ROLES, STAFF_ROLES } from '../utils/staffRoles.js';
@@ -146,6 +147,10 @@ class AuthService {
     const mappedUser = mapUserWithOnboardingState(user);
     const token = this.generateToken(mappedUser);
 
+    if (user.role === 'MENTOR') {
+      await recordMentorOnboarding(user.id, 'mentor_signup_completed', { method: 'email' });
+    }
+
     // Fire-and-forget welcome email
     emailService.sendWelcomeEmail({
       name: user.name,
@@ -255,6 +260,9 @@ class AuthService {
       },
     });
 
+    if (updatedUser.role === 'MENTOR' && currentUser.role !== 'MENTOR') {
+      await recordMentorOnboarding(userId, 'mentor_signup_completed', { method: 'role_selection' });
+    }
     const mappedUser = mapUserWithOnboardingState(updatedUser);
     const token = this.generateToken(mappedUser);
 

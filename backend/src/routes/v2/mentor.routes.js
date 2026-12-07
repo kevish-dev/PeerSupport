@@ -13,6 +13,7 @@
 import { Router } from 'express';
 import mentorController from '../../controllers/v2/MentorController.js';
 import { authenticateJWT, authorizeRoles, requireApprovedMentor } from '../../middleware/auth.js';
+import { trackBookingSetupAfterSuccess } from '../../observability/mentorOnboardingMetrics.js';
 
 const router = Router();
 
@@ -37,6 +38,7 @@ router.put(
   authenticateJWT,
   authorizeRoles('MENTOR'),
   requireApprovedMentor,
+  trackBookingSetupAfterSuccess,
   mentorController.upsertMentorServices
 );
 
@@ -54,6 +56,7 @@ router.put(
   authenticateJWT,
   authorizeRoles('MENTOR'),
   requireApprovedMentor,
+  trackBookingSetupAfterSuccess,
   mentorController.upsertAvailability
 );
 
@@ -62,6 +65,7 @@ router.put(
   authenticateJWT,
   authorizeRoles('MENTOR'),
   requireApprovedMentor,
+  trackBookingSetupAfterSuccess,
   mentorController.replaceRecurringAvailability
 );
 
@@ -70,6 +74,7 @@ router.put(
   authenticateJWT,
   authorizeRoles('MENTOR'),
   requireApprovedMentor,
+  trackBookingSetupAfterSuccess,
   mentorController.replaceAvailabilityForDate
 );
 
@@ -79,6 +84,7 @@ router.post(
   authenticateJWT,
   authorizeRoles('MENTOR'),
   requireApprovedMentor,
+  trackBookingSetupAfterSuccess,
   mentorController.createAvailabilityWindow
 );
 
@@ -87,6 +93,7 @@ router.patch(
   authenticateJWT,
   authorizeRoles('MENTOR'),
   requireApprovedMentor,
+  trackBookingSetupAfterSuccess,
   mentorController.updateAvailabilityWindow
 );
 

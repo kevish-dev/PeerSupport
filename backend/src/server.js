@@ -14,6 +14,7 @@ import { initSocket } from "./config/socket.js";
 import routes from "./routes/index.routes.js";
 import cronScheduler from "./jobs/cronScheduler.js";
 import { receiveCashfreeWebhook } from "./services/cashfree/worker.js";
+import { countApiResponses, startMentorOnboardingMetrics } from "./observability/mentorOnboardingMetrics.js";
 
 export const app = express();
 const httpServer = createServer(app);
@@ -27,6 +28,7 @@ app.use(
   }),
 );
 const webhookBody = express.raw({ type: "application/json", limit: "256kb" });
+app.use("/api", countApiResponses);
 app.post("/api/payments/cashfree/webhook", webhookBody, receiveCashfreeWebhook("pg"));
 app.post("/api/payouts/cashfree/webhook", webhookBody, receiveCashfreeWebhook("payout"));
 app.use(express.json());
@@ -101,6 +103,7 @@ const startServer = async () => {
 
       // Start cron jobs
       cronScheduler.start();
+      startMentorOnboardingMetrics();
     });
   } catch (error) {
     console.error("Failed to start server:", {
