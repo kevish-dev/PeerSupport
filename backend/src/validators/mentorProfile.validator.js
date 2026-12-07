@@ -153,7 +153,7 @@ const optionalProfileImageUrlSchema = z
  * Profile schema — services / pricing / availability are handled by their own
  * dedicated endpoints now, so they are NOT part of this schema.
  */
-export const createMentorProfileSchema = z.object({
+const mentorProfileSchema = z.object({
   fullName: fullNameSchema,
   linkedInUrl: linkedInUrlSchema,
   contactNumber: contactNumberSchema,
@@ -170,7 +170,14 @@ export const createMentorProfileSchema = z.object({
   mentoringQA: mentoringQASchema,
 });
 
-export const updateMentorProfileSchema = createMentorProfileSchema.partial();
+export const createMentorProfileSchema = mentorProfileSchema.extend({
+  searchProfileEnabled: z.union([
+    z.boolean(),
+    z.enum(['true', 'false']).transform((value) => value === 'true'),
+  ]).optional(),
+});
+
+export const updateMentorProfileSchema = mentorProfileSchema.partial();
 
 export const updateMentorApprovalSchema = z.object({
   approvalStatus: z.enum(["APPROVED", "REJECTED"]),

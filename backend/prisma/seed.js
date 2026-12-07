@@ -83,6 +83,7 @@ async function main() {
         workExperience: `${randomInt(2, 8)}|${company}|${role}`,
         approvalStatus: isApproved ? 'APPROVED' : (i === 9 ? 'PENDING' : 'REJECTED'),
         isVerified: isApproved,
+        searchProfileEnabled: false,
         totalSessions: isApproved ? randomInt(5, 50) : 0,
         totalEarnings: isApproved ? randomInt(5000, 50000) : 0,
         averageRating: isApproved ? (Math.random() * (5.0 - 4.0) + 4.0) : 0,

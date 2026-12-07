@@ -449,7 +449,7 @@ export default function MentorProfilePage() {
             </div>
           )}
 
-          {(profile?.approvalStatus === "APPROVED" || profile?.searchProfileEnabled) && (
+          {profile && (
             <section className="rounded-[28px] border-2 border-black bg-white p-6 sm:p-8">
               <h2 className="text-xl font-black text-black">Search profile</h2>
               <label className="mt-3 flex items-start gap-3 text-sm">
@@ -457,10 +457,10 @@ export default function MentorProfilePage() {
                   onChange={(event) => updateSearchVisibility(event.target.checked)} className="mt-0.5 h-4 w-4 accent-[#5061E4]" />
                 <span>
                   <span className="block font-semibold text-gray-900">Publish my mentor profile for search</span>
-                  <span className="mt-1 block text-gray-600">People and search engines can see your name, photo, bio, education, expertise and active sessions.</span>
+                  <span className="mt-1 block text-gray-600">After approval, people and search engines can see your name, photo, bio, education, expertise and active sessions.</span>
                 </span>
               </label>
-              {profile.searchProfileEnabled && profile.approvalStatus === "APPROVED" && (
+              {profile.searchProfileEnabled && profile.approvalStatus === "APPROVED" && profile.isVerified && (
                 <Link className="mt-3 inline-block text-sm font-semibold text-[#5061E4] hover:underline"
                   href={mentorProfilePath(profile.id)} target="_blank" rel="noreferrer">View public profile</Link>
               )}

@@ -187,6 +187,7 @@ class MentorProfileService {
     await recordMentorOnboarding(userId, 'mentor_onboarding_step_completed', { step: 'expertise' }, 'expertise');
     await recordMentorOnboarding(userId, 'mentor_application_submitted');
     if (createdProfile.isVerified) {
+      if (createdProfile.searchProfileEnabled) notifyMentorIndex(createdProfile.id);
       await recordMentorOnboarding(
         userId, 'mentor_application_approved', { method: 'automatic' }, createdProfile.onboardingSubmittedAt.toISOString(),
       );
@@ -279,19 +280,19 @@ class MentorProfileService {
     if (typeof enabled !== "boolean") throw createServiceError(400, "Choose whether to publish your search profile");
     const profile = await prisma.mentorProfile.findUnique({
       where: { userId },
-      select: { id: true, isVerified: true, approvalStatus: true, searchProfileEnabled: true },
+      select: { id: true, searchProfileEnabled: true },
     });
     if (!profile) throw createServiceError(404, "Mentor profile not found");
-    if (enabled && (profile.approvalStatus !== "APPROVED" || !profile.isVerified)) {
-      throw createServiceError(409, "Your mentor profile must be approved before publishing it");
-    }
-    const result = await prisma.mentorProfile.updateMany({
-      where: { id: profile.id, ...(enabled && { approvalStatus: "APPROVED", isVerified: true }) },
+    const [updated] = await prisma.mentorProfile.updateManyAndReturn({
+      where: { id: profile.id },
       data: { searchProfileEnabled: enabled },
+      select: { id: true, searchProfileEnabled: true, approvalStatus: true, isVerified: true },
     });
-    if (!result.count) throw createServiceError(409, "Mentor profile approval changed. Refresh to try again.");
-    if (profile.searchProfileEnabled !== enabled) notifyMentorIndex(profile.id);
-    return { id: profile.id, searchProfileEnabled: enabled };
+    if (!updated) throw createServiceError(404, "Mentor profile not found");
+    if (profile.searchProfileEnabled !== enabled && updated.approvalStatus === "APPROVED" && updated.isVerified) {
+      notifyMentorIndex(updated.id);
+    }
+    return { id: updated.id, searchProfileEnabled: updated.searchProfileEnabled };
   }
 
   async delete(userId) {
