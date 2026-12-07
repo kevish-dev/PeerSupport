@@ -8,7 +8,7 @@
     "production"
   ],
   "schemaVersion": 41,
-  "version": 2,
+  "version": 3,
   "editable": false,
   "graphTooltip": 1,
   "timezone": "Asia/Kolkata",
@@ -27,6 +27,12 @@
       "type": "link",
       "title": "Mentee POV",
       "url": "/d/peersupport-mentee-pov"
+    },
+    {
+      "type": "link",
+      "title": "Admin email delivery log",
+      "url": "https://peersupport.space/admin/settings",
+      "targetBlank": true
     }
   ],
   "panels": [
@@ -2256,12 +2262,648 @@
       }
     },
     {
+      "id": 49,
+      "type": "row",
+      "title": "Email delivery",
+      "gridPos": {
+        "x": 0,
+        "y": 84,
+        "w": 24,
+        "h": 1
+      },
+      "collapsed": false,
+      "panels": []
+    },
+    {
+      "id": 50,
+      "title": "SMTP configuration",
+      "type": "stat",
+      "description": "Whether the backend has SMTP settings. The SMTP results panel shows what happened when it tried to send.",
+      "gridPos": {
+        "x": 0,
+        "y": 85,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "peersupport-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "peersupport_email_smtp_configured",
+          "legendFormat": "__auto",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "min": 0,
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Missing",
+                  "color": "red"
+                },
+                "1": {
+                  "text": "Configured",
+                  "color": "green"
+                }
+              }
+            }
+          ],
+          "noValue": "No samples"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "textMode": "auto",
+        "graphMode": "none"
+      }
+    },
+    {
+      "id": 51,
+      "title": "SMTP authentication",
+      "type": "stat",
+      "description": "Credentials are checked during sends. An authentication rejection pauses the queue for five minutes.",
+      "gridPos": {
+        "x": 6,
+        "y": 85,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "peersupport-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "peersupport_email_smtp_auth_backoff",
+          "legendFormat": "__auto",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "min": 0,
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "No active pause",
+                  "color": "green"
+                },
+                "1": {
+                  "text": "Sending paused",
+                  "color": "red"
+                }
+              }
+            }
+          ],
+          "noValue": "No samples"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "textMode": "auto",
+        "graphMode": "none"
+      }
+    },
+    {
+      "id": 52,
+      "title": "Email queue data",
+      "type": "stat",
+      "description": "Whether the API could read current email delivery records from PostgreSQL.",
+      "gridPos": {
+        "x": 12,
+        "y": 85,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "peersupport-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "peersupport_email_snapshot_available",
+          "legendFormat": "__auto",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "min": 0,
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Unavailable",
+                  "color": "red"
+                },
+                "1": {
+                  "text": "Available",
+                  "color": "green"
+                }
+              }
+            }
+          ],
+          "noValue": "No samples"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "textMode": "auto",
+        "graphMode": "none"
+      }
+    },
+    {
+      "id": 53,
+      "title": "Email alerts firing",
+      "type": "stat",
+      "description": "Active Prometheus alerts for SMTP and queue health.",
+      "gridPos": {
+        "x": 18,
+        "y": 85,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "peersupport-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "count(ALERTS{alertstate=\"firing\",alertname=~\"PeerSupportEmail.+\"}) or on() (0 * max(up{job=\"peersupport-api\"} == 1))",
+          "legendFormat": "__auto",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "green"
+              },
+              {
+                "value": 1,
+                "color": "orange"
+              }
+            ]
+          },
+          "noValue": "No samples"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "textMode": "auto",
+        "graphMode": "none"
+      }
+    },
+    {
+      "id": 54,
+      "title": "Email queue depth",
+      "type": "timeseries",
+      "description": "All unfinished mail, including messages older than 24 hours. A due message is ready to send or needs to be reclaimed from an expired worker lease.",
+      "gridPos": {
+        "x": 0,
+        "y": 89,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "peersupport-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (status) (peersupport_email_queue_messages)",
+          "legendFormat": "{{status}}",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "expr": "peersupport_email_queue_retrying_messages",
+          "legendFormat": "Has an attempt",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "C",
+          "expr": "peersupport_email_queue_due_messages",
+          "legendFormat": "Due",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 9,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 55,
+      "title": "Oldest unfinished email",
+      "type": "timeseries",
+      "description": "Time since the oldest queued email was created. A zero indicates an empty queue.",
+      "gridPos": {
+        "x": 12,
+        "y": 89,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "peersupport-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "peersupport_email_queue_oldest_age_seconds",
+          "legendFormat": "Oldest email",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 9,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 56,
+      "title": "SMTP accepted by email type · 24h",
+      "type": "bargauge",
+      "description": "Messages added to the queue in the past 24 hours with this current status. SMTP acceptance is a handoff to the mail server.",
+      "gridPos": {
+        "x": 0,
+        "y": 97,
+        "w": 8,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "peersupport-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(sort_desc(peersupport_email_messages_24h{status=\"SENT\"}) > 0) or on() label_replace(0 * max(peersupport_email_snapshot_available == 1), \"event\", \"None\", \"__name__\", \".*\")",
+          "legendFormat": "{{event}}",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "green"
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "horizontal",
+        "displayMode": "gradient",
+        "showUnfilled": false
+      }
+    },
+    {
+      "id": 57,
+      "title": "Failed by email type · 24h",
+      "type": "bargauge",
+      "description": "Messages added to the queue in the past 24 hours with this current status. See the delivery log for individual errors.",
+      "gridPos": {
+        "x": 8,
+        "y": 97,
+        "w": 8,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "peersupport-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(sort_desc(peersupport_email_messages_24h{status=\"FAILED\"}) > 0) or on() label_replace(0 * max(peersupport_email_snapshot_available == 1), \"event\", \"None\", \"__name__\", \".*\")",
+          "legendFormat": "{{event}}",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "red"
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "horizontal",
+        "displayMode": "gradient",
+        "showUnfilled": false
+      }
+    },
+    {
+      "id": 58,
+      "title": "Unfinished by email type",
+      "type": "bargauge",
+      "description": "Email types with queued or processing messages, regardless of when they were created.",
+      "gridPos": {
+        "x": 16,
+        "y": 97,
+        "w": 8,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "peersupport-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(sort_desc(sum by (event) (peersupport_email_queue_messages)) > 0) or on() label_replace(0 * max(peersupport_email_snapshot_available == 1), \"event\", \"None\", \"__name__\", \".*\")",
+          "legendFormat": "{{event}}",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "orange"
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "horizontal",
+        "displayMode": "gradient",
+        "showUnfilled": false
+      }
+    },
+    {
+      "id": 59,
+      "title": "Queue to SMTP acceptance · p50 / p95",
+      "type": "timeseries",
+      "description": "Time from creation to SMTP acceptance, by email type, for emails queued in the past 24 hours. Times include queue delays and retries.",
+      "gridPos": {
+        "x": 0,
+        "y": 105,
+        "w": 12,
+        "h": 9
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "peersupport-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "peersupport_email_queue_to_smtp_24h_seconds",
+          "legendFormat": "{{event}} {{percentile}}",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 9,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 60,
+      "title": "SMTP attempts by result · 15m",
+      "type": "timeseries",
+      "description": "Results include SMTP acceptance, authentication failure, timeout, connection failure, and rejected recipients. Errors contain no recipient details.",
+      "gridPos": {
+        "x": 12,
+        "y": 105,
+        "w": 12,
+        "h": 9
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "peersupport-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "round(sum by (outcome) (increase(peersupport_email_smtp_attempts_total[15m])))",
+          "legendFormat": "{{outcome}}",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 9,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
       "id": 43,
       "type": "row",
       "title": "API error logs and active alerts",
       "gridPos": {
         "x": 0,
-        "y": 84,
+        "y": 114,
         "w": 24,
         "h": 1
       },
@@ -2275,7 +2917,7 @@
       "description": "All currently firing Prometheus alerts.",
       "gridPos": {
         "x": 0,
-        "y": 85,
+        "y": 115,
         "w": 6,
         "h": 4
       },
@@ -2333,7 +2975,7 @@
       "description": "Error records dropped because the buffer filled or Loki was unavailable.",
       "gridPos": {
         "x": 6,
-        "y": 85,
+        "y": 115,
         "w": 6,
         "h": 4
       },
@@ -2391,7 +3033,7 @@
       "description": "Error records waiting to be sent to the local Loki service.",
       "gridPos": {
         "x": 12,
-        "y": 85,
+        "y": 115,
         "w": 6,
         "h": 4
       },
@@ -2436,7 +3078,7 @@
       "description": "Health of the private log service.",
       "gridPos": {
         "x": 18,
-        "y": 85,
+        "y": 115,
         "w": 6,
         "h": 4
       },
@@ -2496,7 +3138,7 @@
       "description": "Recent 4xx and 5xx records grouped by safe route template. Entries include status, method, error category, and latency.",
       "gridPos": {
         "x": 0,
-        "y": 89,
+        "y": 119,
         "w": 24,
         "h": 11
       },

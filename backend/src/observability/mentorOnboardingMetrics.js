@@ -8,6 +8,7 @@ import { metric } from './prometheusText.js';
 import { requireCashfree } from '../config/cashfree.js';
 import { getMaintenanceStatus } from '../services/MaintenanceService.js';
 import { observeSystemApiRequest, startSystemRuntimeMetrics, systemRuntimeMetricLines } from './systemRuntimeMetrics.js';
+import { emailSnapshotMetricLines, emailSmtpMetricLines } from './emailDeliveryMetrics.js';
 
 const stages = [
   'invited', 'invitation_expired', 'profile_not_submitted', 'pending_review', 'rejected', 'suspended',
@@ -168,6 +169,7 @@ function snapshotReader(loadMetrics) {
 
 const readMentorSnapshot = snapshotReader(mentorSnapshotMetricLines);
 const readMenteeSnapshot = snapshotReader(menteeSnapshotMetricLines);
+const readEmailSnapshot = snapshotReader(emailSnapshotMetricLines);
 const readSystemSnapshot = snapshotReader(async () => {
   const { active } = await getMaintenanceStatus();
   return metric('peersupport_system_maintenance_active', 'Whether the API is in read-only maintenance mode.', [['', Number(active)]]);
@@ -183,8 +185,8 @@ function cashfreeCheckoutConfigured() {
 }
 
 export async function renderMentorOnboardingMetrics() {
-  const [mentorSnapshot, menteeSnapshot, systemSnapshot] = await Promise.all([
-    readMentorSnapshot(), readMenteeSnapshot(), readSystemSnapshot(),
+  const [mentorSnapshot, menteeSnapshot, systemSnapshot, emailSnapshot] = await Promise.all([
+    readMentorSnapshot(), readMenteeSnapshot(), readSystemSnapshot(), readEmailSnapshot(),
   ]);
 
   // Keep serving process counters while the database is unavailable or slow.
@@ -200,6 +202,9 @@ export async function renderMentorOnboardingMetrics() {
     ...userExperienceMetricLines(),
     ...systemRuntimeMetricLines(databasePool),
     ...(systemSnapshot ?? []),
+    ...metric('peersupport_email_snapshot_available', 'Whether the email queue snapshot was available during this scrape.', [['', Number(Boolean(emailSnapshot))]]),
+    ...(emailSnapshot ?? []),
+    ...emailSmtpMetricLines(),
     '',
   ].join('\n');
 }

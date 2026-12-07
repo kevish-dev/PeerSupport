@@ -70,3 +70,38 @@ groups:
           severity: warning
         annotations:
           summary: The API is dropping structured error logs before Loki ingestion
+  - name: peersupport-email
+    rules:
+      - alert: PeerSupportEmailSmtpUnconfigured
+        expr: peersupport_email_smtp_configured == 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: PeerSupport has no SMTP configuration
+      - alert: PeerSupportEmailSmtpAuthRejected
+        expr: peersupport_email_smtp_auth_backoff == 1
+        labels:
+          severity: critical
+        annotations:
+          summary: SMTP rejected PeerSupport credentials and email sending is paused
+      - alert: PeerSupportEmailQueueBacklog
+        expr: peersupport_email_queue_due_messages >= 25 or peersupport_email_queue_oldest_age_seconds > 300
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: PeerSupport emails are accumulating or waiting too long
+      - alert: PeerSupportEmailSnapshotUnavailable
+        expr: peersupport_email_snapshot_available == 0
+        for: 3m
+        labels:
+          severity: warning
+        annotations:
+          summary: PeerSupport cannot read the email delivery queue
+      - alert: PeerSupportEmailSmtpErrors
+        expr: sum(increase(peersupport_email_smtp_attempts_total{outcome!~"accepted|authentication"}[15m])) >= 5
+        labels:
+          severity: warning
+        annotations:
+          summary: PeerSupport recorded multiple SMTP send errors in the past 15 minutes

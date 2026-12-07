@@ -40,6 +40,15 @@ const formatEvent = (event) => {
 };
 
 export const notificationEvent = (event) => Object.hasOwn(EVENTS, event) ? formatEvent(event) : null;
+export const emailNotificationEvents = Object.keys(EVENTS);
+
+function smtpFailureReason(error) {
+  if (error.code === 'EAUTH') return 'authentication';
+  if (error.code === 'ETIMEDOUT') return 'timeout';
+  if (['ECONNECTION', 'ECONNREFUSED', 'ECONNRESET', 'EDNS', 'ESOCKET', 'ETLS'].includes(error.code)) return 'connection';
+  if (error.code === 'EENVELOPE' || [550, 551, 553].includes(error.responseCode)) return 'recipient_rejected';
+  return error.responseCode ? 'smtp_rejected' : 'other';
+}
 
 const encodeMessage = (message) => ({
   subject: message.subject,
@@ -57,6 +66,18 @@ const encodeMessage = (message) => ({
 
 class NotificationService {
   smtpRetryAfter = 0;
+  smtpAttempts = {
+    accepted: 0, authentication: 0, timeout: 0, connection: 0,
+    recipient_rejected: 0, smtp_rejected: 0, other: 0,
+  };
+
+  smtpStatus() {
+    return {
+      configured: Boolean(transporter),
+      authBackoff: Date.now() < this.smtpRetryAfter,
+      attempts: this.smtpAttempts,
+    };
+  }
 
   async listRules() {
     const rules = await prisma.emailNotificationRule.findMany();
@@ -132,12 +153,18 @@ class NotificationService {
       const where = { id: delivery.id, status: 'PROCESSING', attempts };
       try {
         if (attempts > MAX_ATTEMPTS) throw new Error('Delivery lease expired after the final attempt');
-        await transporter.sendMail({
-          ...delivery.payload,
-          from: FROM_EMAIL,
-          to: delivery.recipient,
-          messageId: `<${delivery.id}@peersupport>`,
-        });
+        try {
+          await transporter.sendMail({
+            ...delivery.payload,
+            from: FROM_EMAIL,
+            to: delivery.recipient,
+            messageId: `<${delivery.id}@peersupport>`,
+          });
+          this.smtpAttempts.accepted++;
+        } catch (error) {
+          this.smtpAttempts[smtpFailureReason(error)]++;
+          throw error;
+        }
         await prisma.emailDelivery.updateMany({
           where, data: { status: 'SENT', sentAt: new Date(), payload: null, lastError: null },
         });
