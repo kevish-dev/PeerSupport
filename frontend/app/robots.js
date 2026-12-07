@@ -1,12 +1,14 @@
-import { SITE_URL, PRIVATE_PATH_PREFIXES } from "../lib/seo";
+import { absoluteUrl, PRIVATE_PATHS, SITE_INDEXABLE } from "../lib/seo";
 
 export default function robots() {
+  if (!SITE_INDEXABLE) return { rules: { userAgent: "*", disallow: "/" } };
+
   return {
     rules: {
-      userAgent: "*",
+      userAgent: ["*", "OAI-SearchBot", "PerplexityBot"],
       allow: "/",
-      disallow: PRIVATE_PATH_PREFIXES.map((prefix) => `${prefix}/`),
+      disallow: PRIVATE_PATHS.flatMap((path) => [`${path}$`, `${path}/`]),
     },
-    sitemap: `${SITE_URL}/sitemap.xml`,
+    sitemap: absoluteUrl("/sitemap.xml"),
   };
 }

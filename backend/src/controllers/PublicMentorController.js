@@ -389,6 +389,8 @@ class PublicMentorController {
 
       const selection = {
         id: true,
+        searchProfileEnabled: true,
+        isVerified: true,
         bio: true,
         expertiseTags: true,
         pgCollegeProfile: true,
@@ -473,6 +475,7 @@ class PublicMentorController {
 
       const mapped = rows.map((m) => ({
         id: m.id,
+        hasSearchProfile: m.searchProfileEnabled && m.isVerified,
         name: m.user.name,
         profilePicture: m.user.profilePicture,
         pgCollege: m.education?.mba?.college || m.pgCollegeProfile,

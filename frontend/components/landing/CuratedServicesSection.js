@@ -5,15 +5,15 @@ import HighlightPill from "../ui/HighlightPill";
 const services = [
   {
     icon: Video,
-    title: "1:1 Mentorship Sessions",
+    title: "One-to-One CAT Mentorship",
     description:
-      "Connect with experienced mentors from top B-schools for personalized guidance and career advice.",
+      "Review your mock scores with a mentor and turn them into a study plan for your next week of CAT preparation.",
     iconBg: "#2563eb",
     iconColor: "#ffffff",
     cardShadow: "shadow-[3px_3px_0_0_#2563eb] sm:shadow-[3px_3px_0_0_#2563eb]",
     cta: {
-      label: "Find Your Mentor",
-      href: "/mentee/find-mentors",
+      label: "Explore CAT mentorship",
+      href: "/cat-mentorship",
       className:
         "inline-flex items-center gap-2 justify-center rounded-full bg-[#2563eb] px-5 py-2.5 text-xs sm:text-sm font-bold text-white transition-all hover:translate-x-px hover:translate-y-px shadow-[3px_3px_0_0_#1a1a1a]",
       arrowClass: "text-white"
@@ -21,15 +21,15 @@ const services = [
   },
   {
     icon: BookOpen,
-    title: "Mock Interviews & Prep",
+    title: "MBA Mock Interviews",
     description:
-      "Get real-time feedback through mock interviews and case study sessions to ace your B-school interviews.",
+      "Practise a personal interview with realistic follow-up questions and feedback you can rehearse.",
     iconBg: "#f97316",
     iconColor: "#ffffff",
     cardShadow: "shadow-[3px_3px_0_0_#f97316] sm:shadow-[3px_3px_0_0_#f97316]",
     cta: {
-      label: "Book Mock Interview",
-      href: "/mentee/find-mentors",
+      label: "Explore MBA mock interviews",
+      href: "/mba-mock-interviews",
       className:
         "inline-flex items-center gap-2 justify-center rounded-full bg-[#f97316] px-5 py-2.5 text-xs sm:text-sm font-bold text-white transition-all hover:translate-x-px hover:translate-y-px shadow-[3px_3px_0_0_#1a1a1a]",
       arrowClass: "text-white"
@@ -89,7 +89,7 @@ export default function CuratedServicesSection() {
           </div>
 
           <h2 className="mt-4 sm:mt-6 text-center text-2xl xs:text-3xl sm:text-4xl lg:text-[2.8rem] font-extrabold leading-[1.15] tracking-[-0.03em] text-[#0d0d0f] break-words">
-            Everything You Need to Succeed
+            CAT Preparation and Interview Support
           </h2>
 
           <p className="mx-auto mt-3 sm:mt-4 max-w-xl text-center text-xs xs:text-sm sm:text-base leading-relaxed text-[#5c5f69]">
@@ -104,7 +104,7 @@ export default function CuratedServicesSection() {
 
           <div className="mt-8 sm:mt-14 flex justify-center">
             <Link
-              href="/mentee/find-mentors"
+              href="/find-mentors"
               className="inline-flex items-center gap-2 sm:gap-2.5 rounded-full border-2 sm:border-[2.5px] border-[#1a1a1a] bg-[#F9C41A] px-6 sm:px-8 py-3 sm:py-3.5 text-xs sm:text-[0.95rem] font-bold text-[#0d0d0f] shadow-[3px_3px_0_0_#1a1a1a] sm:shadow-[3px_3px_0_0_#1a1a1a] transition-all hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-[2px_2px_0_0_#1a1a1a]"
             >
               <span>Explore All Services</span>

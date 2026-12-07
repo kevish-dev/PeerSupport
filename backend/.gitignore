@@ -52,3 +52,6 @@ uploads/
 
 # Google Calendar OAuth tokens
 google-calendar-token.json
+
+!prisma/migrations/20261207000000_mentor_search_profiles/
+!prisma/migrations/20261207000000_mentor_search_profiles/migration.sql

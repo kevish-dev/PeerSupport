@@ -1,74 +1,61 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Clock } from "lucide-react";
+import { Clock } from "lucide-react";
 import PublicShell from "../../../components/public/PublicShell";
-import { API_BASE_URL } from "../../../lib/api";
-import { SITE_URL } from "../../../lib/seo";
+import Breadcrumbs from "../../../components/public/Breadcrumbs";
+import { resolveUploadUrl } from "../../../lib/api";
+import { getPublicContent } from "../../../lib/publicContent";
+import { absoluteUrl, JsonLd, ORGANIZATION_ID, pageMetadata, resourcePath, summarize } from "../../../lib/seo";
 
-export const revalidate = 300;
+export const dynamic = "force-dynamic";
 
 async function fetchPost(slug) {
-  try {
-    const response = await fetch(`${API_BASE_URL}/content/posts/${slug}`, {
-      next: { revalidate },
-    });
-    if (!response.ok) return null;
-    const payload = await response.json();
-    return payload?.data?.post ?? null;
-  } catch {
-    return null;
-  }
+  const data = await getPublicContent(`/content/posts/${encodeURIComponent(slug)}`, true);
+  return data?.post?.status === "PUBLISHED" ? data.post : null;
 }
 
 export async function generateMetadata({ params }) {
   const post = await fetchPost(params.slug);
-  if (!post) return { title: "Article not found" };
+  if (!post) notFound();
 
-  return {
+  return pageMetadata({
+    path: resourcePath(post.slug),
+    type: "article",
     title: post.title,
-    description: post.excerpt || undefined,
-    alternates: { canonical: `/resources/${post.slug}` },
-    openGraph: {
-      type: "article",
-      title: post.title,
-      description: post.excerpt || undefined,
-      url: `/resources/${post.slug}`,
-      publishedTime: post.publishedAt || undefined,
-      images: post.coverImageUrl ? [post.coverImageUrl] : undefined,
-    },
-  };
+    description: summarize(post.excerpt || post.content),
+    image: resolveUploadUrl(post.coverImageUrl) || undefined,
+    publishedTime: post.publishedAt || undefined,
+    modifiedTime: post.updatedAt || undefined,
+  });
 }
 
 export default async function ArticlePage({ params }) {
   const post = await fetchPost(params.slug);
   if (!post) notFound();
 
+  const path = resourcePath(post.slug);
+  const cover = resolveUploadUrl(post.coverImageUrl);
   const articleJsonLd = {
     "@context": "https://schema.org",
     "@type": "Article",
     headline: post.title,
-    description: post.excerpt || undefined,
+    description: summarize(post.excerpt || post.content),
     datePublished: post.publishedAt || undefined,
+    dateModified: post.updatedAt || undefined,
     author: post.authorName ? { "@type": "Person", name: post.authorName } : undefined,
-    publisher: { "@type": "Organization", name: "PeerSupport", url: SITE_URL },
-    mainEntityOfPage: `${SITE_URL}/resources/${post.slug}`,
-    image: post.coverImageUrl || undefined,
+    publisher: { "@id": ORGANIZATION_ID },
+    mainEntityOfPage: absoluteUrl(path),
+    image: cover || undefined,
   };
 
   return (
     <PublicShell>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(articleJsonLd) }}
-      />
-
-      <Link
-        href="/resources"
-        className="mb-8 inline-flex items-center gap-1.5 text-sm font-medium text-gray-500 transition-colors hover:text-gray-900"
-      >
-        <ArrowLeft className="h-4 w-4" />
-        All resources
-      </Link>
+      <JsonLd data={articleJsonLd} />
+      <Breadcrumbs items={[
+        { label: "Home", path: "/" },
+        { label: "Resources", path: "/resources" },
+        { label: post.title, path },
+      ]} />
 
       <article>
         <header className="mb-8">
@@ -113,9 +100,10 @@ export default async function ArticlePage({ params }) {
           </div>
         </header>
 
-        {post.coverImageUrl && (
+        {cover && (
           <img
-            src={post.coverImageUrl}
+            src={cover}
+            decoding="async"
             alt=""
             className="mb-8 w-full rounded-xl border border-gray-100 object-cover"
           />
@@ -135,10 +123,12 @@ export default async function ArticlePage({ params }) {
         </div>
       </article>
 
+      <p className="mt-8 text-sm"><Link href="/resources/iim-interview-preparation" className="font-semibold text-indigo-700 hover:underline">Read the IIM interview preparation guide</Link></p>
+
       <div className="mt-12 rounded-xl border border-gray-200 bg-gray-50/60 p-6 text-center">
         <p className="text-sm font-bold text-gray-900">Want feedback on your own profile?</p>
         <p className="mt-1 text-xs text-gray-500">
-          Book a 1-on-1 session with an IIM alum or CAT topper.
+          Compare available one-to-one mentoring or MBA mock interview sessions.
         </p>
         <Link
           href="/find-mentors"

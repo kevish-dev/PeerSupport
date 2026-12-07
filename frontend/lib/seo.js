@@ -1,68 +1,102 @@
 export const SITE_NAME = "PeerSupport";
+export const SITE_URL = new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://peersupport.space").origin;
+export const SITE_DESCRIPTION = "PeerSupport offers one-to-one CAT mentorship, MBA mock interviews and preparation resources for applicants in India.";
+export const SITE_INDEXABLE = process.env.NEXT_PUBLIC_SITE_INDEXABLE !== "false" &&
+  process.env.VERCEL_ENV !== "preview";
 
-export const SITE_URL =
-  process.env.NEXT_PUBLIC_SITE_URL || "https://peersupport.co.in";
-
-export const SITE_DESCRIPTION =
-  "Book 1-on-1 mentorship with IIM alumni and CAT toppers. Get interview prep, " +
-  "profile reviews and personalised guidance for your MBA journey.";
-
-/** Routes that should appear in the sitemap and be crawlable. */
 export const PUBLIC_ROUTES = [
-  { path: "/", priority: 1, changeFrequency: "weekly" },
-  { path: "/find-mentors", priority: 0.9, changeFrequency: "daily" },
-  { path: "/explore-mentor", priority: 0.7, changeFrequency: "daily" },
-  { path: "/auth", priority: 0.3, changeFrequency: "monthly" },
-  { path: "/privacy-policy", priority: 0.2, changeFrequency: "yearly" },
-  { path: "/terms-of-service", priority: 0.2, changeFrequency: "yearly" },
-  { path: "/refund-policy", priority: 0.2, changeFrequency: "yearly" },
-  { path: "/cookie-policy", priority: 0.2, changeFrequency: "yearly" },
+  "/",
+  "/about",
+  "/cat-mentorship",
+  "/mba-mock-interviews",
+  "/find-mentors",
+  "/resources",
+  "/resources/iim-interview-preparation",
+  "/faq",
+  "/privacy-policy",
+  "/terms-of-service",
+  "/refund-policy",
+  "/cookie-policy",
 ];
 
-/** Areas behind auth — no value in crawling, and they leak nothing useful. */
-export const PRIVATE_PATH_PREFIXES = [
-  "/admin",
-  "/mentee",
-  "/mentor",
-  "/meeting",
-  "/onboarding",
-];
+export const PRIVATE_PATHS = ["/admin", "/mentee", "/mentees", "/mentor", "/meeting", "/onboarding", "/api"];
+
+export const absoluteUrl = (path) => new URL(path, SITE_URL).href;
+export const mentorProfilePath = (id) => `/mentors/${encodeURIComponent(id)}`;
+export const resourcePath = (slug) => `/resources/${encodeURIComponent(slug)}`;
+export const ORGANIZATION_ID = absoluteUrl("/#organization");
+
+const socialTitle = (title) => `${title} | ${SITE_NAME}`;
+
+export function pageMetadata({ path, title, description, image, type = "website", ...details }) {
+  return {
+    title,
+    description,
+    alternates: { canonical: path },
+    openGraph: {
+      type,
+      siteName: SITE_NAME,
+      locale: "en_IN",
+      title: socialTitle(title),
+      description,
+      url: absoluteUrl(path),
+      ...(image && { images: [image] }),
+      ...details,
+    },
+    twitter: {
+      card: image ? "summary_large_image" : "summary",
+      title: socialTitle(title),
+      description,
+      ...(image && { images: [image] }),
+    },
+  };
+}
+
+export function summarize(text, max = 155) {
+  const clean = String(text || "").replace(/\s+/g, " ").trim();
+  if (clean.length <= max) return clean;
+  const boundary = clean.lastIndexOf(" ", max - 1);
+  return clean.slice(0, boundary > max / 2 ? boundary : max - 1).trimEnd() + "…";
+}
 
 export const organizationJsonLd = () => ({
   "@context": "https://schema.org",
-  "@type": "EducationalOrganization",
+  "@type": "Organization",
+  "@id": ORGANIZATION_ID,
   name: SITE_NAME,
   url: SITE_URL,
   description: SITE_DESCRIPTION,
-  areaServed: "IN",
-  knowsAbout: [
-    "CAT exam preparation",
-    "MBA admissions",
-    "Personal interview preparation",
-  ],
+  areaServed: { "@type": "Country", name: "India" },
 });
 
 export const websiteJsonLd = () => ({
   "@context": "https://schema.org",
   "@type": "WebSite",
+  "@id": absoluteUrl("/#website"),
   name: SITE_NAME,
   url: SITE_URL,
-  potentialAction: {
-    "@type": "SearchAction",
-    target: {
-      "@type": "EntryPoint",
-      urlTemplate: `${SITE_URL}/find-mentors?search={search_term_string}`,
-    },
-    "query-input": "required name=search_term_string",
-  },
+  inLanguage: "en-IN",
+  publisher: { "@id": ORGANIZATION_ID },
 });
 
-/** Renders a JSON-LD block. Next dedupes these into <head>. */
+export function breadcrumbJsonLd(items) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: items.map(({ label, path }, index) => ({
+      "@type": "ListItem",
+      position: index + 1,
+      name: label,
+      item: absoluteUrl(path),
+    })),
+  };
+}
+
 export function JsonLd({ data }) {
   return (
     <script
       type="application/ld+json"
-      dangerouslySetInnerHTML={{ __html: JSON.stringify(data) }}
+      dangerouslySetInnerHTML={{ __html: JSON.stringify(data).replace(/</g, "\\u003c") }}
     />
   );
 }

@@ -1,10 +1,12 @@
+import { pageMetadata } from "../../lib/seo";
 import PublicShell from "../../components/public/PublicShell";
 import { LegalSection, LegalList, LastUpdated } from "../../components/public/LegalDoc";
 
-export const metadata = {
+export const metadata = pageMetadata({
+  path: "/refund-policy",
   title: "Refund Policy",
   description: "Cancellation windows and refund rules for PeerSupport bookings.",
-};
+});
 
 export default function RefundPolicyPage() {
   return (

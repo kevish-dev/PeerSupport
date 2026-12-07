@@ -1,5 +1,6 @@
 "use client";
 
+import { mentorProfilePath } from "../../lib/seo";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import HighlightPill from "../ui/HighlightPill";
@@ -73,7 +74,7 @@ function MentorCard({ mentor, index }) {
         </div>
 
         <Link
-          href={`/mentee/find-mentors/${mentor.id}`}
+          href={mentor.hasSearchProfile ? mentorProfilePath(mentor.id) : `/mentee/find-mentors/${mentor.id}`}
           className={`mt-4 flex w-full items-center justify-center gap-2 rounded-full border-2 border-[#1a1a1a] px-4 py-2.5 text-xs sm:text-sm font-bold shadow-[3px_3px_0_0_#1a1a1a] sm:shadow-[3px_3px_0_0_#1a1a1a] transition-all hover:translate-x-px hover:translate-y-px hover:shadow-[1px_1px_0_0_#1a1a1a] ${style.ctaColor}`}
         >
           View Mentor
@@ -135,7 +136,7 @@ export default function FeaturedMentorSection() {
         )}
 
         <div className="mt-8 sm:mt-12 flex justify-center">
-          <PillButton href="/mentee/find-mentors" variant="accent">
+          <PillButton href="/find-mentors" variant="accent">
             Explore all mentors
             <span aria-hidden="true" className="text-lg">→</span>
           </PillButton>

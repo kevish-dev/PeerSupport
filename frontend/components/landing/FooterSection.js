@@ -33,28 +33,24 @@ const footerLinks = [
   {
     title: "Product",
     links: [
-      { label: "Find Mentors", href: "/explore-mentor" },
+      { label: "Find Mentors", href: "/find-mentors" },
       { label: "Become a Mentor", href: "/auth?mode=register" },
-      { label: "Mock Interviews", href: "/mentee/find-mentors" },
-      { label: "Pricing", href: "#pricing" },
+      { label: "Mock Interviews", href: "/mba-mock-interviews" },
+      { label: "CAT Mentorship", href: "/cat-mentorship" },
     ],
   },
   {
     title: "Resources",
     links: [
-      { label: "Blog", href: "#" },
-      { label: "Success Stories", href: "#" },
-      { label: "MBA Prep Guide", href: "#" },
-      { label: "FAQs", href: "#" },
+      { label: "Resources", href: "/resources" },
+      { label: "IIM Interview Guide", href: "/resources/iim-interview-preparation" },
+      { label: "FAQs", href: "/faq" },
     ],
   },
   {
     title: "Company",
     links: [
-      { label: "About Us", href: "#about" },
-      { label: "Our Team", href: "#" },
-      { label: "Careers", href: "#" },
-      { label: "Press Kit", href: "#" },
+      { label: "About Us", href: "/about" },
       { label: "Contact Us", href: "mailto:hello@peersupport.in" },
     ],
   },

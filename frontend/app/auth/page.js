@@ -3,7 +3,8 @@ import Image from "next/image";
 import { Suspense } from "react";
 
 export const metadata = {
-  title: "Auth | Peer Support",
+  title: "Sign in",
+  robots: { index: false, follow: false },
   description: "Login or create your account",
 };
 

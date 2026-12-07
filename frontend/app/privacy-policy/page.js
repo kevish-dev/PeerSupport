@@ -1,10 +1,12 @@
+import { pageMetadata } from "../../lib/seo";
 import PublicShell from "../../components/public/PublicShell";
 import { LegalSection, LegalList, LastUpdated } from "../../components/public/LegalDoc";
 
-export const metadata = {
+export const metadata = pageMetadata({
+  path: "/privacy-policy",
   title: "Privacy Policy",
   description: "How PeerSupport collects, uses, and protects your personal data.",
-};
+});
 
 export default function PrivacyPolicyPage() {
   return (

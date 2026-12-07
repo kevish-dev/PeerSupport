@@ -11,6 +11,34 @@ import {
 } from "./menteeNavigation";
 import { LogOut, Home, CalendarDays, Compass, User as UserIcon, Menu, X, BarChart3 } from "lucide-react";
 
+const BOOKING_INTENT_KEY = "peersupport:booking-return";
+const MENTOR_BOOKING_PATH = /^\/mentee\/(?:book|find-mentors)\/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+const BOOKING_INTENT_TTL_MS = 30 * 60 * 1000;
+
+function rememberBookingPath(pathname) {
+  if (!MENTOR_BOOKING_PATH.test(pathname)) return;
+  try {
+    sessionStorage.setItem(BOOKING_INTENT_KEY, JSON.stringify({ pathname, createdAt: Date.now() }));
+  } catch {
+    // The booking path is still accessible when browser storage is unavailable.
+  }
+}
+
+function takeBookingPath() {
+  try {
+    const saved = sessionStorage.getItem(BOOKING_INTENT_KEY);
+    if (!saved) return null;
+    sessionStorage.removeItem(BOOKING_INTENT_KEY);
+    const intent = JSON.parse(saved);
+    if (MENTOR_BOOKING_PATH.test(intent?.pathname) && Date.now() - intent.createdAt < BOOKING_INTENT_TTL_MS) {
+      return intent.pathname;
+    }
+  } catch {
+    // The regular dashboard is the fallback after sign-in.
+  }
+  return null;
+}
+
 // Map labels to icons
 const getIconForNav = (label) => {
   switch (label) {
@@ -47,6 +75,7 @@ export default function MenteeSidebarShell({ children }) {
     }
 
     if (!user) {
+      rememberBookingPath(pathname);
       router.replace("/auth?mode=login");
       return;
     }
@@ -62,7 +91,11 @@ export default function MenteeSidebarShell({ children }) {
       return;
     }
 
-  }, [hasCheckedSession, user, router]);
+    if (pathname === "/mentee" || pathname === "/mentee/dashboard") {
+      const bookingPath = takeBookingPath();
+      if (bookingPath) router.replace(bookingPath);
+    }
+  }, [hasCheckedSession, user, router, pathname]);
 
   const normalizedPath = normalizeMenteePath(pathname);
 

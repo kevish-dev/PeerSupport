@@ -1,17 +1,10 @@
-export const metadata = {
-  title: "Find a CAT Mentor",
-  description:
-    "Browse verified IIM alumni and CAT toppers. Filter by college, expertise, " +
-    "price and availability, then book a 1-on-1 mentorship session.",
-  alternates: { canonical: "/find-mentors" },
-  openGraph: {
-    title: "Find a CAT Mentor | PeerSupport",
-    description:
-      "Browse verified IIM alumni and CAT toppers. Filter by college, expertise, " +
-      "price and availability, then book a 1-on-1 mentorship session.",
-    url: "/find-mentors",
-  },
-};
+import { pageMetadata } from "../../lib/seo";
+
+export const metadata = pageMetadata({
+  path: "/find-mentors",
+  title: "Find a CAT and MBA Interview Mentor",
+  description: "Explore PeerSupport mentors by college, expertise, price and availability. Compare one-to-one mentorship and MBA interview sessions.",
+});
 
 export default function FindMentorsLayout({ children }) {
   return children;

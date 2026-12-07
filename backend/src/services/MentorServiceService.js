@@ -1,3 +1,4 @@
+import { notifyPublishedMentor } from './SearchIndexService.js';
 import { prisma } from '../config/database.js';
 
 const VALID_DURATIONS = [15, 30, 45, 60];
@@ -109,6 +110,7 @@ class MentorServiceService {
       },
           });
 
+    void notifyPublishedMentor(profileId);
     return mapService(service);
   }
 
@@ -148,6 +150,7 @@ class MentorServiceService {
       data: updateData,
           });
 
+    void notifyPublishedMentor(profileId);
     return mapService(updated);
   }
 
@@ -167,6 +170,7 @@ class MentorServiceService {
       data: { isActive: !existing.isActive },
           });
 
+    void notifyPublishedMentor(profileId);
     return mapService(updated);
   }
 
@@ -182,6 +186,7 @@ class MentorServiceService {
     if (!existing) throw createServiceError(404, 'Service not found');
 
     await prisma.mentorService.delete({ where: { id } });
+    void notifyPublishedMentor(profileId);
     return { deleted: true, id };
   }
 
@@ -233,6 +238,7 @@ class MentorServiceService {
       return upserted;
     });
 
+    void notifyPublishedMentor(profileId);
     return result.map(mapService);
   }
 }

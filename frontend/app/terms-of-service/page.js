@@ -1,10 +1,12 @@
+import { pageMetadata } from "../../lib/seo";
 import PublicShell from "../../components/public/PublicShell";
 import { LegalSection, LegalList, LastUpdated } from "../../components/public/LegalDoc";
 
-export const metadata = {
+export const metadata = pageMetadata({
+  path: "/terms-of-service",
   title: "Terms of Service",
   description: "The terms that govern your use of the PeerSupport platform.",
-};
+});
 
 export default function TermsOfServicePage() {
   return (

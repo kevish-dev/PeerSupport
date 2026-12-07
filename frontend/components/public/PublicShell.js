@@ -8,6 +8,8 @@ import { cx } from "../ui/kit";
 
 const NAV_LINKS = [
   { href: "/find-mentors", label: "Find Mentors" },
+  { href: "/cat-mentorship", label: "CAT Mentorship" },
+  { href: "/mba-mock-interviews", label: "Mock Interviews" },
   { href: "/resources", label: "Resources" },
   { href: "/faq", label: "Help" },
 ];
@@ -115,8 +117,8 @@ export default function PublicShell({ children, title, description, wide = false
       <footer className="border-t border-gray-100 bg-gray-50/60">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-4 py-6 text-xs text-gray-500 sm:flex-row sm:px-6">
           <span>© {new Date().getFullYear()} PeerSupport. All rights reserved.</span>
-          <div className="flex gap-4">
-            {NAV_LINKS.slice(0, 4).map((link) => (
+          <div className="flex flex-wrap justify-center gap-x-4 gap-y-2">
+            {[...NAV_LINKS, { href: "/about", label: "About" }].map((link) => (
               <Link key={link.href} href={link.href} className="transition-colors hover:text-gray-900">
                 {link.label}
               </Link>

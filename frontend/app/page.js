@@ -5,7 +5,13 @@ import ProblemsSolutionsSection from "../components/landing/ProblemsSolutionsSec
 import CommunitySection from "../components/landing/CommunitySection";
 import TestimonialsSection from "../components/landing/TestimonialsSection";
 import FooterSection from "../components/landing/FooterSection";
-import { JsonLd, organizationJsonLd, websiteJsonLd } from "../lib/seo";
+import { JsonLd, organizationJsonLd, pageMetadata, SITE_DESCRIPTION, websiteJsonLd } from "../lib/seo";
+
+export const metadata = pageMetadata({
+  path: "/",
+  title: "CAT Mentorship and MBA Mock Interviews",
+  description: SITE_DESCRIPTION,
+});
 
 export default function HomePage() {
   return (

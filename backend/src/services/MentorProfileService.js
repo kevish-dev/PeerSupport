@@ -1,3 +1,4 @@
+import { notifyMentorIndex } from './SearchIndexService.js';
 import { prisma } from '../config/database.js';
 import emailService from './EmailService.js';
 import { destroyAsset, isSameCloudinaryAsset } from '../config/cloudinary.js';
@@ -49,6 +50,7 @@ const mapProfile = (profile) => ({
   id: profile.id,
   userId: profile.userId,
   username: profile.username,
+  searchProfileEnabled: profile.searchProfileEnabled,
   name: profile.user.name || null,
   email: profile.user.email,
   linkedInUrl: profile.linkedInUrl,
@@ -252,7 +254,29 @@ class MentorProfileService {
       await removeUploadedAsset(existingProfile.collegeDocumentUrl);
     }
 
+    if (updatedProfile.searchProfileEnabled && updatedProfile.approvalStatus === "APPROVED" && updatedProfile.isVerified) {
+      notifyMentorIndex(updatedProfile.id);
+    }
     return mapProfile(updatedProfile);
+  }
+
+  async setSearchProfileVisibility(userId, enabled) {
+    if (typeof enabled !== "boolean") throw createServiceError(400, "Choose whether to publish your search profile");
+    const profile = await prisma.mentorProfile.findUnique({
+      where: { userId },
+      select: { id: true, isVerified: true, approvalStatus: true, searchProfileEnabled: true },
+    });
+    if (!profile) throw createServiceError(404, "Mentor profile not found");
+    if (enabled && (profile.approvalStatus !== "APPROVED" || !profile.isVerified)) {
+      throw createServiceError(409, "Your mentor profile must be approved before publishing it");
+    }
+    const result = await prisma.mentorProfile.updateMany({
+      where: { id: profile.id, ...(enabled && { approvalStatus: "APPROVED", isVerified: true }) },
+      data: { searchProfileEnabled: enabled },
+    });
+    if (!result.count) throw createServiceError(409, "Mentor profile approval changed. Refresh to try again.");
+    if (profile.searchProfileEnabled !== enabled) notifyMentorIndex(profile.id);
+    return { id: profile.id, searchProfileEnabled: enabled };
   }
 
   async delete(userId) {
@@ -261,6 +285,7 @@ class MentorProfileService {
       select: {
         id: true,
         collegeDocumentUrl: true,
+        searchProfileEnabled: true,
         user: { select: { profilePicture: true } }
       },
     });
@@ -274,6 +299,7 @@ class MentorProfileService {
 
     await prisma.mentorProfile.delete({ where: { userId } });
 
+    if (existingProfile.searchProfileEnabled) notifyMentorIndex(existingProfile.id);
     return { deleted: true };
   }
 
@@ -324,6 +350,7 @@ class MentorProfileService {
       });
     }
 
+    if (updatedProfile.searchProfileEnabled) notifyMentorIndex(updatedProfile.id);
     return mapProfile(updatedProfile);
   }
 }

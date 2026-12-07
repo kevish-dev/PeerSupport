@@ -12,7 +12,7 @@ async function parseResponse(response) {
 }
 
 async function apiRequest(path, options = {}) {
-  const { method = "GET", body, headers = {}, cache } = options;
+  const { method = "GET", body, headers = {}, cache, signal } = options;
   const isFormData = typeof FormData !== "undefined" && body instanceof FormData;
 
   const requestHeaders = isFormData
@@ -26,6 +26,7 @@ async function apiRequest(path, options = {}) {
     method,
     credentials: "include",
     cache,
+    signal,
     headers: requestHeaders,
     body: body ? (isFormData ? body : JSON.stringify(body)) : undefined,
   });
@@ -116,11 +117,11 @@ export const menteeBookingApi = {
 };
 
 export const publicMentorApi = {
-  listMentors(params = {}) {
+  listMentors(params = {}, options) {
     const qs = new URLSearchParams(
       Object.fromEntries(Object.entries(params).filter(([, v]) => v !== '' && v !== null && v !== undefined))
     ).toString();
-    return apiRequest(`/mentors${qs ? `?${qs}` : ''}`);
+    return apiRequest(`/mentors${qs ? `?${qs}` : ''}`, options);
   },
   getMentorProfile(mentorId) {
     return apiRequest(`/mentors/${mentorId}`);
@@ -135,6 +136,9 @@ export const publicMenteeApi = {
 
 
 export const mentorProfileApi = {
+  setSearchProfileVisibility(enabled) {
+    return apiRequest("/mentor-profile/search-visibility", { method: "PATCH", body: { enabled } });
+  },
   getMine() {
     return apiRequest('/mentor-profile');
   },
@@ -415,8 +419,8 @@ const qs = (params = {}) => {
 };
 
 export const contentApi = {
-  listPosts(params = {}) {
-    return apiRequest(`/content/posts${qs(params)}`);
+  listPosts(params = {}, options) {
+    return apiRequest(`/content/posts${qs(params)}`, options);
   },
   getPost(slug) {
     return apiRequest(`/content/posts/${slug}`);

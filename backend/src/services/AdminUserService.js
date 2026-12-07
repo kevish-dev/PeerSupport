@@ -1,3 +1,4 @@
+import { notifyMentorIndex } from './SearchIndexService.js';
 /**
  * Admin User Service
  *
@@ -187,10 +188,10 @@ class AdminUserService {
 
   async updateAccount(actorId, userId, changes, { remove = false } = {}) {
     try {
-      return await prisma.$transaction(async (tx) => {
+      const { updated, searchProfileId } = await prisma.$transaction(async (tx) => {
         const user = await tx.user.findUnique({
           where: { id: userId },
-          select: { ...accountSelect, deletedAt: true, mentorProfile: { select: { id: true } } },
+          select: { ...accountSelect, deletedAt: true, mentorProfile: { select: { id: true, searchProfileEnabled: true } } },
         });
         if (!user || user.deletedAt) throw operationError(404, 'User not found');
 
@@ -248,8 +249,10 @@ class AdminUserService {
           before: { role: user.role, isActive: user.isActive, name: user.name },
           after: { role, isActive, name: updated.name },
         });
-        return updated;
+        return { updated, searchProfileId: user.mentorProfile?.searchProfileEnabled ? user.mentorProfile.id : null };
       }, { isolationLevel: 'Serializable' });
+      if (searchProfileId) notifyMentorIndex(searchProfileId);
+      return updated;
     } catch (error) {
       if (error.code === 'P2034') throw operationError(409, 'This account changed concurrently. Refresh and try again.');
       throw error;

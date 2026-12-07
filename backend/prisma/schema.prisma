@@ -207,6 +207,7 @@ model MentorProfile {
   cashfreeBeneficiaryMode String?
 
   username String @unique
+  searchProfileEnabled Boolean @default(false)
 
   bio String
 

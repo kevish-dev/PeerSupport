@@ -1,10 +1,12 @@
+import { pageMetadata } from "../../lib/seo";
 import PublicShell from "../../components/public/PublicShell";
 import { LegalSection, LegalList, LastUpdated } from "../../components/public/LegalDoc";
 
-export const metadata = {
+export const metadata = pageMetadata({
+  path: "/cookie-policy",
   title: "Cookie Policy",
   description: "How PeerSupport uses cookies and similar technologies.",
-};
+});
 
 export default function CookiePolicyPage() {
   return (

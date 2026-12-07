@@ -1,38 +1,40 @@
-import { SITE_URL, PUBLIC_ROUTES } from "../lib/seo";
-import { API_BASE_URL } from "../lib/api";
+import { absoluteUrl, PUBLIC_ROUTES, SITE_INDEXABLE, mentorProfilePath, resourcePath } from "../lib/seo";
+import { readPublicIndex } from "../lib/publicContent";
 
-export const revalidate = 3600;
+export const revalidate = 300;
 
-/**
- * Approved mentors get their own crawlable profile URLs. A sitemap must never
- * fail the build, so an unreachable API just yields the static routes.
- */
-async function fetchMentorRoutes() {
-  try {
-    const response = await fetch(`${API_BASE_URL}/mentors?limit=500`, {
-      next: { revalidate },
-    });
-    if (!response.ok) return [];
-
-    const payload = await response.json();
-    return (payload?.data?.mentors || []).map((mentor) => ({
-      url: `${SITE_URL}/mentee/find-mentors/${mentor.id}`,
-      lastModified: new Date(),
-      changeFrequency: "weekly",
-      priority: 0.6,
-    }));
-  } catch {
-    return [];
+async function listPublicEntries(path, key) {
+  const entries = [];
+  const limit = 100;
+  for (let page = 1; entries.length < 24900; page += 1) {
+    const result = await readPublicIndex(`${path}?page=${page}&limit=${limit}`);
+    const items = result?.[key];
+    if (!Array.isArray(items) || !items.length) break;
+    entries.push(...items);
+    if (items.length < limit || entries.length >= result.total) break;
   }
+  return entries;
+}
+
+function sitemapEntry(path, date) {
+  return {
+    url: absoluteUrl(path),
+    ...(date && Number.isFinite(Date.parse(date)) && { lastModified: new Date(date) }),
+  };
 }
 
 export default async function sitemap() {
-  const staticRoutes = PUBLIC_ROUTES.map(({ path, priority, changeFrequency }) => ({
-    url: `${SITE_URL}${path}`,
-    lastModified: new Date(),
-    changeFrequency,
-    priority,
-  }));
+  if (!SITE_INDEXABLE) return [];
 
-  return [...staticRoutes, ...(await fetchMentorRoutes())];
+  const [mentors, articles] = await Promise.all([
+    listPublicEntries("/mentors/search-profiles", "profiles"),
+    listPublicEntries("/content/posts", "posts"),
+  ]);
+  const entries = [
+    ...PUBLIC_ROUTES.map((path) => sitemapEntry(path, path === "/resources/iim-interview-preparation" ? "2026-12-07" : null)),
+    ...mentors.filter((mentor) => mentor.id).map((mentor) => sitemapEntry(mentorProfilePath(mentor.id), mentor.updatedAt)),
+    ...articles.filter((article) => article.slug && article.status === "PUBLISHED")
+      .map((article) => sitemapEntry(resourcePath(article.slug), article.updatedAt || article.publishedAt)),
+  ];
+  return [...new Map(entries.map((entry) => [entry.url, entry])).values()];
 }

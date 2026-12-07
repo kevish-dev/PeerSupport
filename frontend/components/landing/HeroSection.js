@@ -10,10 +10,10 @@ import PillButton from "../ui/PillButton";
 import { ArrowRight, Sparkles, Menu, X } from "lucide-react";
 
 const navItems = [
-  { label: "Find Mentors", href: "/mentee/find-mentors" },
+  { label: "Find Mentors", href: "/find-mentors" },
   { label: "Services", href: "#services" },
   { label: "How It Works", href: "#how-it-works" },
-  { label: "About", href: "#about" },
+  { label: "About", href: "/about" },
 ];
 
 const BRAND_BG = "#FDF5F3";
@@ -182,21 +182,17 @@ export default function HeroSection() {
 
             {/* Heading */}
             <h1 className="mt-5 text-[2.8rem] font-extrabold leading-[1.1] tracking-[-0.03em] text-[#0d0d0f] sm:text-[3.4rem] lg:text-[3.8rem]">
-              Your Gateway to
-              <br />
-              <span className="inline-block pb-1">Top B&#8209;Schools</span>
+              CAT Mentorship and MBA Mock Interviews
             </h1>
 
             {/* Subtitle */}
             <p className="mt-6 max-w-120 text-base leading-[1.75] text-[#5c5f69] sm:text-[1.05rem]">
-              Connect with experienced mentors from IIMs, FMS &amp; top
-              B&#8209;schools. Get personalized guidance, ace your interviews,
-              and achieve your MBA dreams.
+              Find a mentor to review your CAT preparation, practise an MBA personal interview, or plan your next step after the exam.
             </p>
 
             {/* CTA */}
             <div className="mt-8 flex flex-wrap items-center gap-3">
-              <PillButton href="/mentee/find-mentors" variant="yellow">
+              <PillButton href="/find-mentors" variant="yellow">
                 Find Your Mentor
                 <ArrowRight size={16} className="ml-2" />
               </PillButton>
