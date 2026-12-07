@@ -339,8 +339,9 @@ export const v2Api = {
 
   // ─── Slot Generation (mentee side) ───────────────────────────────────
   /** Generate available slots for a mentor + service + date */
-  getSlots(mentorProfileId, { serviceId, date }) {
-    return apiRequest(`/v2/mentors/${mentorProfileId}/slots?serviceId=${serviceId}&date=${date}`);
+  getSlots(mentorProfileId, { serviceId, date }, { signal } = {}) {
+    const query = new URLSearchParams({ serviceId, date });
+    return apiRequest(`/v2/mentors/${mentorProfileId}/slots?${query}`, { signal });
   },
 
   // ─── Bookings ────────────────────────────────────────────────────────
@@ -349,8 +350,8 @@ export const v2Api = {
     return apiRequest('/v2/bookings', { method: 'POST', body: data });
   },
   /** Get a single booking */
-  getBooking(bookingId) {
-    return apiRequest(`/v2/bookings/${bookingId}`);
+  getBooking(bookingId, { signal } = {}) {
+    return apiRequest(`/v2/bookings/${bookingId}`, { signal });
   },
   /** Cancel a booking (mentor or mentee) */
   cancelBooking(bookingId, data = {}) {

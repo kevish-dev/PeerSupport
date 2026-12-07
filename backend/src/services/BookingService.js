@@ -385,6 +385,7 @@ class BookingService {
       mentorName: b.mentorProfile?.user?.name || 'Mentor',
       mentorPicture: b.mentorProfile?.user?.profilePicture || null,
       mentorProfileId: b.mentorProfile?.id || null,
+      mentorServiceId: b.mentorService?.id || null,
       serviceType: b.mentorService?.title || 'Session',
       durationMinutes: b.mentorService?.durationMinutes || 60,
       price: b.mentorService?.price || 0,

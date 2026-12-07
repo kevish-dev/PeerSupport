@@ -15,14 +15,12 @@ import {
   bookingIdParamSchema,
 } from '../../validators/v2.validator.js';
 import { checkConflictWithLock } from '../../utils/conflictGuard.js';
-import { generateSlots } from '../../utils/slotGenerator.js';
-import { dateTimeToTimeString } from '../../utils/timeUtils.js';
-import { istTimeAndDateToUtc, istToUtc, utcToIst, utcToIstDateString } from '../../utils/timezoneUtils.js';
+import { istToUtc, utcToIst, utcToIstDateString } from '../../utils/timezoneUtils.js';
 import { emitSlotUpdate } from '../../config/socket.js';
-import { ACTIVE_STATUSES } from '../../utils/bookingStateMachine.js';
 import { beginCashfreeCheckout } from '../cashfree/checkout.js';
 import cancellationService from '../CancellationService.js';
 import { assertCheckoutAvailable } from '../MaintenanceService.js';
+import slotQueryService from './SlotQueryService.js';
 
 const createServiceError = (statusCode, message) => {
   const error = new Error(message);
@@ -192,12 +190,12 @@ class BookingServiceV2 {
         mentorService: {
           select: {
             id: true,
-            serviceId: true,
             durationMinutes: true,
             bufferMinutes: true,
             price: true,
           },
         },
+        sharedDocuments: { select: { documentId: true } },
         payment: true,
       },
     });
@@ -270,7 +268,7 @@ class BookingServiceV2 {
       });
       if (!updated.count) throw createServiceError(409, 'Booking status changed. Refresh and try again.');
 
-      // 2. Create child booking with new times, linked to parent
+      // 2. Create the replacement booking with the existing session details.
       const child = await tx.booking.create({
         data: {
           menteeId: existing.menteeId,
@@ -279,13 +277,18 @@ class BookingServiceV2 {
           startTime: newStartUtc,
           endTime: newEndUtc,
           status: existing.status, // Keep same status (CONFIRMED or PAYMENT_PENDING)
-          meetingLink: `/meeting/${existing.id}`, // Will be updated
+          paymentId: existing.paymentId,
           purposeOfCall: existing.purposeOfCall,
           notes: existing.notes,
           menteePhone: existing.menteePhone,
           menteeEmail: existing.menteeEmail,
           discussionTopic: existing.discussionTopic,
           specificQuestions: existing.specificQuestions,
+          shareProfile: existing.shareProfile,
+          sharedFeedbackBookingId: existing.sharedFeedbackBookingId,
+          ...(existing.sharedDocuments.length > 0 && {
+            sharedDocuments: { createMany: { data: existing.sharedDocuments } },
+          }),
           parentBookingId: validId,
         },
       });
@@ -305,6 +308,11 @@ class BookingServiceV2 {
       });
 
       return child;
+    }, { isolationLevel: 'Serializable' }).catch((error) => {
+      if (error.code === 'P2034' || error.meta?.code === '40001') {
+        throw createServiceError(409, 'The slot or booking changed. Refresh and choose an available time.');
+      }
+      throw error;
     });
 
     // Emit slot updates
@@ -332,83 +340,16 @@ class BookingServiceV2 {
   }
 
   async assertSlotAvailable({ mentorProfileId, mentorService, startTimeUtc, endTimeUtc, excludeBookingId = null }) {
-    const dateStr = utcToIstDateString(startTimeUtc);
-    const requestedDate = new Date(`${dateStr}T00:00:00.000Z`);
-
-    const windows = await prisma.availabilityWindow.findMany({
-      where: {
-        mentorProfileId,
-        specificDate: requestedDate,
-        windowServices: {
-          some: {
-            mentorServiceId: mentorService.id,
-          },
-        },
-      },
-      orderBy: { startTime: 'asc' },
-    });
-
-    if (windows.length === 0) {
-      throw createServiceError(400, 'No availability windows found for this date');
-    }
-
-    // Query existing active bookings for this mentor on this date
-    // so generateSlots can properly exclude already-booked time ranges
-    const dayStartUtc = istTimeAndDateToUtc(dateStr, '00:00');
-    const dayEndUtc = istTimeAndDateToUtc(dateStr, '23:59');
-
-    const existingBookingsFilter = {
-      mentorProfileId,
-      status: { in: ACTIVE_STATUSES },
-      startTime: { lt: dayEndUtc },
-      endTime: { gt: dayStartUtc },
-    };
-
-    // For reschedule, exclude the booking being rescheduled from the overlap check
-    if (excludeBookingId) {
-      existingBookingsFilter.id = { not: excludeBookingId };
-    }
-
-    const existingBookings = await prisma.booking.findMany({
-      where: existingBookingsFilter,
-      select: { startTime: true, endTime: true },
-    });
-
-    const now = new Date();
-    const slots = [];
-
-    for (const window of windows) {
-      const windowStart = istTimeAndDateToUtc(
-        dateStr,
-        dateTimeToTimeString(window.startTime)
-      );
-      const windowEnd = istTimeAndDateToUtc(
-        dateStr,
-        dateTimeToTimeString(window.endTime)
-      );
-
-      slots.push(
-        ...generateSlots(
-          { startTime: windowStart, endTime: windowEnd },
-          mentorService.durationMinutes,
-          existingBookings,
-          {
-            bufferMinutes: mentorService.bufferMinutes ?? 0,
-            now,
-            minLeadMinutes: 15,
-          }
-        )
-      );
-    }
-
-    const match = slots.some(
-      (s) =>
-        s.startTime.getTime() === startTimeUtc.getTime() &&
-        s.endTime.getTime() === endTimeUtc.getTime()
+    const date = utcToIstDateString(startTimeUtc);
+    const { slots, message } = await slotQueryService.findAvailableSlots(
+      mentorProfileId, mentorService, date, { excludeBookingId },
+    );
+    const match = slots.some((slot) =>
+      Date.parse(slot.startTime) === +startTimeUtc && Date.parse(slot.endTime) === +endTimeUtc,
     );
 
     if (!match) {
-      throw createServiceError(400, 'Selected slot is not available');
+      throw createServiceError(400, message || 'Selected slot is not available');
     }
   }
 

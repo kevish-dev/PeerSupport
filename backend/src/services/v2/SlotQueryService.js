@@ -16,6 +16,7 @@ import { prisma } from '../../config/database.js';
 import { CASHFREE_CHECKOUT_MINUTES } from '../../config/cashfree.js';
 import { slotsQuerySchema, mentorIdParamSchema } from '../../validators/v2.validator.js';
 import { generateSlots } from '../../utils/slotGenerator.js';
+import { ACTIVE_STATUSES } from '../../utils/bookingStateMachine.js';
 import { dateTimeToTimeString, getDayOfWeekFromDate } from '../../utils/timeUtils.js';
 import { istTimeAndDateToUtc, istToUtc, utcToIst } from '../../utils/timezoneUtils.js';
 
@@ -60,14 +61,17 @@ class SlotQueryService {
       throw createServiceError(404, 'This mentor does not offer this service or it is inactive');
     }
 
-    // 3. Normalize the requested date
+    return this.findAvailableSlots(validMentorId, mentorService, date);
+  }
+
+  async findAvailableSlots(mentorProfileId, mentorService, date, { excludeBookingId } = {}) {
     const requestedDate = new Date(date + 'T00:00:00.000Z');
 
     // 4. Find matching availability windows.
     //    A date-specific window overrides the weekly schedule for that date, so
     //    the recurring fallback only applies when the date has no override at all.
     const dateOverrides = await prisma.availabilityWindow.findMany({
-      where: { mentorProfileId: validMentorId, specificDate: requestedDate },
+      where: { mentorProfileId, specificDate: requestedDate },
       orderBy: { startTime: 'asc' },
       include: { windowServices: { select: { mentorServiceId: true } } },
     });
@@ -78,7 +82,7 @@ class SlotQueryService {
     } else {
       windows = await prisma.availabilityWindow.findMany({
         where: {
-          mentorProfileId: validMentorId,
+          mentorProfileId,
           dayOfWeek: getDayOfWeekFromDate(requestedDate),
         },
         orderBy: { startTime: 'asc' },
@@ -102,14 +106,15 @@ class SlotQueryService {
     // 5. Fetch ALL PENDING/CONFIRMED bookings for this mentor on this date
     //    (cross-service — any booking blocks the mentor's time)
     const dateStart = istToUtc(`${date}T00:00:00`);
-    const dateEnd = istToUtc(`${date}T23:59:59.999`);
+    const dateEnd = new Date(dateStart.getTime() + 24 * 60 * 60 * 1000);
 
     const existingBookings = await prisma.booking.findMany({
       where: {
-        mentorProfileId: validMentorId,
-        status: { in: ['PAYMENT_PENDING', 'CONFIRMED', 'IN_PROGRESS', 'RESCHEDULE_REQUESTED'] },
+        mentorProfileId,
+        status: { in: ACTIVE_STATUSES },
         startTime: { lt: dateEnd },
         endTime: { gt: dateStart },
+        ...(excludeBookingId && { id: { not: excludeBookingId } }),
       },
       select: {
         startTime: true,

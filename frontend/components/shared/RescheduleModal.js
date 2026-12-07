@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useMemo } from "react";
 import {
   X,
   Calendar as CalendarIcon,
@@ -30,6 +30,9 @@ export default function RescheduleModal({ session, onClose, onSuccess }) {
   const [selectedSlot, setSelectedSlot] = useState(null);
   const [rescheduling, setRescheduling] = useState(false);
   const [error, setError] = useState("");
+  const bookingId = session.id;
+  const sessionMentorId = session.mentorProfileId || session.mentor?.id;
+  const sessionServiceId = session.mentorServiceId || session.service?.id;
 
   // Generate next 14 days for date picker
   const dateOptions = useMemo(() => {
@@ -41,44 +44,51 @@ export default function RescheduleModal({ session, onClose, onSuccess }) {
     return dates;
   }, []);
 
-  // Fetch slots when date changes
-  const fetchSlots = useCallback(
-    async (date) => {
-      if (!date) return;
-      try {
-        setLoadingSlots(true);
-        setSelectedSlot(null);
-        setError("");
-        const dateStr = format(date, "yyyy-MM-dd");
-        const res = await v2Api.getSlots(session.mentorProfileId, {
-          serviceId: session.mentorServiceId,
-          date: dateStr,
-        });
-        setSlots(res.data?.slots || []);
-      } catch (err) {
-        console.error("Failed to fetch slots:", err);
-        setSlots([]);
-        setError(err.message || "Failed to load available slots");
-      } finally {
-        setLoadingSlots(false);
-      }
-    },
-    [session.mentorProfileId, session.mentorServiceId]
-  );
-
   useEffect(() => {
-    if (selectedDate) {
-      fetchSlots(selectedDate);
+    if (!selectedDate) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+
+    async function fetchSlots() {
+      setLoadingSlots(true);
+      setSelectedSlot(null);
+      setSlots([]);
+      setError("");
+      try {
+        let mentorId = sessionMentorId;
+        let serviceId = sessionServiceId;
+        if (!mentorId || !serviceId) {
+          const response = await v2Api.getBooking(bookingId, { signal });
+          const booking = response.data?.booking;
+          mentorId ||= booking?.mentor?.id;
+          serviceId ||= booking?.service?.id;
+        }
+        if (!mentorId || !serviceId) {
+          throw new Error("This booking’s mentor service could not be found. Contact support for help rescheduling.");
+        }
+        const res = await v2Api.getSlots(mentorId, {
+          serviceId,
+          date: format(selectedDate, "yyyy-MM-dd"),
+        }, { signal });
+        if (!signal.aborted) setSlots(res.data?.slots || []);
+      } catch (err) {
+        if (!signal.aborted) setError(err.message || "Failed to load available slots");
+      } finally {
+        if (!signal.aborted) setLoadingSlots(false);
+      }
     }
-  }, [selectedDate, fetchSlots]);
+
+    void fetchSlots();
+    return () => controller.abort();
+  }, [bookingId, selectedDate, sessionMentorId, sessionServiceId]);
 
   const handleReschedule = async () => {
-    if (!selectedSlot) return;
+    if (!selectedSlot || loadingSlots || rescheduling) return;
 
     try {
       setRescheduling(true);
       setError("");
-      await v2Api.rescheduleBooking(session.id, {
+      await v2Api.rescheduleBooking(bookingId, {
         startTime: selectedSlot.startTime,
         endTime: selectedSlot.endTime,
       });
@@ -153,7 +163,14 @@ export default function RescheduleModal({ session, onClose, onSuccess }) {
                 return (
                   <button
                     key={date.toISOString()}
-                    onClick={() => setSelectedDate(date)}
+                    disabled={rescheduling}
+                    onClick={() => {
+                      if (isSelected) return;
+                      setSelectedSlot(null);
+                      setSlots([]);
+                      setLoadingSlots(true);
+                      setSelectedDate(date);
+                    }}
                     className={`flex flex-col items-center rounded-xl border-2 border-black px-4 py-3 min-w-[72px] transition-all cursor-pointer ${
                       isSelected
                         ? "bg-[#5061E4] text-white shadow-[3px_3px_0_0_#000]"
@@ -191,7 +208,7 @@ export default function RescheduleModal({ session, onClose, onSuccess }) {
                     Loading slots...
                   </span>
                 </div>
-              ) : slots.length === 0 ? (
+              ) : slots.length === 0 ? !error && (
                 <div className="rounded-xl border-2 border-dashed border-gray-300 bg-gray-50 p-6 text-center">
                   <CalendarIcon className="mx-auto h-8 w-8 text-gray-300 mb-2" />
                   <p className="text-sm font-bold text-gray-400">
@@ -260,7 +277,7 @@ export default function RescheduleModal({ session, onClose, onSuccess }) {
           </button>
           <button
             onClick={handleReschedule}
-            disabled={!selectedSlot || rescheduling}
+            disabled={!selectedSlot || loadingSlots || rescheduling}
             className={`flex-1 rounded-xl border-2 border-black py-3 text-sm font-extrabold text-white transition-transform cursor-pointer ${
               !selectedSlot || rescheduling
                 ? "bg-gray-400 cursor-not-allowed opacity-60"

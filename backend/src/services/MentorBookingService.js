@@ -12,6 +12,8 @@ const createServiceError = (statusCode, message) => {
 
 const mapBooking = (b) => ({
   id: b.id,
+  mentorProfileId: b.mentorProfileId,
+  mentorServiceId: b.mentorServiceId,
   status: b.status,
   startTime: b.startTime,
   endTime: b.endTime,
