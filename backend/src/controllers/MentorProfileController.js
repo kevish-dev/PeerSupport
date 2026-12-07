@@ -3,6 +3,7 @@ import authService, { mapUserWithOnboardingState } from "../services/AuthService
 import { prisma } from "../config/database.js";
 import { ApiResponse } from "../utils/apiResponse.js";
 import { destroyAsset } from "../config/cloudinary.js";
+import { recordExperienceError } from "../observability/mentorExperienceMetrics.js";
 
 const cleanupNewUploads = async (uploadedFiles = {}) => {
   await Promise.allSettled(Object.values(uploadedFiles).filter(Boolean).map(destroyAsset));
@@ -60,6 +61,7 @@ class MentorProfileController {
           }),
         );
     } catch (error) {
+      recordExperienceError(res, error);
       const statusCode = getStatusCode(error);
       return res.status(statusCode).json({
         success: false,
@@ -103,6 +105,7 @@ class MentorProfileController {
           }),
         );
     } catch (error) {
+      recordExperienceError(res, error);
       await cleanupNewUploads(req.uploadedFiles);
       const statusCode = getStatusCode(error);
       return res.status(statusCode).json({
@@ -147,6 +150,7 @@ class MentorProfileController {
           }),
         );
     } catch (error) {
+      recordExperienceError(res, error);
       await cleanupNewUploads(req.uploadedFiles);
       const statusCode = getStatusCode(error);
       return res.status(statusCode).json({
@@ -163,6 +167,7 @@ class MentorProfileController {
         .status(200)
         .json(new ApiResponse(200, "Mentor profile deleted successfully"));
     } catch (error) {
+      recordExperienceError(res, error);
       const statusCode = getStatusCode(error);
       return res.status(statusCode).json({
         success: false,

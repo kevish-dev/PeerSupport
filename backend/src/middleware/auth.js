@@ -3,6 +3,7 @@ import { prisma } from "../config/database.js";
 import { ApiError } from "../utils/apiError.js";
 import { getMentorApprovalStatus } from "../utils/mentorApproval.js";
 import { ADMIN_ROLES, STAFF_ROLES } from "../utils/staffRoles.js";
+import { recordExperienceError } from "../observability/mentorExperienceMetrics.js";
 
 const mapRequestUser = (user) => {
   const hasMenteeProfile = Boolean(user.menteeProfile);
@@ -87,6 +88,7 @@ const authenticateJWT = async (req, res, next) => {
     };
     next();
   } catch (error) {
+    recordExperienceError(res, error);
     if (error.name === "TokenExpiredError") {
       return res
         .status(401)

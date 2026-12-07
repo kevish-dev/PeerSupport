@@ -1,10 +1,16 @@
 import mentorBookingService from '../services/MentorBookingService.js';
 import { ApiResponse } from '../utils/apiResponse.js';
+import { recordExperienceError } from '../observability/mentorExperienceMetrics.js';
 
 const getStatusCode = (error) => {
   if (error?.statusCode) return error.statusCode;
   if (error?.name === 'ZodError') return 400;
   return 500;
+};
+
+const sendBookingError = (res, error) => {
+  recordExperienceError(res, error);
+  return res.status(getStatusCode(error)).json({ success: false, message: error.message });
 };
 
 class MentorBookingController {
@@ -13,7 +19,7 @@ class MentorBookingController {
       const stats = await mentorBookingService.getDashboardStats(req.user.mentorProfileId);
       return res.status(200).json(new ApiResponse(200, 'Dashboard stats fetched', { stats }));
     } catch (error) {
-      return res.status(getStatusCode(error)).json({ success: false, message: error.message });
+      return sendBookingError(res, error);
     }
   }
 
@@ -22,7 +28,7 @@ class MentorBookingController {
       const mentees = await mentorBookingService.listMentees(req.user.mentorProfileId);
       return res.status(200).json(new ApiResponse(200, 'Mentees fetched', { mentees }));
     } catch (error) {
-      return res.status(getStatusCode(error)).json({ success: false, message: error.message });
+      return sendBookingError(res, error);
     }
   }
 
@@ -34,7 +40,7 @@ class MentorBookingController {
       );
       return res.status(200).json(new ApiResponse(200, 'Bookings fetched', { bookings }));
     } catch (error) {
-      return res.status(getStatusCode(error)).json({ success: false, message: error.message });
+      return sendBookingError(res, error);
     }
   }
 
@@ -43,7 +49,7 @@ class MentorBookingController {
       const earnings = await mentorBookingService.getEarnings(req.user.mentorProfileId);
       return res.status(200).json(new ApiResponse(200, 'Earnings fetched', { earnings }));
     } catch (error) {
-      return res.status(getStatusCode(error)).json({ success: false, message: error.message });
+      return sendBookingError(res, error);
     }
   }
 
@@ -56,7 +62,7 @@ class MentorBookingController {
       );
       return res.status(200).json(new ApiResponse(200, 'Sessions fetched', data));
     } catch (error) {
-      return res.status(getStatusCode(error)).json({ success: false, message: error.message });
+      return sendBookingError(res, error);
     }
   }
 }

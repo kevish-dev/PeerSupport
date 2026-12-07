@@ -1,4 +1,11 @@
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8080/api";
+export const API_TRANSPORT_FAILURE_EVENT = "peersupport:api-transport-failure";
+
+function reportTransportFailure(type, signal) {
+  if (typeof window !== "undefined" && !signal?.aborted) {
+    window.dispatchEvent(new CustomEvent(API_TRANSPORT_FAILURE_EVENT, { detail: type }));
+  }
+}
 
 async function parseResponse(response) {
   const contentType = response.headers.get("content-type") || "";
@@ -22,16 +29,29 @@ async function apiRequest(path, options = {}) {
         ...headers,
       };
 
-  const response = await fetch(`${API_BASE_URL}${path}`, {
-    method,
-    credentials: "include",
-    cache,
-    signal,
-    headers: requestHeaders,
-    body: body ? (isFormData ? body : JSON.stringify(body)) : undefined,
-  });
+  const requestBody = body ? (isFormData ? body : JSON.stringify(body)) : undefined;
+  let response;
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, {
+      method,
+      credentials: "include",
+      cache,
+      signal,
+      headers: requestHeaders,
+      body: requestBody,
+    });
+  } catch (error) {
+    reportTransportFailure("network_error", signal);
+    throw error;
+  }
 
-  const payload = await parseResponse(response);
+  let payload;
+  try {
+    payload = await parseResponse(response);
+  } catch (error) {
+    reportTransportFailure("invalid_response", signal);
+    throw error;
+  }
   if (!response.ok) {
     const errorMessage = payload?.message || payload?.errors || "Request failed";
     const requestError = new Error(errorMessage);

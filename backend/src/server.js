@@ -15,6 +15,7 @@ import routes from "./routes/index.routes.js";
 import cronScheduler from "./jobs/cronScheduler.js";
 import { receiveCashfreeWebhook } from "./services/cashfree/worker.js";
 import { countApiResponses, startMentorOnboardingMetrics } from "./observability/mentorOnboardingMetrics.js";
+import { recordExperienceError } from "./observability/mentorExperienceMetrics.js";
 
 export const app = express();
 const httpServer = createServer(app);
@@ -73,6 +74,7 @@ app.use((req, res) => {
 
 // Error handler
 app.use((err, req, res, next) => {
+  recordExperienceError(res, err);
   console.error("Error:", {
     message: err.message,
     stack: err.stack,

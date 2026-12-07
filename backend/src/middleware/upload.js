@@ -2,6 +2,7 @@ import multer from 'multer';
 import { randomUUID } from 'node:crypto';
 import cloudinary, { getFolder } from '../config/cloudinary.js';
 import { prisma } from '../config/database.js';
+import { recordExperienceError } from '../observability/mentorExperienceMetrics.js';
 
 // ─── Multer: memory storage (files stay as buffers, never touch disk) ────────
 
@@ -148,6 +149,7 @@ const resolveUserInfo = async (userId, role) => {
 const mentorProfileUpload = (req, res, next) => {
   mentorUploadFieldsHandler(req, res, async (error) => {
     if (error) {
+      recordExperienceError(res, error);
       return res.status(400).json({
         success: false,
         message: error.message || 'File upload failed',
@@ -207,6 +209,7 @@ const mentorProfileUpload = (req, res, next) => {
       req.uploadedFiles = uploads;
       next();
     } catch (uploadError) {
+      recordExperienceError(res, uploadError);
       console.error('[Cloudinary] Upload failed:', uploadError);
       return res.status(500).json({
         success: false,

@@ -1,4 +1,5 @@
 import { getMaintenanceStatus } from '../services/MaintenanceService.js';
+import { recordExperienceMaintenance } from '../observability/mentorExperienceMetrics.js';
 
 const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 const ALLOWED_WRITES = [
@@ -20,6 +21,7 @@ export async function enforceMaintenance(req, res, next) {
   try {
     const { active, window } = await getMaintenanceStatus();
     if (!active) return next();
+    recordExperienceMaintenance(res);
     if (window.endsAt) {
       res.set('Retry-After', String(Math.max(1, Math.ceil((window.endsAt - Date.now()) / 1000))));
     }

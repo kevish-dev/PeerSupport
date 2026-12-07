@@ -1,4 +1,5 @@
 import { ApiResponse } from './apiResponse.js';
+import { recordExperienceError } from '../observability/mentorExperienceMetrics.js';
 
 export const getErrorStatusCode = (error) => {
   if (error?.statusCode) return error.statusCode;
@@ -15,6 +16,7 @@ export const getErrorMessage = (error, fallback = 'Internal server error') => {
 };
 
 export const sendControllerError = (res, error, options = {}) => {
+  recordExperienceError(res, error);
   const {
     fallback,
     extras = () => ({}),

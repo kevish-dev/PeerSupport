@@ -2,6 +2,7 @@ import { Router } from 'express';
 import multer from 'multer';
 import { authenticateJWT } from '../middleware/auth.js';
 import { uploadSingleFile } from '../controllers/UploadController.js';
+import { recordExperienceError } from '../observability/mentorExperienceMetrics.js';
 
 const router = Router();
 
@@ -35,7 +36,10 @@ router.post(
   authenticateJWT,
   (req, res, next) => {
     upload.single('file')(req, res, (error) => {
-      if (error) return res.status(400).json({ success: false, message: error.message });
+      if (error) {
+        recordExperienceError(res, error);
+        return res.status(400).json({ success: false, message: error.message });
+      }
       next();
     });
   },

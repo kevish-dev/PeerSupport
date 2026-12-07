@@ -29,3 +29,25 @@ groups:
           severity: warning
         annotations:
           summary: Mentor onboarding events are waiting for PostHog delivery
+  - name: mentor-experience
+    rules:
+      - alert: MentorDatabaseSnapshotUnavailable
+        expr: peersupport_mentor_snapshot_available == 0
+        for: 3m
+        labels:
+          severity: warning
+        annotations:
+          summary: The PeerSupport API cannot read the mentor operations snapshot
+      - alert: MentorApiHighServerErrorRate
+        expr: |
+          (
+            sum by (area) (increase(peersupport_mentor_api_requests_total{outcome="server_error"}[10m]))
+            / clamp_min(sum by (area) (increase(peersupport_mentor_api_requests_total{outcome!="aborted"}[10m])), 1)
+          ) > 0.05
+          and on (area)
+          sum by (area) (increase(peersupport_mentor_api_requests_total{outcome!="aborted"}[10m])) >= 10
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: Elevated mentor API server errors in {{ $labels.area }}

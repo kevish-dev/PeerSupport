@@ -2,12 +2,16 @@ import { createServer } from 'node:http';
 import { Prisma } from '@prisma/client';
 import { prisma } from '../config/database.js';
 import { isPostHogOnboardingEnabled, recordMentorOnboarding } from './posthogOnboarding.js';
+import { mentorExperienceMetricLines, observeMentorExperience } from './mentorExperienceMetrics.js';
+import { metric } from './prometheusText.js';
 
 const stages = [
   'invited', 'invitation_expired', 'profile_not_submitted', 'pending_review', 'rejected', 'suspended',
   'approved_needs_service', 'approved_needs_availability', 'booking_setup_ready',
 ];
 const callStatuses = ['scheduled', 'completed', 'cancelled', 'no_show', 'rescheduled'];
+const sessionStatuses = ['completed', 'cancelled_by_mentor', 'cancelled_by_mentee', 'no_show_mentor', 'no_show_mentee'];
+const payoutStatuses = ['requested', 'approved', 'processing'];
 const httpResponses = { '2xx': 0, '3xx': 0, '4xx': 0, '5xx': 0 };
 const metricsEnabled = () => process.env.GRAFANA_METRICS_ENABLED === 'true';
 
@@ -72,6 +76,7 @@ export function trackBookingSetupAfterSuccess(req, res, next) {
 
 export function countApiResponses(req, res, next) {
   if (metricsEnabled()) {
+    observeMentorExperience(req, res);
     res.once('finish', () => {
       const statusClass = `${Math.floor(res.statusCode / 100)}xx`;
       if (statusClass in httpResponses) httpResponses[statusClass]++;
@@ -80,26 +85,39 @@ export function countApiResponses(req, res, next) {
   next();
 }
 
-function metric(name, help, samples, type = 'gauge') {
-  return [
-    `# HELP ${name} ${help}`,
-    `# TYPE ${name} ${type}`,
-    ...samples.map(([labels, value]) => `${name}${labels} ${value}`),
-  ];
-}
-
-export async function renderMentorOnboardingMetrics() {
+async function mentorSnapshotMetricLines() {
   const [snapshot] = await prisma.$queryRaw`
     WITH mentors AS (${mentorStages()}),
+    time_bounds AS (SELECT now() AT TIME ZONE 'UTC' AS now_utc),
     stage_counts AS (SELECT stage, count(*) FROM mentors GROUP BY stage),
     call_counts AS (
       SELECT lower(c.status::text) AS status, count(*)
       FROM "MentorVerificationCall" c JOIN mentors m ON m."profileId" = c."mentorProfileId"
       GROUP BY c.status
+    ),
+    session_counts AS (
+      SELECT lower(b.status::text) AS status, count(*)
+      FROM "Booking" b CROSS JOIN time_bounds t
+      WHERE b."endTime" >= t.now_utc - interval '24 hours' AND b."endTime" < t.now_utc
+        AND b.status IN ('COMPLETED', 'CANCELLED_BY_MENTOR', 'CANCELLED_BY_MENTEE', 'NO_SHOW_MENTOR', 'NO_SHOW_MENTEE')
+      GROUP BY b.status
+    ),
+    payout_counts AS (
+      SELECT lower(p.status::text) AS status, count(*)
+      FROM "Payout" p WHERE p.status IN ('REQUESTED', 'APPROVED', 'PROCESSING')
+      GROUP BY p.status
     )
     SELECT
       (SELECT jsonb_object_agg(stage, count) FROM stage_counts) AS stages,
       (SELECT jsonb_object_agg(status, count) FROM call_counts) AS calls,
+      (SELECT jsonb_object_agg(status, count) FROM session_counts) AS sessions,
+      (SELECT jsonb_object_agg(status, count) FROM payout_counts) AS payouts,
+      (SELECT count(*) FROM "Booking" b CROSS JOIN time_bounds t
+        WHERE b.status IN ('CONFIRMED', 'RESCHEDULE_ACCEPTED')
+          AND b."startTime" >= t.now_utc AND b."startTime" < t.now_utc + interval '7 days') AS "upcomingSessions",
+      (SELECT count(*) FROM "Booking" WHERE status = 'RESCHEDULE_REQUESTED') AS "pendingReschedules",
+      (SELECT greatest(0, extract(epoch FROM (now() AT TIME ZONE 'UTC') - min("requestedAt")))
+        FROM "Payout" WHERE status IN ('REQUESTED', 'APPROVED', 'PROCESSING')) AS "oldestPayout",
       (SELECT count(*) FROM mentors WHERE stage = 'pending_review'
         AND submitted < (now() AT TIME ZONE 'UTC') - interval '24 hours') AS "pendingOverdue",
       (SELECT greatest(0, extract(epoch FROM (now() AT TIME ZONE 'UTC') - min(submitted)))
@@ -119,11 +137,36 @@ export async function renderMentorOnboardingMetrics() {
     ...metric('peersupport_mentor_verification_calls', 'Verification calls by current status for active mentors.',
       callStatuses.map((status) => [`{status="${status}"}`, snapshot.calls?.[status] ?? 0])),
     ...metric('peersupport_mentor_verification_calls_overdue', 'Scheduled verification calls past their end time.', [['', snapshot.callsOverdue]]),
-    ...metric('peersupport_posthog_onboarding_enabled', 'Whether PostHog Cloud capture is configured.', [['', Number(isPostHogOnboardingEnabled())]]),
     ...metric('peersupport_posthog_onboarding_queue_depth', 'Mentor onboarding events awaiting PostHog delivery.', [['', snapshot.queueDepth]]),
     ...metric('peersupport_posthog_onboarding_oldest_event_seconds', 'Age of the oldest undelivered event in seconds.', [['', snapshot.queueAge]]),
+    ...metric('peersupport_mentor_upcoming_sessions', 'Confirmed mentor sessions starting in the next seven days.', [['', snapshot.upcomingSessions]]),
+    ...metric('peersupport_mentor_sessions_ended_last_24h', 'Sessions ending in the past 24 hours by current terminal session status.',
+      sessionStatuses.map((status) => [`{status="${status}"}`, snapshot.sessions?.[status] ?? 0])),
+    ...metric('peersupport_mentor_pending_reschedules', 'Bookings with a reschedule request awaiting a decision.', [['', snapshot.pendingReschedules]]),
+    ...metric('peersupport_mentor_outstanding_payouts', 'Mentor withdrawals in progress by status.',
+      payoutStatuses.map((status) => [`{status="${status}"}`, snapshot.payouts?.[status] ?? 0])),
+    ...metric('peersupport_mentor_oldest_outstanding_payout_seconds', 'Age of the oldest outstanding mentor withdrawal in seconds.', [['', snapshot.oldestPayout]]),
+  ];
+}
+
+let pendingSnapshot;
+
+export async function renderMentorOnboardingMetrics() {
+  pendingSnapshot ??= mentorSnapshotMetricLines().catch(() => null).finally(() => { pendingSnapshot = null; });
+  let timeout;
+  const snapshot = await Promise.race([
+    pendingSnapshot,
+    new Promise((resolve) => { timeout = setTimeout(resolve, 2_000, null); }),
+  ]).finally(() => clearTimeout(timeout));
+
+  // Keep serving process counters while the database is unavailable or slow.
+  return [
+    ...metric('peersupport_mentor_snapshot_available', 'Whether the database snapshot was available during this scrape.', [['', Number(Boolean(snapshot))]]),
+    ...(snapshot ?? []),
+    ...metric('peersupport_posthog_onboarding_enabled', 'Whether PostHog Cloud capture is configured.', [['', Number(isPostHogOnboardingEnabled())]]),
     ...metric('peersupport_api_http_responses_total', 'API responses by HTTP status class.',
       Object.entries(httpResponses).map(([statusClass, count]) => [`{status_class="${statusClass}"}`, count]), 'counter'),
+    ...mentorExperienceMetricLines(),
     '',
   ].join('\n');
 }
