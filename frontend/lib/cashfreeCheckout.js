@@ -30,7 +30,7 @@ export function checkoutRequestKey(...bookingDetails) {
     if (Date.now() < expires) return id;
   }
   const id = window.crypto.randomUUID();
-  window.sessionStorage.setItem(key, JSON.stringify({ id, expires: Date.now() + 15 * 60_000 }));
+  window.sessionStorage.setItem(key, JSON.stringify({ id, expires: Date.now() + 16 * 60_000 }));
   return id;
 }
 

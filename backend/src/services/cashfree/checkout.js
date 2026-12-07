@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { prisma } from '../../config/database.js';
-import { cashfreeMode, cashfreeRequest, requireCashfree, rupees, serviceError, toMinor } from '../../config/cashfree.js';
+import { CASHFREE_CHECKOUT_MINUTES, cashfreeMode, cashfreeRequest, requireCashfree, rupees, serviceError, toMinor } from '../../config/cashfree.js';
 import { emitSlotUpdate } from '../../config/socket.js';
 import { utcToIst } from '../../utils/timezoneUtils.js';
 import { createBookingWithGuard } from '../../utils/conflictGuard.js';
@@ -8,6 +8,7 @@ import { calculatePlatformFee } from '../../utils/financialCalculator.js';
 import { assertCheckoutAvailable } from '../MaintenanceService.js';
 import payments from '../PaymentService.js';
 import { financialTransaction, lockWallet, recordWalletChange } from './ledger.js';
+import { cashfreeCheckoutError } from './checkoutErrors.js';
 
 const MINUTE = 60000;
 const orderPath = (id) => '/pg/orders/' + encodeURIComponent(id);
@@ -37,9 +38,9 @@ export async function beginCashfreeCheckout(bookingData, merchantPrice, supplied
   });
   let booking = await lookup();
   if (!booking) {
-    const checkoutExpiresAt = new Date(Math.min(Date.now() + 15 * MINUTE, bookingData.startTime.getTime()));
-    if (checkoutExpiresAt.getTime() < Date.now() + 2 * MINUTE) {
-      throw serviceError(400, 'The session starts too soon to complete payment');
+    const checkoutExpiresAt = new Date(Date.now() + CASHFREE_CHECKOUT_MINUTES * MINUTE);
+    if (checkoutExpiresAt > bookingData.startTime) {
+      throw serviceError(400, `Choose a slot that starts at least ${CASHFREE_CHECKOUT_MINUTES} minutes from now to allow time for payment.`);
     }
 
     const platformFeeMinor = toMinor(calculatePlatformFee(rupees(amountMinor)));
@@ -103,8 +104,41 @@ async function openCheckoutOrder(booking) {
   const customer = await prisma.user.findUnique({ where: { id: booking.menteeId }, select: { name: true, email: true } });
   let order;
   try {
-    order = await cashfreeRequest('pg', '/pg/orders', {
-      method: 'POST', key: requestId,
+    order = await getOrCreateCheckoutOrder(booking, customer);
+  } catch (error) {
+    if (error.statusCode !== 502) throw error;
+    throw cashfreeCheckoutError(error, requestId);
+  }
+  assertOrderMatches(order, payment);
+  if (order.order_status === 'PAID') {
+    await reconcileOrder(payment, order);
+    return { bookingId: booking.id, order: { bookingId: booking.id, mode, status: 'PAID' } };
+  }
+  if (order.order_status !== 'ACTIVE' || !order.payment_session_id) {
+    throw serviceError(409, 'This checkout session is no longer available');
+  }
+  return {
+    bookingId: booking.id,
+    order: { bookingId: booking.id, mode, paymentSessionId: order.payment_session_id, expiresAt: payment.checkoutExpiresAt },
+  };
+}
+
+async function getOrCreateCheckoutOrder(booking, customer) {
+  const { payment } = booking;
+  const path = orderPath(payment.providerOrderId);
+  // Resume existing provider orders even after the remaining time is too short for creation.
+  if (payment.checkoutExpiresAt.getTime() - Date.now() <= 15 * MINUTE) {
+    try {
+      return await cashfreeRequest('pg', path);
+    } catch (error) {
+      if (error.providerHttpStatus !== 404) throw error;
+      throw serviceError(409, 'There is too little time left to open this checkout. Choose another slot.');
+    }
+  }
+
+  try {
+    return await cashfreeRequest('pg', '/pg/orders', {
+      method: 'POST', key: payment.checkoutRequestId,
       body: {
         order_id: payment.providerOrderId,
         order_amount: rupees(payment.amountMinor),
@@ -120,27 +154,9 @@ async function openCheckoutOrder(booking) {
       },
     });
   } catch (error) {
-    if (error.providerHttpStatus !== 409 && error.providerCode !== 'order_already_exists') {
-      const code = typeof error.providerCode === 'string' && /^[a-z][a-z0-9_.-]{0,63}$/i.test(error.providerCode)
-        ? error.providerCode
-        : 'unknown';
-      console.warn('[Cashfree] Order creation failed', { requestId, status: error.providerHttpStatus, code });
-      throw error;
-    }
-    order = await cashfreeRequest('pg', orderPath(payment.providerOrderId));
+    if (error.providerHttpStatus !== 409 && error.providerCode !== 'order_already_exists') throw error;
+    return cashfreeRequest('pg', path);
   }
-  assertOrderMatches(order, payment);
-  if (order.order_status === 'PAID') {
-    await reconcileOrder(payment, order);
-    return { bookingId: booking.id, order: { bookingId: booking.id, mode, status: 'PAID' } };
-  }
-  if (order.order_status !== 'ACTIVE' || !order.payment_session_id) {
-    throw serviceError(409, 'This checkout session is no longer available');
-  }
-  return {
-    bookingId: booking.id,
-    order: { bookingId: booking.id, mode, paymentSessionId: order.payment_session_id, expiresAt: payment.checkoutExpiresAt },
-  };
 }
 
 function assertOrderMatches(order, payment) {

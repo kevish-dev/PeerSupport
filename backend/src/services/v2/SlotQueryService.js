@@ -13,6 +13,7 @@
  */
 
 import { prisma } from '../../config/database.js';
+import { CASHFREE_CHECKOUT_MINUTES } from '../../config/cashfree.js';
 import { slotsQuerySchema, mentorIdParamSchema } from '../../validators/v2.validator.js';
 import { generateSlots } from '../../utils/slotGenerator.js';
 import { dateTimeToTimeString, getDayOfWeekFromDate } from '../../utils/timeUtils.js';
@@ -138,7 +139,7 @@ class SlotQueryService {
         {
           bufferMinutes: mentorService.bufferMinutes,
           now,
-          minLeadMinutes: 15,
+          minLeadMinutes: CASHFREE_CHECKOUT_MINUTES,
         }
       );
 

@@ -1,6 +1,8 @@
 import { recordExperienceError } from '../observability/userExperienceMetrics.js';
 import bookingService from '../services/BookingService.js';
+import { checkoutErrorDetails } from '../services/cashfree/checkoutErrors.js';
 import { ApiResponse } from '../utils/apiResponse.js';
+import { sendControllerError } from '../utils/controllerResponse.js';
 
 const getStatusCode = (error) => {
   if (error?.statusCode) return error.statusCode;
@@ -38,13 +40,7 @@ class BookingController {
    * POST /api/bookings/initiate
    * Authenticated mentee — initiate a booking with payment.
    *
-   * This single endpoint:
-   * 1. Creates the PENDING booking + payment
-   * 2. Creates the Razorpay order
-   * 3. Returns everything the frontend needs to open Razorpay checkout
-   *
-   * The slot is held from this moment. If payment fails/dismissed,
-   * the slot is released immediately via /payments/failure.
+   * Reserves the slot, then returns the Cashfree checkout session.
    */
   async initiateBooking(req, res) {
     try {
@@ -58,12 +54,7 @@ class BookingController {
           message: 'You already have a booking for this slot on this date',
         });
       }
-      recordExperienceError(res, error);
-      const statusCode = getStatusCode(error);
-      return res.status(statusCode).json({
-        success: false,
-        message: formatError(error),
-      });
+      return sendControllerError(res, error, { extras: checkoutErrorDetails });
     }
   }
 

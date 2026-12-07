@@ -1,5 +1,6 @@
 import slotQueryService from '../../services/v2/SlotQueryService.js';
 import bookingService from '../../services/v2/BookingService.js';
+import { checkoutErrorDetails } from '../../services/cashfree/checkoutErrors.js';
 import { respond } from '../../utils/controllerResponse.js';
 
 const conflictDetails = (error) => (error.conflicts ? { conflicts: error.conflicts } : {});
@@ -17,7 +18,7 @@ class BookingController {
       statusCode: 201,
       message: 'Booking created',
       action: () => bookingService.createBooking(req.user.id, req.body),
-      error: { extras: conflictDetails },
+      error: { extras: (error) => ({ ...conflictDetails(error), ...checkoutErrorDetails(error) }) },
     });
   }
 

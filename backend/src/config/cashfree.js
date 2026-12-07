@@ -1,5 +1,8 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
+// Cashfree requires more than 15 minutes when it receives the order.
+export const CASHFREE_CHECKOUT_MINUTES = 16;
+
 export const serviceError = (statusCode, message) => Object.assign(new Error(message), { statusCode });
 export const toMinor = (amount) => Math.round(Number(amount) * 100);
 export const rupees = (minor) => minor / 100;
