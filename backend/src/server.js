@@ -103,6 +103,7 @@ const startServer = async () => {
 
       // Start cron jobs
       cronScheduler.start();
+      // Start the loopback-only metrics listener when enabled.
       startMentorOnboardingMetrics();
     });
   } catch (error) {
