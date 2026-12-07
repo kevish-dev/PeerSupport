@@ -278,7 +278,7 @@ class MentorBookingService {
   }
 
   /**
-   * Sessions page: all sessions for the mentor within a given month,
+   * Sessions page: calendar entries for the mentor within a given month,
    * plus upcoming sessions (from today onward, regardless of month).
    * Used to power the calendar + sidebar + day-detail panels.
    */
@@ -306,28 +306,28 @@ class MentorBookingService {
       },
     };
 
-    // 1. All sessions in the target calendar month
-    const calendarSessions = await prisma.booking.findMany({
-      where: {
-        mentorProfileId,
-        status: { notIn: CANCELLED_STATUSES },
-        startTime: { gte: monthStart, lte: monthEnd },
-      },
-      include: sessionInclude,
-      orderBy: { startTime: "asc" },
-    });
-
-    // 2. Upcoming sessions (from now onward, any month) — limited to next 10
-    const upcomingSessions = await prisma.booking.findMany({
-      where: {
-        mentorProfileId,
-        status: { in: ["CONFIRMED", "PAYMENT_PENDING", "IN_PROGRESS"] },
-        endTime: { gte: now },
-      },
-      include: sessionInclude,
-      orderBy: { startTime: "asc" },
-      take: 10,
-    });
+    // Use one snapshot for the calendar and upcoming list during a reschedule.
+    const [calendarSessions, upcomingSessions] = await prisma.$transaction([
+      prisma.booking.findMany({
+        where: {
+          mentorProfileId,
+          status: { notIn: [...CANCELLED_STATUSES, "RESCHEDULE_ACCEPTED"] },
+          startTime: { gte: monthStart, lte: monthEnd },
+        },
+        include: sessionInclude,
+        orderBy: { startTime: "asc" },
+      }),
+      prisma.booking.findMany({
+        where: {
+          mentorProfileId,
+          status: { in: ["CONFIRMED", "PAYMENT_PENDING", "IN_PROGRESS"] },
+          endTime: { gte: now },
+        },
+        include: sessionInclude,
+        orderBy: { startTime: "asc" },
+        take: 10,
+      }),
+    ], { isolationLevel: "RepeatableRead" });
 
     const mapSession = (b) => ({
       id: b.id,

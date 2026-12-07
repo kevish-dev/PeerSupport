@@ -273,12 +273,12 @@ export const mentorBookingApi = {
   getAnalytics() {
     return apiRequest('/mentor-bookings/analytics');
   },
-  getSessions({ month, year } = {}) {
+  getSessions({ month, year, signal } = {}) {
     const params = new URLSearchParams();
     if (month) params.set('month', month);
     if (year) params.set('year', year);
     const qs = params.toString();
-    return apiRequest(`/mentor-bookings/sessions${qs ? `?${qs}` : ''}`);
+    return apiRequest(`/mentor-bookings/sessions${qs ? `?${qs}` : ''}`, { signal, cache: "no-store" });
   },
 };
 

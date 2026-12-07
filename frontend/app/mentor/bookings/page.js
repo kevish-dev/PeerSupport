@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useMemo, useCallback } from "react";
+import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
 import {
   ChevronLeft,
@@ -15,6 +15,8 @@ import {
 import { format, isSameDay } from "date-fns";
 import { mentorBookingApi, resolveUploadUrl } from "../../../lib/api";
 import { canJoinSession, joinDisabledReason } from "../../../lib/sessionUtils";
+import useSocket from "../../../lib/useSocket";
+import useAuthStore from "../../../store/useAuthStore";
 import { toast } from "sonner";
 import MentorBookingDetailsModal from "../../../components/mentor/MentorBookingDetailsModal";
 
@@ -274,29 +276,47 @@ export default function MentorSessionsPage() {
   const [loading, setLoading] = useState(true);
   const [calendarSessions, setCalendarSessions] = useState([]);
   const [upcomingSessions, setUpcomingSessions] = useState([]);
-  const [datesWithSessions, setDatesWithSessions] = useState([]);
   const [detailsSession, setDetailsSession] = useState(null);
+  const mentorProfileId = useAuthStore((state) => state.user?.mentorProfileId);
+  const sessionsRequest = useRef(null);
 
   /* ── fetch ────────────────────────────────────────────────────── */
 
-  const fetchSessions = useCallback(async (month, year) => {
+  const fetchSessions = useCallback(async ({ background = false } = {}) => {
+    sessionsRequest.current?.abort();
+    const controller = new AbortController();
+    sessionsRequest.current = controller;
+    const { signal } = controller;
+    if (!background) setLoading(true);
+
     try {
-      setLoading(true);
-      const res = await mentorBookingApi.getSessions({ month: month + 1, year });
+      const res = await mentorBookingApi.getSessions({ month: calMonth + 1, year: calYear, signal });
+      if (signal.aborted) return;
       setCalendarSessions(res.data?.calendarSessions || []);
       setUpcomingSessions(res.data?.upcomingSessions || []);
-      setDatesWithSessions(res.data?.datesWithSessions || []);
     } catch (e) {
-      toast.error("Failed to load sessions");
+      if (signal.aborted) return;
+      if (!background) toast.error("Failed to load sessions");
       console.error(e);
     } finally {
-      setLoading(false);
+      if (!signal.aborted) setLoading(false);
     }
-  }, []);
+  }, [calMonth, calYear]);
+
+  const refreshSessions = useCallback(() => {
+    void fetchSessions({ background: true });
+  }, [fetchSessions]);
 
   useEffect(() => {
-    fetchSessions(calMonth, calYear);
-  }, [calMonth, calYear, fetchSessions]);
+    void fetchSessions();
+    window.addEventListener("focus", refreshSessions);
+    return () => {
+      sessionsRequest.current?.abort();
+      window.removeEventListener("focus", refreshSessions);
+    };
+  }, [fetchSessions, refreshSessions]);
+
+  useSocket(mentorProfileId, refreshSessions, refreshSessions);
 
   /* ── calendar nav (same pattern as AvailabilityCalendar) ─────── */
 
@@ -316,20 +336,6 @@ export default function MentorSessionsPage() {
   });
 
   /* ── derived data ────────────────────────────────────────────── */
-
-  // Build dateStr -> session count map
-  const dateSessionCounts = useMemo(() => {
-    const map = {};
-    for (const dateStr of datesWithSessions) {
-      map[dateStr] = (map[dateStr] || 0) + 1;
-    }
-    // Also count from calendarSessions for accurate counts
-    for (const s of calendarSessions) {
-      const d = formatLocalDate(new Date(s.startTime));
-      map[d] = (map[d] || 0);
-    }
-    return map;
-  }, [datesWithSessions, calendarSessions]);
 
   // Count sessions per date from actual data
   const sessionCountByDate = useMemo(() => {
@@ -431,7 +437,7 @@ export default function MentorSessionsPage() {
 
                   const dateStr = formatLocalDate(date);
                   const sessionCount = sessionCountByDate[dateStr] || 0;
-                  const hasSessions = datesWithSessions.includes(dateStr);
+                  const hasSessions = sessionCount > 0;
                   const past = isPastDate(date);
                   const today = isTodayDate(date);
                   const isSelected = dateStr === selectedDate;
@@ -471,14 +477,12 @@ export default function MentorSessionsPage() {
                       {/* Session indicators */}
                       {hasSessions && (
                         <div className="absolute bottom-2 left-1/2 -translate-x-1/2 flex items-center gap-0.5">
-                          {Array.from({ length: Math.min(sessionCount || 1, 3) }).map((_, i) => (
+                          {Array.from({ length: Math.min(sessionCount, 3) }).map((_, i) => (
                             <span key={i} className="h-1.5 w-1.5 rounded-full bg-[#5061E4]" />
                           ))}
-                          {sessionCount > 0 && (
-                            <span className="text-[10px] font-bold text-[#5061E4] ml-0.5">
-                              {sessionCount} session{sessionCount > 1 ? "s" : ""}
-                            </span>
-                          )}
+                          <span className="text-[10px] font-bold text-[#5061E4] ml-0.5">
+                            {sessionCount} session{sessionCount > 1 ? "s" : ""}
+                          </span>
                         </div>
                       )}
                     </button>
@@ -570,7 +574,7 @@ export default function MentorSessionsPage() {
           session={detailsSession}
           mentee={detailsSession.mentee}
           onClose={() => setDetailsSession(null)}
-          onSessionUpdated={() => fetchSessions(calMonth, calYear)}
+          onSessionUpdated={refreshSessions}
         />
       )}
 

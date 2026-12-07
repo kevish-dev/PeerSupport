@@ -54,41 +54,17 @@ export default function MentorBookingPage({ mentorProfileId }) {
   const [dateRange] = useState(() => generateDates(new Date()));
   const [availableDates, setAvailableDates] = useState([]);
 
-  // Socket.io for real-time slot updates
-  const onSlotUpdate = useCallback(
-    (payload) => {
-      if (!selectedService || payload.serviceId !== selectedService.id) return;
-      if (payload.action === "taken") {
-        setSlots((prev) =>
-          prev.filter(
-            (s) =>
-              !(
-                s.startTime === payload.startTime &&
-                s.endTime === payload.endTime
-              ),
-          ),
-        );
-      } else if (payload.action === "released") {
-        setSlots((prev) => {
-          const exists = prev.some(
-            (s) =>
-              s.startTime === payload.startTime &&
-              s.endTime === payload.endTime,
-          );
-          if (exists) return prev;
-          const updated = [
-            ...prev,
-            { startTime: payload.startTime, endTime: payload.endTime },
-          ];
-          updated.sort((a, b) => new Date(a.startTime) - new Date(b.startTime));
-          return updated;
-        });
-      }
-    },
-    [selectedService],
-  );
+  const [slotRevision, setSlotRevision] = useState(0);
+  const selectedServiceId = selectedService?.serviceId || selectedService?.id;
+  const selectedDateKey = selectedDate ? formatLocalDate(selectedDate) : null;
 
-  useSocket(mentorProfileId, onSlotUpdate);
+  const refreshSlots = useCallback((update) => {
+    if (!selectedDateKey || !selectedServiceId) return;
+    if (update && update.startTime.slice(0, 10) !== selectedDateKey) return;
+    setSlotRevision((revision) => revision + 1);
+  }, [selectedDateKey, selectedServiceId]);
+
+  useSocket(mentorProfileId, refreshSlots, refreshSlots);
 
   useEffect(() => {
     loadServices();
@@ -116,40 +92,41 @@ export default function MentorBookingPage({ mentorProfileId }) {
     }
   };
 
-  const fetchSlots = async (service, date) => {
-    setSlotsLoading(true);
-    setSlots([]);
-    setSelectedSlot(null);
-    try {
-      const dateStr = formatLocalDate(date);
-      const res = await v2Api.getSlots(mentorProfileId, {
-        serviceId: service.serviceId || service.id,
-        date: dateStr,
-      });
-      const result = res?.data;
-      setSlots(result?.slots || []);
-      if (result?.service) {
-        // Merge without losing fields like label/title from original service
-        setSelectedService((prev) => ({ ...prev, ...result.service }));
+  useEffect(() => {
+    if (!selectedDateKey || !selectedServiceId) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+
+    async function fetchSlots() {
+      try {
+        const res = await v2Api.getSlots(mentorProfileId, {
+          serviceId: selectedServiceId,
+          date: selectedDateKey,
+        }, { signal });
+        if (signal.aborted) return;
+        const result = res?.data;
+        setSlots(result?.slots || []);
+        if (result?.service) {
+          setSelectedService((prev) => ({ ...prev, ...result.service }));
+        }
+      } catch (e) {
+        if (!signal.aborted) {
+          setSlots([]);
+          toast.error(e.message || "Failed to load slots");
+        }
+      } finally {
+        if (!signal.aborted) setSlotsLoading(false);
       }
-      if ((result?.slots || []).length === 0) {
-        toast.info(result?.message || "No slots available for this date");
-      }
-    } catch (e) {
-      if (e.status === 404) {
-        toast.info("This mentor doesn't offer this service");
-        setSlots([]);
-      } else {
-        toast.error(e.message || "Failed to load slots");
-      }
-    } finally {
-      setSlotsLoading(false);
     }
-  };
+
+    void fetchSlots();
+    return () => controller.abort();
+  }, [mentorProfileId, selectedDateKey, selectedServiceId, slotRevision]);
 
   const handleServiceToggle = (service) => {
     if (expandedService?.id === service.id) {
       setExpandedService(null);
+      setSelectedDate(null);
       return;
     }
     setExpandedService(service);
@@ -162,9 +139,9 @@ export default function MentorBookingPage({ mentorProfileId }) {
   const handleDateSelect = (date) => {
     setSelectedDate(date);
     setSelectedSlot(null);
-    if (selectedService) {
-      fetchSlots(selectedService, date);
-    }
+    setSlots([]);
+    setSlotsLoading(true);
+    setSlotRevision((revision) => revision + 1);
   };
 
   const handleContinueToBook = () => {
