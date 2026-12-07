@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useReportWebVitals } from "next/web-vitals";
 import { API_BASE_URL, API_TRANSPORT_FAILURE_EVENT } from "../../lib/api";
 import useAuthStore from "../../store/useAuthStore";
+import NavigationTelemetry from "./NavigationTelemetry";
 
 const mentorSurfaces = new Map([
   ["dashboard", "dashboard"], ["profile", "profile"], ["work-experience", "profile"],
@@ -115,5 +116,10 @@ export default function UserExperienceTelemetry() {
     };
   }, [audience, surface]);
 
-  return process.env.NEXT_PUBLIC_POSTHOG_WEB_VITALS === "true" ? <WebVitals /> : null;
+  return (
+    <>
+      {process.env.NEXT_PUBLIC_POSTHOG_WEB_VITALS === "true" && <WebVitals />}
+      {process.env.NEXT_PUBLIC_POSTHOG_WEB_ANALYTICS === "true" && <NavigationTelemetry pathname={pathname} />}
+    </>
+  );
 }

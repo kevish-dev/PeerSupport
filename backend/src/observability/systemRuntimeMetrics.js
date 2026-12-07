@@ -61,7 +61,8 @@ export function observeSystemApiRequest(req, res, metricsEnabled) {
   if (!metricsEnabled && !postHog) return;
   const path = req.path.replace(/\/+$/, '').toLowerCase() || '/';
   if (req.method === 'HEAD' || path === '/health' || path === '/ready') return;
-  if (path === '/telemetry/web-vitals' || /^\/(?:mentor|mentee)-profile\/(?:diagnostics|onboarding-events)$/.test(path)) return;
+  if (path === '/telemetry/web-vitals' || path === '/telemetry/navigation'
+    || /^\/(?:mentor|mentee)-profile\/(?:diagnostics|onboarding-events)$/.test(path)) return;
   const started = performance.now();
   const method = restMethods.has(req.method) ? req.method : 'OTHER';
   const requestId = randomUUID();
@@ -79,7 +80,7 @@ export function observeSystemApiRequest(req, res, metricsEnabled) {
         method, route, status, audience, duration_ms: Math.round(durationSeconds * 1000),
         sample_rate: status >= 500 ? 1 : 0.1,
         ...(status >= 400 ? { category, request_id: requestId } : {}),
-      }, status >= 500);
+      }, { failure: status >= 500 });
     }
 
     if (!metricsEnabled) return;

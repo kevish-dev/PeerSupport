@@ -16,7 +16,7 @@ import cronScheduler from "./jobs/cronScheduler.js";
 import { receiveCashfreeWebhook } from "./services/cashfree/worker.js";
 import { countApiResponses, startMentorOnboardingMetrics } from "./observability/mentorOnboardingMetrics.js";
 import { recordExperienceError } from "./observability/userExperienceMetrics.js";
-import { recordWebVital } from "./observability/posthogPerformance.js";
+import { recordWebNavigation, recordWebVital } from "./observability/posthogPerformance.js";
 
 export const app = express();
 const httpServer = createServer(app);
@@ -35,6 +35,7 @@ app.use("/api", countApiResponses);
 app.post("/api/payments/cashfree/webhook", webhookBody, receiveCashfreeWebhook("pg"));
 app.post("/api/payouts/cashfree/webhook", webhookBody, receiveCashfreeWebhook("payout"));
 app.post("/api/telemetry/web-vitals", express.json({ limit: "1kb" }), recordWebVital);
+app.post("/api/telemetry/navigation", express.json({ type: "text/plain", limit: "1kb" }), recordWebNavigation);
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(
