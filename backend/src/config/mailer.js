@@ -31,7 +31,7 @@ const secure = SMTP_SECURE ? SMTP_SECURE === 'true' : port === 465;
 const isConfigured = Boolean(SMTP_HOST && SMTP_USER && SMTP_PASS);
 
 if (!isConfigured) {
-  console.warn('⚠️  SMTP_HOST/SMTP_USER/SMTP_PASS not set — email deliveries will retry and be logged');
+  console.warn('⚠️  SMTP_HOST/SMTP_USER/SMTP_PASS not set — email delivery is paused');
 }
 
 export const transporter = isConfigured

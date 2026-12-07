@@ -179,6 +179,7 @@ class MentorProfileService {
       });
       if (user.autoApproveMentorProfile) {
         await tx.user.update({ where: { id: userId }, data: { autoApproveMentorProfile: false } });
+        await emailService.sendMentorApprovedEmail(profile.user, tx);
       }
       return profile;
     });
@@ -189,10 +190,6 @@ class MentorProfileService {
       await recordMentorOnboarding(
         userId, 'mentor_application_approved', { method: 'automatic' }, createdProfile.onboardingSubmittedAt.toISOString(),
       );
-      await emailService.sendMentorApprovedEmail({
-        name: createdProfile.user.name,
-        email: createdProfile.user.email,
-      });
     }
     return mapProfile(createdProfile);
   }
@@ -336,45 +333,39 @@ class MentorProfileService {
   async updateApproval(profileId, payload) {
     const parsedData = updateMentorApprovalSchema.parse(payload);
 
-    const existingProfile = await prisma.mentorProfile.findUnique({
-      where: { id: profileId },
-      select: {
-        id: true,
-        approvalStatus: true,
-        user: { select: { name: true, email: true } },
-      },
+    const approving = parsedData.approvalStatus === 'APPROVED';
+    const { updatedProfile, statusChanged } = await prisma.$transaction(async (tx) => {
+      // Serialize reviews so concurrent approval requests queue one email.
+      const [profile] = await tx.$queryRaw`
+        SELECT "approvalStatus"::text, "isVerified" FROM "MentorProfile"
+        WHERE id = ${profileId} FOR UPDATE
+      `;
+      if (!profile) throw createServiceError(404, 'Mentor profile not found');
+
+      const updatedProfile = await tx.mentorProfile.update({
+        where: { id: profileId },
+        data: {
+          approvalStatus: parsedData.approvalStatus,
+          isVerified: approving,
+          adminReviewNotes: parsedData.adminReviewNotes || null,
+          reviewedAt: new Date(),
+        },
+        include: profileInclude,
+      });
+      const statusChanged = profile.approvalStatus !== updatedProfile.approvalStatus;
+      if (approving && (statusChanged || !profile.isVerified)) {
+        await emailService.sendMentorApprovedEmail(updatedProfile.user, tx);
+      }
+      return { updatedProfile, statusChanged };
     });
 
-    if (!existingProfile) {
-      throw createServiceError(404, 'Mentor profile not found');
-    }
-
-    const updatedProfile = await prisma.mentorProfile.update({
-      where: { id: profileId },
-      data: {
-        approvalStatus: parsedData.approvalStatus,
-        isVerified: parsedData.approvalStatus === 'APPROVED',
-        adminReviewNotes: parsedData.adminReviewNotes || null,
-        reviewedAt: new Date(),
-      },
-      include: profileInclude,
-    });
-
-    if (existingProfile.approvalStatus !== updatedProfile.approvalStatus) {
+    if (statusChanged) {
       const submittedAt = updatedProfile.onboardingSubmittedAt ?? updatedProfile.createdAt;
       if (updatedProfile.approvalStatus === 'APPROVED') {
         await recordMentorOnboarding(updatedProfile.userId, 'mentor_application_approved', { method: 'manual' }, submittedAt.toISOString());
       } else if (updatedProfile.approvalStatus === 'REJECTED') {
         await recordMentorOnboarding(updatedProfile.userId, 'mentor_application_rejected', {}, submittedAt.toISOString());
       }
-    }
-
-    // Fire-and-forget; skip if the mentor was already approved (re-saved notes).
-    if (parsedData.approvalStatus === 'APPROVED' && existingProfile.approvalStatus !== 'APPROVED') {
-      emailService.sendMentorApprovedEmail({
-        name: existingProfile.user?.name,
-        email: existingProfile.user?.email,
-      });
     }
 
     if (updatedProfile.searchProfileEnabled) notifyMentorIndex(updatedProfile.id);

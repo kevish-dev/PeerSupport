@@ -5,6 +5,7 @@
  * rendering in Gmail, Outlook, Apple Mail, and mobile clients. Each returns a
  * subject, HTML, and plain-text fallback.
  */
+import { STAFF_ROLES } from '../utils/staffRoles.js';
 
 const FRONTEND_URL = (process.env.FRONTEND_URL || 'http://localhost:3000').replace(/\/$/, '');
 const SUPPORT_EMAIL = process.env.SUPPORT_EMAIL || 'hello@peersupport.com';
@@ -158,26 +159,31 @@ function message({ eyebrow, heading, intro, children }) {
 
 export function welcomeEmail({ name, email, role }) {
   const isMentor = role === 'MENTOR';
-  const roleName = isMentor ? 'Mentor' : 'Mentee';
+  const isStaff = STAFF_ROLES.includes(role);
+  const roleName = isStaff ? 'Staff member' : isMentor ? 'Mentor' : 'Mentee';
+  const dashboard = isStaff ? (role === 'SUPPORT' ? '/admin/support' : '/admin/dashboard') : dashboardPath(role);
+  const nextPath = isStaff ? dashboard : '/onboarding';
+  const nextAction = isStaff ? 'Open staff workspace' : 'Complete profile';
   const body = message({
     eyebrow: 'Your account is ready',
     heading: `Welcome, ${name || 'there'}`,
-    intro: `You’re now part of PeerSupport as a <strong>${roleName}</strong>. ${isMentor ? 'Set up your profile so mentees can find the experience you bring.' : 'Complete your profile, then find a mentor who can help you make progress.'}`,
+    intro: isStaff
+      ? 'Your PeerSupport staff account is ready. Sign in to get started.'
+      : `You’re now part of PeerSupport as a <strong>${roleName}</strong>. ${isMentor ? 'Set up your profile so mentees can find the experience you bring.' : 'Complete your profile, then find a mentor who can help you make progress.'}`,
     children: `${detailCard([
       row('Email', safeText(email, 'Not provided')),
       row('Role', roleName),
       row('Joined', escapeHtml(formatDateIST(new Date())), true),
     ])}
-    <p style="margin:0 0 20px;font:400 15px/24px Arial,sans-serif;color:#52525b;">A complete profile helps make every introduction more useful.</p>
-    ${button('/onboarding', 'Complete profile')}
-    ${button(dashboardPath(role), 'Open dashboard', true)}
+    ${button(nextPath, nextAction)}
+    ${isStaff ? '' : button(dashboard, 'Open dashboard', true)}
     <p style="margin:18px 0 0;font:400 12px/18px Arial,sans-serif;color:#a1a1aa;">If you didn’t create this account, you can safely ignore this email.</p>`,
   });
   const firstNameText = String(name || 'there').trim() || 'there';
   return {
     subject: `Welcome to PeerSupport, ${firstNameText}`,
     html: layout({ title: 'Welcome to PeerSupport', preheader: 'Your PeerSupport account is ready.', content: body }),
-    text: `Welcome, ${firstNameText}! Your PeerSupport ${roleName.toLowerCase()} account is ready. Complete your profile: ${safeUrl('/onboarding')}`,
+    text: `Welcome, ${firstNameText}! Your PeerSupport account is ready. ${nextAction}: ${safeUrl(nextPath)}`,
   };
 }
 
@@ -185,8 +191,8 @@ export function mentorApprovedEmail({ name }) {
   const firstName = String(name || 'there').trim() || 'there';
   const body = message({
     eyebrow: 'Application approved',
-    heading: `Congratulations, ${safeText(firstName, 'there')}`,
-    intro: 'Your PeerSupport mentor application has been <strong>approved</strong>. Your profile is now live, so mentees can find and book sessions with you.',
+    heading: `Congratulations, ${firstName}`,
+    intro: 'Your PeerSupport mentor application has been <strong>approved</strong>.',
     children: `${detailCard([
       row('Status', status('Approved'), true),
     ])}
@@ -196,8 +202,8 @@ export function mentorApprovedEmail({ name }) {
   });
   return {
     subject: 'Your PeerSupport mentor application is approved',
-    html: layout({ title: 'Mentor application approved', preheader: 'Your mentor profile is now live on PeerSupport.', content: body }),
-    text: `Congratulations, ${firstName}! Your PeerSupport mentor application has been approved and your profile is now live. Open your dashboard: ${safeUrl('/mentor/dashboard')}`,
+    html: layout({ title: 'Mentor application approved', preheader: 'Set up your services and availability to start taking bookings.', content: body }),
+    text: `Congratulations, ${firstName}! Your PeerSupport mentor application has been approved. Set up your services and availability from your dashboard: ${safeUrl('/mentor/dashboard')}`,
   };
 }
 

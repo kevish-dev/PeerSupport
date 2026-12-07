@@ -126,7 +126,12 @@ const operations = {
             },
           });
           if (matched !== userIds.length) throw operationError(400, 'Choose eligible active recipients');
-          const changes = { ...parsed, participants: !definition.global && parsed.participants, roles, userIds };
+          const changes = {
+            ...parsed,
+            participants: !definition.global && (definition.participantsRequired || parsed.participants),
+            roles,
+            userIds,
+          };
           const saved = await tx.emailNotificationRule.upsert({
             where: { event }, create: { event, ...changes }, update: changes,
           });

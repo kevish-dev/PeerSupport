@@ -32,19 +32,19 @@ class EmailService {
    * Send welcome email after user registration.
    * @param {{ name: string, email: string, role: string }} user
    */
-  async sendWelcomeEmail({ name, email, role }) {
+  async sendWelcomeEmail({ name, email, role }, db) {
     const template = welcomeEmail({ name, email, role });
-    return this._send('WELCOME', [[email, template]]);
+    return this._send('WELCOME', [[email, template]], db);
   }
 
   // ─── Mentor application approved ────────────────────────────────────────
 
   /**
-   * Tell a mentor their application was approved by an admin.
+   * Tell a mentor their application was approved.
    * @param {{ name: string, email: string }} mentor
    */
-  async sendMentorApprovedEmail({ name, email }) {
-    return this._send('MENTOR_APPROVED', [[email, mentorApprovedEmail({ name })]]);
+  async sendMentorApprovedEmail({ name, email }, db) {
+    return this._send('MENTOR_APPROVED', [[email, mentorApprovedEmail({ name })]], db);
   }
 
   // ─── Booking Confirmed ──────────────────────────────────────────────────

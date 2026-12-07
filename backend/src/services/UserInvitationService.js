@@ -4,6 +4,7 @@ import bcrypt from 'bcryptjs';
 import { prisma } from '../config/database.js';
 import { operationError } from '../utils/operationError.js';
 import notifications from './NotificationService.js';
+import emailService from './EmailService.js';
 
 const hashToken = (token) => createHash('sha256').update(token).digest('hex');
 
@@ -46,11 +47,12 @@ export async function acceptInvitation(token, password) {
         id: candidate.userId, provider: 'LOCAL', password: null, isActive: true, deletedAt: null,
       },
       data: { password: passwordHash, isVerified: true },
-      select: { role: true },
+      select: { role: true, name: true, email: true },
     });
     if (!updated) throw operationError(400, 'This invitation is invalid or has expired');
     const consumed = await tx.userInvitation.deleteMany({ where: { tokenHash, expiresAt: { gt: new Date() } } });
     if (!consumed.count) throw operationError(400, 'This invitation is invalid or has expired');
+    await emailService.sendWelcomeEmail(updated, tx);
     return updated.role;
   });
   if (activatedRole === 'MENTOR') {

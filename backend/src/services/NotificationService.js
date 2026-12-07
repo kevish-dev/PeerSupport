@@ -4,8 +4,8 @@ import { STAFF_ROLES } from '../utils/staffRoles.js';
 
 const EVENTS = {
   ACCOUNT_INVITATION: { label: 'Account invitation', required: true },
-  WELCOME: { label: 'Welcome' },
-  MENTOR_APPROVED: { label: 'Mentor approved' },
+  WELCOME: { label: 'Welcome', participantsRequired: true },
+  MENTOR_APPROVED: { label: 'Mentor approved', participantsRequired: true },
   BOOKING_CONFIRMED: { label: 'Booking confirmed' },
   NEW_BOOKING_MENTOR: { label: 'New booking for mentor' },
   BOOKING_CANCELLED: { label: 'Booking cancelled' },
@@ -23,12 +23,14 @@ const EVENTS = {
 
 const MAX_ATTEMPTS = 5;
 const LEASE_MS = 5 * 60_000;
+const SMTP_AUTH_RETRY_MS = 5 * 60_000;
 const formatEvent = (event) => {
   const definition = EVENTS[event];
   return {
     event,
     label: definition.label,
     required: Boolean(definition.required),
+    participantsRequired: Boolean(definition.participantsRequired),
     global: Boolean(definition.global),
     enabled: true,
     participants: !definition.global,
@@ -54,13 +56,16 @@ const encodeMessage = (message) => ({
 });
 
 class NotificationService {
+  smtpRetryAfter = 0;
+
   async listRules() {
     const rules = await prisma.emailNotificationRule.findMany();
     const saved = new Map(rules.map(({ event, ...rule }) => [event, rule]));
-    return Object.keys(EVENTS).map((event) => ({
-      ...formatEvent(event),
-      ...saved.get(event),
-    }));
+    return Object.keys(EVENTS).map((event) => {
+      const defaults = formatEvent(event);
+      const rule = { ...defaults, ...saved.get(event) };
+      return { ...rule, participants: defaults.participantsRequired || rule.participants };
+    });
   }
 
   /**
@@ -71,16 +76,16 @@ class NotificationService {
     const defaults = formatEvent(event);
     const saved = defaults.required ? null : await db.emailNotificationRule.findUnique({ where: { event } });
     const rule = saved ?? defaults;
-    if (!rule.enabled) return;
+    if (!rule.enabled && !defaults.participantsRequired) return;
 
     const recipients = new Map();
-    if (rule.participants) {
+    if (rule.participants || defaults.participantsRequired) {
       for (const { email, message } of participants) {
         if (email) recipients.set(email.toLowerCase(), message);
       }
     }
 
-    if (includeAdditional && (rule.roles.length || rule.userIds.length)) {
+    if (rule.enabled && includeAdditional && (rule.roles.length || rule.userIds.length)) {
       const targets = await db.user.findMany({
         where: {
           isActive: true,
@@ -110,6 +115,8 @@ class NotificationService {
 
   async deliverPending() {
     const now = new Date();
+    if (!transporter || now.getTime() < this.smtpRetryAfter) return;
+
     const due = { status: { in: ['PENDING', 'PROCESSING'] }, nextAttemptAt: { lte: now } };
     const deliveries = await prisma.emailDelivery.findMany({
       where: due, orderBy: { nextAttemptAt: 'asc' }, take: 25,
@@ -124,7 +131,6 @@ class NotificationService {
       const attempts = delivery.attempts + 1;
       const where = { id: delivery.id, status: 'PROCESSING', attempts };
       try {
-        if (!transporter) throw new Error('SMTP is not configured');
         if (attempts > MAX_ATTEMPTS) throw new Error('Delivery lease expired after the final attempt');
         await transporter.sendMail({
           ...delivery.payload,
@@ -136,6 +142,17 @@ class NotificationService {
           where, data: { status: 'SENT', sentAt: new Date(), payload: null, lastError: null },
         });
       } catch (error) {
+        if (error.code === 'EAUTH') {
+          this.smtpRetryAfter = Date.now() + SMTP_AUTH_RETRY_MS;
+          await prisma.emailDelivery.updateMany({
+            where,
+            data: {
+              status: 'PENDING', attempts: { decrement: 1 }, nextAttemptAt: new Date(),
+              lastError: 'Mail server rejected the configured credentials',
+            },
+          });
+          return;
+        }
         const permanent = attempts >= MAX_ATTEMPTS || [550, 551, 553].includes(error.responseCode);
         await prisma.emailDelivery.updateMany({
           where,

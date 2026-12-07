@@ -4,10 +4,9 @@ import { Strategy as GoogleStrategy } from 'passport-google-oauth20';
 import bcrypt from 'bcryptjs';
 import { recordMentorOnboarding } from '../observability/posthogOnboarding.js';
 import { prisma } from './database.js';
-import emailService from '../services/EmailService.js';
+import { createRegisteredUser } from '../services/AuthService.js';
 import { toFullSizeGooglePhoto } from '../utils/avatarUrl.js';
 import { getMaintenanceStatus } from '../services/MaintenanceService.js';
-import { shouldAutoApproveNewMentor } from '../services/MentorApprovalSettingsService.js';
 import { readGoogleAuthFlow } from '../utils/googleAuthFlow.js';
 
 // Serialize user for session
@@ -111,34 +110,19 @@ passport.use(
           return done(null, false, { message: 'maintenance' });
         }
 
-        // Create new user
-        user = await prisma.user.create({
-          data: {
-            email: googleEmail,
-            name: profile.displayName || googleEmail.split('@')[0],
-            googleId: profile.id,
-            provider: 'GOOGLE',
-            profilePicture: toFullSizeGooglePhoto(profile.photos?.[0]?.value),
-            isVerified: true, // Google accounts are verified
-            role,
-            autoApproveMentorProfile: await shouldAutoApproveNewMentor(role),
-          },
-          include: {
-            mentorProfile: { select: { id: true, approvalStatus: true, isVerified: true } },
-            menteeProfile: { select: { id: true } },
-          },
+        user = await createRegisteredUser({
+          email: googleEmail,
+          name: profile.displayName || googleEmail.split('@')[0],
+          googleId: profile.id,
+          provider: 'GOOGLE',
+          profilePicture: toFullSizeGooglePhoto(profile.photos?.[0]?.value),
+          isVerified: true,
+          role,
         });
 
         if (user.role === 'MENTOR') {
           await recordMentorOnboarding(user.id, 'mentor_signup_completed', { method: 'google' });
         }
-        // Fire-and-forget welcome email for new Google signups
-        emailService.sendWelcomeEmail({
-          name: user.name,
-          email: user.email,
-          role: user.role,
-        });
-
         return done(null, user);
       } catch (error) {
         return done(error);

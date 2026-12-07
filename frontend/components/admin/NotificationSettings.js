@@ -95,9 +95,11 @@ function RuleForm({ rule, onSaved }) {
 
   return (
     <form className="space-y-4" onSubmit={save}>
-      <Checkbox label="Send email for this event" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
+      {rule.participantsRequired && <p className="text-sm text-gray-600">PeerSupport always emails the user for this event.</p>}
+      <Checkbox label={rule.participantsRequired ? "Send additional staff copies" : "Send email for this event"}
+        checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
       <fieldset disabled={!enabled} className="space-y-4 disabled:opacity-60">
-        {!rule.global && <Checkbox label="Email the event participants" checked={participants} onChange={(e) => setParticipants(e.target.checked)} />}
+        {!rule.global && !rule.participantsRequired && <Checkbox label="Email the event participants" checked={participants} onChange={(e) => setParticipants(e.target.checked)} />}
         <fieldset className="grid gap-2 sm:grid-cols-2">
           <legend className="mb-2 text-sm font-semibold">Additional recipient roles</legend>
           {Object.entries(ROLE_LABELS).filter(([role]) => rule.global || isStaff(role)).map(([role, label]) => (

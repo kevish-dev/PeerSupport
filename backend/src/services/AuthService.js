@@ -14,6 +14,20 @@ const selectRoleSchema = z.object({
   role: z.enum(['MENTEE', 'MENTOR']),
 });
 
+export function createRegisteredUser(data) {
+  return prisma.$transaction(async (tx) => {
+    const user = await tx.user.create({
+      data: { ...data, autoApproveMentorProfile: await shouldAutoApproveNewMentor(data.role, tx) },
+      include: {
+        menteeProfile: { select: { id: true } },
+        mentorProfile: { select: { id: true, approvalStatus: true, isVerified: true } },
+      },
+    });
+    await emailService.sendWelcomeEmail(user, tx);
+    return user;
+  });
+}
+
 export const mapUserWithOnboardingState = (user) => {
   const hasMenteeProfile = Boolean(user.menteeProfile);
   const hasMentorProfile = Boolean(user.mentorProfile);
@@ -118,30 +132,12 @@ class AuthService {
     // Hash password
     const hashedPassword = await bcrypt.hash(password, 12);
 
-    // Create user with selected role
-    const user = await prisma.user.create({
-      data: {
-        email: email.toLowerCase(),
-        password: hashedPassword,
-        name: name || null,
-        provider: 'LOCAL',
-        role,
-        autoApproveMentorProfile: await shouldAutoApproveNewMentor(role),
-      },
-      include: {
-        menteeProfile: {
-          select: {
-            id: true,
-          },
-        },
-        mentorProfile: {
-          select: {
-            id: true,
-            approvalStatus: true,
-            isVerified: true,
-          },
-        },
-      },
+    const user = await createRegisteredUser({
+      email: email.toLowerCase(),
+      password: hashedPassword,
+      name: name || null,
+      provider: 'LOCAL',
+      role,
     });
 
     const mappedUser = mapUserWithOnboardingState(user);
@@ -150,13 +146,6 @@ class AuthService {
     if (user.role === 'MENTOR') {
       await recordMentorOnboarding(user.id, 'mentor_signup_completed', { method: 'email' });
     }
-
-    // Fire-and-forget welcome email
-    emailService.sendWelcomeEmail({
-      name: user.name,
-      email: user.email,
-      role: user.role,
-    });
 
     return {
       user: mappedUser,
