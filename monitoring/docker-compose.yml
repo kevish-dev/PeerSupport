@@ -62,28 +62,12 @@ services:
       - --collector.meminfo
       - --collector.netdev
       - --collector.stat
+      - --collector.textfile
+      - --collector.textfile.directory=/container-metrics
       - --collector.vmstat
     volumes:
       - /:/host:ro,rslave
-
-  cadvisor:
-    image: ghcr.io/google/cadvisor:v0.60.5
-    network_mode: host
-    cgroup: host
-    restart: unless-stopped
-    command:
-      - --listen_ip=127.0.0.1
-      - --port=9280
-      - --docker_only=true
-      - --store_container_labels=false
-      - --housekeeping_interval=30s
-    volumes:
-      - /:/rootfs:ro
-      - /var/run/docker.sock:/var/run/docker.sock:ro
-      - /sys:/sys:ro
-      - /var/lib/docker:/var/lib/docker:ro
-    devices:
-      - /dev/kmsg:/dev/kmsg:r
+      - /var/lib/peersupport-monitoring/textfile:/container-metrics:ro
 
   loki:
     image: grafana/loki:3.7.0

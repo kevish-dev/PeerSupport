@@ -9,12 +9,21 @@ groups:
         annotations:
           summary: PeerSupport probe failed for {{ $labels.check }}
       - alert: PeerSupportMonitoringCollectorUnavailable
-        expr: up{job=~"peersupport-api|prometheus|node-exporter|cadvisor|loki|blackbox-exporter"} == 0
+        expr: up{job=~"peersupport-api|prometheus|node-exporter|loki|blackbox-exporter"} == 0
         for: 3m
         labels:
           severity: warning
         annotations:
           summary: The {{ $labels.job }} collector cannot be scraped
+      - alert: PeerSupportContainerMetricsUnavailable
+        expr: |
+          (time() - max(peersupport_container_last_seen_seconds{job="node-exporter",service="postgres"}) > 120)
+          or absent(peersupport_container_last_seen_seconds{job="node-exporter",service="postgres"})
+        for: 3m
+        labels:
+          severity: warning
+        annotations:
+          summary: Docker container metrics for PostgreSQL are stale or missing
       - alert: PeerSupportCertificateExpiring
         expr: probe_ssl_earliest_cert_expiry{job="peersupport-probes"} - time() < 14 * 24 * 3600
         for: 10m
@@ -49,7 +58,7 @@ groups:
         annotations:
           summary: PeerSupport API server errors are above 5%
       - alert: PeerSupportContainerOutOfMemory
-        expr: increase(container_oom_events_total{job="cadvisor",service!=""}[15m]) > 0
+        expr: increase(peersupport_container_oom_kills_total{job="node-exporter"}[15m]) > 0
         labels:
           severity: warning
         annotations:

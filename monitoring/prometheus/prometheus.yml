@@ -20,24 +20,6 @@ scrape_configs:
     static_configs:
       - targets: ["127.0.0.1:9100"]
 
-  - job_name: cadvisor
-    static_configs:
-      - targets: ["127.0.0.1:9280"]
-    metric_relabel_configs:
-      - source_labels: [name]
-        regex: '/?(peersupport_db|peersupport-monitoring-(grafana|prometheus|loki|node-exporter|blackbox-exporter|cadvisor)-1)'
-        action: keep
-      - source_labels: [__name__]
-        regex: 'container_(cpu_usage_seconds_total|memory_working_set_bytes|oom_events_total|last_seen)'
-        action: keep
-      - source_labels: [name]
-        regex: '/?peersupport_db'
-        target_label: service
-        replacement: postgres
-      - source_labels: [name]
-        regex: '/?peersupport-monitoring-(.+)-1'
-        target_label: service
-
   - job_name: loki
     static_configs:
       - targets: ["127.0.0.1:3100"]

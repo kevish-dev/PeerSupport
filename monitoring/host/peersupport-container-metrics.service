@@ -1,0 +1,16 @@
+[Unit]
+Description=Collect PeerSupport container metrics from cgroup v2
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /usr/local/libexec/peersupport-container-metrics.py /var/lib/peersupport-monitoring/textfile/containers.prom
+CapabilityBoundingSet=
+NoNewPrivileges=yes
+PrivateNetwork=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ProtectControlGroups=yes
+InaccessiblePaths=-/run/docker.sock -/run/containerd/containerd.sock
+ReadWritePaths=/var/lib/peersupport-monitoring/textfile
