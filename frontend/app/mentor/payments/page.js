@@ -63,9 +63,9 @@ const PAYOUT_STATUS_META = {
 };
 
 const PAYMENT_STATUS_META = {
-  SUCCESS: { label: "Completed", bg: "bg-[#22C55E]" },
-  PENDING: { label: "Pending", bg: "bg-[#F59E0B]" },
-  FAILED: { label: "Failed", bg: "bg-gray-400" },
+  SUCCESS: { label: "Paid", bg: "bg-[#22C55E]" },
+  PARTIALLY_REFUNDED: { label: "Partially refunded", bg: "bg-[#FBBF24]" },
+  REFUNDED: { label: "Refunded", bg: "bg-[#FCA5A5]" },
 };
 
 export default function MentorPaymentsPage() {
@@ -166,9 +166,9 @@ export default function MentorPaymentsPage() {
       iconColor: "text-[#22C55E]",
     },
     {
-      label: "Pending Balance",
+      label: "Pending Earnings",
       value: `₹${(wallet?.pendingBalance || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}`,
-      subtitle: "Available once session completes",
+      subtitle: "From paid bookings, awaiting release",
       icon: Clock,
       shadowColor: "#F97316",
       iconColor: "text-[#F97316]",
@@ -183,11 +183,12 @@ export default function MentorPaymentsPage() {
     },
   ];
 
-  const earningsFilterTabs = ["All", "SUCCESS", "PENDING", "FAILED"];
+  const earningsFilterTabs = ["All", ...Object.keys(PAYMENT_STATUS_META)];
   const walletTxTypeFilters = ["", "EARNING", "PENALTY", "REFUND_DEBIT", "REFUND_HOLD", "PAYOUT"];
 
   // Filtered earnings transactions
   const filteredEarnings = (earningsData?.transactions || []).filter((txn) => {
+    if (!Object.hasOwn(PAYMENT_STATUS_META, txn.status)) return false;
     const matchesSearch =
       txn.mentee.toLowerCase().includes(earningsSearchQuery.toLowerCase()) ||
       txn.service.toLowerCase().includes(earningsSearchQuery.toLowerCase()) ||
@@ -420,9 +421,7 @@ export default function MentorPaymentsPage() {
                         : "bg-white text-black hover:bg-gray-50"
                     }`}
                   >
-                    {tab === "SUCCESS"
-                      ? "Completed"
-                      : tab.charAt(0) + tab.slice(1).toLowerCase()}
+                    {PAYMENT_STATUS_META[tab]?.label ?? "All"}
                   </button>
                 ))}
               </div>
@@ -477,13 +476,13 @@ export default function MentorPaymentsPage() {
               {filteredEarnings.length === 0 ? (
                 <div className="text-center py-12">
                   <p className="font-bold text-gray-400 italic">
-                    No transactions found.
+                    No confirmed payments or refunds found.
                   </p>
                 </div>
               ) : (
                 filteredEarnings.map((txn) => {
-                  const statusMeta =
-                    PAYMENT_STATUS_META[txn.status] || PAYMENT_STATUS_META.PENDING;
+                  const statusMeta = PAYMENT_STATUS_META[txn.status];
+                  const refundedAmount = txn.refundedAmount ?? (txn.status === "REFUNDED" ? txn.grossAmount : null);
                   return (
                     <article
                       key={txn.id}
@@ -512,9 +511,16 @@ export default function MentorPaymentsPage() {
                         </div>
                       </div>
                       <div className="flex flex-col sm:items-end gap-2 justify-start pt-1">
-                        <p className="text-xl font-extrabold text-[#F59E0B] tracking-tight">
-                          ₹{txn.amount.toLocaleString()}
-                        </p>
+                        {txn.status === "SUCCESS" && (
+                          <p className="text-xl font-extrabold text-[#F59E0B] tracking-tight">
+                            ₹{txn.amount.toLocaleString("en-IN")}
+                          </p>
+                        )}
+                        {txn.status !== "SUCCESS" && refundedAmount != null && (
+                          <p className="text-sm font-bold text-gray-700">
+                            Refunded to mentee ₹{refundedAmount.toLocaleString("en-IN")}
+                          </p>
+                        )}
                         <div
                           className={`flex items-center gap-1.5 rounded-full px-2 py-0.5 mt-1 w-max ${statusMeta.bg}`}
                         >

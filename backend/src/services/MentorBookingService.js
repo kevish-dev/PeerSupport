@@ -2,6 +2,8 @@ import { prisma } from "../config/database.js";
 import { ACTIVE_STATUSES, CANCELLED_STATUSES } from "../utils/bookingStateMachine.js";
 import { calculateMentorEarning, calculatePlatformFee, RATES } from "../utils/financialCalculator.js";
 
+const visiblePaymentStatuses = ["SUCCESS", "PARTIALLY_REFUNDED", "REFUNDED"];
+
 const createServiceError = (statusCode, message) => {
   const error = new Error(message);
   error.statusCode = statusCode;
@@ -222,33 +224,26 @@ class MentorBookingService {
     if (!mentorProfileId)
       throw createServiceError(404, "Mentor profile not found");
 
-    const [allPayments, pendingBookings, completedPayments] = await Promise.all(
-      [
-        prisma.payment.findMany({
-          where: { booking: { mentorProfileId } },
-          include: {
-            booking: {
-              include: {
-                mentee: { select: { name: true, email: true } },
-                mentorService: { select: { title: true } },
-              },
+    const [payments, wallet] = await Promise.all([
+      prisma.payment.findMany({
+        where: { booking: { mentorProfileId }, paymentStatus: { in: visiblePaymentStatuses } },
+        include: {
+          booking: {
+            select: {
+              mentee: { select: { name: true } },
+              mentorService: { select: { title: true } },
             },
           },
-          orderBy: { createdAt: "desc" },
-        }),
-        prisma.booking.count({
-          where: { mentorProfileId, status: "PAYMENT_PENDING" },
-        }),
-        prisma.payment.aggregate({
-          where: { paymentStatus: "SUCCESS", booking: { mentorProfileId } },
-          _sum: { amount: true },
-        }),
-      ],
-    );
+        },
+        orderBy: { createdAt: "desc" },
+      }),
+      prisma.mentorWallet.findUnique({
+        where: { mentorProfileId },
+        select: { pendingBalance: true },
+      }),
+    ]);
 
-    const totalEarnings = completedPayments._sum.amount ?? 0;
-
-    const transactions = allPayments.map((p) => {
+    const transactions = payments.map((p) => {
       const gross = p.amount;
       const platformFee = p.platformFee || calculatePlatformFee(gross);
       const mentorNet = p.mentorAmount || calculateMentorEarning(gross);
@@ -257,27 +252,24 @@ class MentorBookingService {
         transactionRef: p.id.substring(0, 13).toUpperCase(),
         mentee: p.booking.mentee?.name ?? "mentee not found",
         service: p.booking.mentorService?.title || "Session",
-        date: p.createdAt,
+        date: p.paidAt ?? p.createdAt,
         grossAmount: gross,
+        refundedAmount: p.refundedAmount ?? (p.paymentStatus === "REFUNDED" ? gross : null),
         platformFee,
-        amount: mentorNet,
+        amount: p.lateCharge ? 0 : mentorNet,
         currency: p.currency,
         status: p.paymentStatus,
       };
-    });
+    }).sort((a, b) => b.date - a.date);
 
-    // Mentor sees net amounts (after 13% platform fee deduction)
-    const totalNetEarnings = +(totalEarnings * RATES.MENTOR_EARNING_RATE).toFixed(2);
+    const successful = transactions.filter((p) => p.status === "SUCCESS");
+    const totalNetEarnings = +successful.reduce((sum, p) => sum + p.amount, 0).toFixed(2);
 
     return {
       totalEarnings: totalNetEarnings,
       availableForPayout: totalNetEarnings,
-      pendingAmount: allPayments
-        .filter((p) => p.paymentStatus === "PENDING")
-        .reduce((sum, p) => sum + calculateMentorEarning(p.amount), 0),
-      completedTransactions: allPayments.filter(
-        (p) => p.paymentStatus === "SUCCESS",
-      ).length,
+      pendingAmount: wallet?.pendingBalance ?? 0,
+      completedTransactions: successful.length,
       platformFeeRate: RATES.PLATFORM_FEE_RATE,
       transactions,
     };
