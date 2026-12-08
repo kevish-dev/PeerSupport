@@ -1,4 +1,4 @@
-import { queueRefund } from './cashfree/refunds.js';
+import { queueRefund, startRefundSubmission } from './cashfree/refunds.js';
 import { financialTransaction } from './cashfree/ledger.js';
 /**
  * Cancellation Service
@@ -75,7 +75,7 @@ class CancellationService {
     const refundResult = this._calculateRefund(booking, isMentor);
 
     if (booking.payment?.provider === 'CASHFREE') {
-      const result = await financialTransaction(async (tx) => {
+      const { refundId, result } = await financialTransaction(async (tx) => {
         const current = await tx.booking.findUnique({ where: { id: bookingId }, include: { payment: true } });
         assertTransition(current.status, targetStatus);
         const hoursUntil = (+current.startTime - Date.now()) / 3600000;
@@ -97,14 +97,18 @@ class CancellationService {
         }
         if (isMentor) await this._recordMentorCancellation(tx, booking.mentorProfileId);
         return {
-          bookingId, status: request ? 'REFUND_INITIATED' : targetStatus,
-          cancelledBy: isMentor ? 'mentor' : 'mentee',
-          refund: {
-            eligible: Boolean(request), status: request?.status, percentage: captured ? percentage : 0,
-            amount: request ? request.amountMinor / 100 : 0, currency: current.payment.currency,
+          refundId: request?.id,
+          result: {
+            bookingId, status: request ? 'REFUND_INITIATED' : targetStatus,
+            cancelledBy: isMentor ? 'mentor' : 'mentee',
+            refund: {
+              eligible: Boolean(request), status: request?.status, percentage: captured ? percentage : 0,
+              amount: request ? request.amountMinor / 100 : 0, currency: current.payment.currency,
+            },
           },
         };
       });
+      startRefundSubmission(refundId);
       this._afterCancellation(booking, isMentor, reason);
       return result;
     }

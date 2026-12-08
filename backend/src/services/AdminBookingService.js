@@ -1,4 +1,4 @@
-import { queueRefund } from './cashfree/refunds.js';
+import { queueRefund, startRefundSubmission } from './cashfree/refunds.js';
 import { financialTransaction } from './cashfree/ledger.js';
 /**
  * Admin Booking Service
@@ -184,7 +184,7 @@ class AdminBookingService {
     }
 
     if (booking.payment?.provider === 'CASHFREE') {
-      return financialTransaction(async (tx) => {
+      const refund = await financialTransaction(async (tx) => {
         const current = await tx.booking.findUnique({ where: { id: bookingId }, include: { payment: true } });
         if (!current || terminalStatuses.includes(current.status) || current.status === 'REFUND_INITIATED') {
           throw createServiceError(409, 'Booking status changed. Refresh and try again.');
@@ -194,16 +194,17 @@ class AdminBookingService {
           where: { id: bookingId },
           data: { status: 'CANCELLED_BY_MENTEE', cancelledReason, cancelledBy: 'ADMIN' },
         });
-        let refund;
         if (current.payment.providerPaymentId && current.payment.paymentStatus !== 'REFUNDED') {
-          refund = await queueRefund(tx, { ...current.payment, booking: current }, {
+          return queueRefund(tx, { ...current.payment, booking: current }, {
             key: 'admin-cancel:' + bookingId, reason: cancelledReason, cancelBooking: true,
           });
         }
-        return {
-          bookingId, message: 'Booking cancelled by admin', refundInitiated: Boolean(refund), refundStatus: refund?.status,
-        };
+        return null;
       });
+      startRefundSubmission(refund?.id);
+      return {
+        bookingId, message: 'Booking cancelled by admin', refundInitiated: Boolean(refund), refundStatus: refund?.status,
+      };
     }
 
     // Transaction: cancel booking + process refund

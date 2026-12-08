@@ -19,6 +19,8 @@ import {
   AlertCircle,
 } from "lucide-react";
 import { mentorBookingApi, walletApi, payoutApi } from "../../../lib/api";
+import { isRefundActive, refundProgressLabel } from "../../../lib/refundStatus";
+import useRefundStatusRefresh from "../../../hooks/useRefundStatusRefresh";
 import { toast } from "sonner";
 import { format } from "date-fns";
 
@@ -73,6 +75,7 @@ export default function MentorPaymentsPage() {
   const maintenance = useMaintenanceStore((state) => state.status?.active);
   // Shared state
   const [loading, setLoading] = useState(true);
+  const paymentsRequest = useRef(0);
 
   // Earnings data (from mentorBookingApi)
   const [earningsData, setEarningsData] = useState(null);
@@ -96,30 +99,35 @@ export default function MentorPaymentsPage() {
   // Active tab
   const [activeTab, setActiveTab] = useState("earnings");
 
-  const fetchAllData = useCallback(async () => {
+  const fetchAllData = useCallback(async (background = false) => {
+    const request = ++paymentsRequest.current;
     try {
-      setLoading(true);
+      if (!background) setLoading(true);
       const [earningsRes, walletRes, txRes, payoutRes] = await Promise.all([
         mentorBookingApi.getEarnings(),
         walletApi.getWallet(),
         walletApi.getTransactions({ limit: 50, type: walletTxFilter || undefined }),
         payoutApi.getMyPayouts({ limit: 20 }),
       ]);
+      if (request !== paymentsRequest.current) return;
       setEarningsData(earningsRes.data?.earnings);
       setWallet(walletRes.data);
       setWalletTransactions(txRes.data?.transactions || []);
       setPayoutRequests(payoutRes.data?.payouts || []);
     } catch (err) {
       console.error("Failed to fetch data:", err);
-      toast.error("Failed to load financial data");
+      if (!background && request === paymentsRequest.current) toast.error("Failed to load financial data");
     } finally {
-      setLoading(false);
+      if (request === paymentsRequest.current) setLoading(false);
     }
   }, [walletTxFilter]);
 
   useEffect(() => {
     fetchAllData();
   }, [fetchAllData]);
+
+  const refreshPayments = useCallback(() => fetchAllData(true), [fetchAllData]);
+  useRefundStatusRefresh(!loading && earningsData?.transactions?.some((txn) => isRefundActive(txn.latestRefund)), refreshPayments);
 
   const handleRequestPayout = async () => {
     const amount = parseFloat(payoutAmount);
@@ -523,6 +531,9 @@ export default function MentorPaymentsPage() {
                           <p className="text-sm font-bold text-gray-700">
                             Refunded to mentee ₹{refundedAmount.toLocaleString("en-IN")}
                           </p>
+                        )}
+                        {txn.latestRefund && (
+                          <p className="text-xs font-semibold text-gray-600">{refundProgressLabel(txn.latestRefund)}</p>
                         )}
                         <div
                           className={`flex items-center gap-1.5 rounded-full px-2 py-0.5 mt-1 w-max ${statusMeta.bg}`}

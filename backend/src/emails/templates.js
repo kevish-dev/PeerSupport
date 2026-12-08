@@ -373,3 +373,44 @@ export function paymentReceiptEmail({ menteeName, mentorName, serviceName, amoun
     text: `Payment received: ${amountLabel}. Payment ID: ${paymentId || 'Not available'}. Your invoice is attached. View booking: ${safeUrl(sessionPath('MENTEE'))}`,
   };
 }
+
+export function refundUpdateEmail({ recipientName, recipientRole, status: refundStatus, amount, currency, bookingId }) {
+  const isMentor = recipientRole === 'MENTOR';
+  const details = {
+    PENDING: {
+      title: 'Refund submitted to Cashfree',
+      tone: 'amber',
+      summary: 'Cashfree received the refund request. We’ll email you when the result is available.',
+    },
+    SUCCEEDED: {
+      title: 'Refund confirmed',
+      tone: 'green',
+      summary: isMentor
+        ? 'Cashfree confirmed the booking refund. Check Payouts for any adjustment to your earnings.'
+        : 'Cashfree confirmed the refund to your original payment method. Your payment provider may take additional time to show the credit.',
+    },
+    FAILED: {
+      title: 'Refund unsuccessful',
+      tone: 'red',
+      summary: 'Cashfree could not complete the refund for this booking. Contact PeerSupport for help with the next step.',
+    },
+  }[refundStatus];
+  const amountLabel = formatCurrency(amount, currency);
+  const path = isMentor && refundStatus === 'SUCCEEDED' ? '/mentor/wallet' : sessionPath(recipientRole);
+  const linkLabel = isMentor && refundStatus === 'SUCCEEDED' ? 'View payouts' : 'View bookings';
+  const body = message({
+    eyebrow: 'Booking refund',
+    heading: details.title,
+    intro: `Hi <strong>${safeText(recipientName, 'there')}</strong>. ${escapeHtml(details.summary)}`,
+    children: `${detailCard([
+      row('Booking ID', safeText(bookingId)),
+      row(isMentor ? 'Customer refund amount' : 'Refund amount', escapeHtml(amountLabel)),
+      row('Status', status(details.title, details.tone), true),
+    ])}${button(path, linkLabel)}`,
+  });
+  return {
+    subject: `${details.title} · PeerSupport`,
+    html: layout({ title: details.title, preheader: details.summary, content: body }),
+    text: `${details.summary}\nBooking ID: ${bookingId}\nRefund amount: ${amountLabel}\n${linkLabel}: ${safeUrl(path)}`,
+  };
+}

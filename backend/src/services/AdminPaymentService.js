@@ -9,6 +9,7 @@ import { requestRefund } from './cashfree/refunds.js';
  */
 
 import { prisma } from '../config/database.js';
+import { cashfreeEnabled } from '../config/cashfree.js';
 import { razorpayInstance } from '../config/razorpay.js';
 import { calculateMentorEarning } from '../utils/financialCalculator.js';
 
@@ -24,6 +25,8 @@ class AdminPaymentService {
    */
   async listPayments({ page = 1, limit = 20, status, from, to, refundReview } = {}) {
     const where = {};
+    const refundSubmissionEnabled = cashfreeEnabled('refund') &&
+      Boolean(process.env.CASHFREE_PG_CLIENT_ID && process.env.CASHFREE_PG_CLIENT_SECRET);
 
     if (status) where.paymentStatus = status;
     if (refundReview) {
@@ -31,6 +34,8 @@ class AdminPaymentService {
       where.OR = [
         { needsRefundReview: true },
         { refunds: { some: { providerStatus: 'DETAILS_MISMATCH' } } },
+        { refunds: { some: { status: 'REQUESTED', providerStatus: { startsWith: 'SUBMISSION_ERROR:' } } } },
+        ...(!refundSubmissionEnabled ? [{ refunds: { some: { status: 'REQUESTED' } } }] : []),
         { refunds: { some: { status: { in: ['REQUESTED', 'PENDING'] }, createdAt: { lt: reviewCutoff } } } },
       ];
     }
@@ -81,7 +86,12 @@ class AdminPaymentService {
         disputed: p.disputed,
         latestRefund: p.refunds[0] ? {
           id: p.refunds[0].id, amount: p.refunds[0].amountMinor / 100, status: p.refunds[0].status,
+          providerRefundId: p.refunds[0].providerRefundId,
+          requestedSpeed: p.refunds[0].requestedSpeed,
+          acceptedSpeed: p.refunds[0].acceptedSpeed,
+          processedSpeed: p.refunds[0].processedSpeed,
           providerStatus: p.refunds[0].providerStatus, recovery: p.refunds[0].recoveryMinor / 100,
+          submissionDisabled: p.refunds[0].status === 'REQUESTED' && !refundSubmissionEnabled,
           overdue: ['REQUESTED', 'PENDING'].includes(p.refunds[0].status) && Date.now() - +p.refunds[0].createdAt > 24 * 3600000,
         } : null,
         paidAt: p.paidAt,

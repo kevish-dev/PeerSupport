@@ -1,6 +1,7 @@
 import { prisma } from "../config/database.js";
 import { ACTIVE_STATUSES, CANCELLED_STATUSES } from "../utils/bookingStateMachine.js";
 import { calculateMentorEarning, calculatePlatformFee, RATES } from "../utils/financialCalculator.js";
+import { latestPublicRefund } from "./cashfree/refunds.js";
 
 const visiblePaymentStatuses = ["SUCCESS", "PARTIALLY_REFUNDED", "REFUNDED"];
 
@@ -230,6 +231,7 @@ class MentorBookingService {
       prisma.payment.findMany({
         where: { booking: { mentorProfileId }, paymentStatus: { in: visiblePaymentStatuses } },
         include: {
+          refunds: latestPublicRefund,
           booking: {
             select: {
               mentee: { select: { name: true } },
@@ -261,6 +263,7 @@ class MentorBookingService {
         amount: p.lateCharge ? 0 : mentorNet,
         currency: p.currency,
         status: p.paymentStatus,
+        latestRefund: p.refunds[0] ?? null,
       };
     }).sort((a, b) => b.date - a.date);
 
@@ -302,7 +305,7 @@ class MentorBookingService {
         select: { id: true, title: true, description: true, price: true, durationMinutes: true },
       },
       payment: {
-        select: { id: true, amount: true, paymentStatus: true, paidAt: true, currency: true },
+        select: { amount: true, refunds: latestPublicRefund },
       },
     };
 
@@ -352,6 +355,7 @@ class MentorBookingService {
       serviceName: b.mentorService?.title || "Mentoring Session",
       durationMinutes: b.mentorService?.durationMinutes || 60,
       price: b.payment?.amount || b.mentorService?.price || 0,
+      latestRefund: b.payment?.refunds[0] ?? null,
       menteeEmail: b.menteeEmail || b.mentee?.email,
       menteePhone: b.menteePhone,
     });

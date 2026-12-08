@@ -15,6 +15,8 @@ import {
 import { format, isSameDay } from "date-fns";
 import { mentorBookingApi, resolveUploadUrl } from "../../../lib/api";
 import { canJoinSession, joinDisabledReason } from "../../../lib/sessionUtils";
+import { isRefundActive, refundProgressLabel, refundSpeedLabel, refundStatusLabel } from "../../../lib/refundStatus";
+import useRefundStatusRefresh from "../../../hooks/useRefundStatusRefresh";
 import useSocket from "../../../lib/useSocket";
 import useAuthStore from "../../../store/useAuthStore";
 import { toast } from "sonner";
@@ -70,15 +72,16 @@ const STATUS_STYLES = {
   CANCELLED_BY_MENTEE: { label: "cancelled (mentee)", bg: "bg-[#EF4444]", text: "text-white" },
   NO_SHOW_MENTOR: { label: "no-show (mentor)", bg: "bg-[#DC2626]", text: "text-white" },
   NO_SHOW_MENTEE: { label: "no-show (mentee)", bg: "bg-[#DC2626]", text: "text-white" },
-  REFUND_INITIATED: { label: "refund processing", bg: "bg-[#F59E0B]", text: "text-white" },
+  REFUND_INITIATED: { label: "refund requested", bg: "bg-[#F59E0B]", text: "text-white" },
   REFUND_COMPLETED: { label: "refunded", bg: "bg-[#6B7280]", text: "text-white" },
 };
 
-function getStatusBadge(status) {
+function getStatusBadge(status, refundStatus) {
   const style = STATUS_STYLES[status] || STATUS_STYLES.PAYMENT_PENDING;
+  const label = (status === "REFUND_INITIATED" && refundStatusLabel(refundStatus)) || style.label;
   return (
     <span className={`inline-flex items-center rounded-lg px-2.5 py-0.5 text-[11px] font-bold ${style.bg} ${style.text}`}>
-      {style.label}
+      {label}
     </span>
   );
 }
@@ -208,6 +211,12 @@ function DaySessionCard({ session }) {
   const router = useRouter();
   const startDate = new Date(session.startTime);
   const endDate = new Date(session.endTime);
+  const refund = session.latestRefund;
+  const refundInBadge = session.status === "REFUND_INITIATED" ||
+    (session.status === "REFUND_COMPLETED" && refund?.status === "SUCCEEDED");
+  const refundDetail = refund && (refundInBadge
+    ? (refund.status !== "FAILED" && refundSpeedLabel(refund.processedSpeed || refund.acceptedSpeed))
+    : refundProgressLabel(refund));
 
   return (
     <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 rounded-xl border-2 border-black bg-white p-5 shadow-[3px_3px_0_0_#E5E7EB]">
@@ -223,7 +232,8 @@ function DaySessionCard({ session }) {
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2 mb-1 flex-wrap">
           <h4 className="text-base font-extrabold text-gray-900">{session.serviceName}</h4>
-          {getStatusBadge(session.status)}
+          {getStatusBadge(session.status, refund?.status)}
+          {refundDetail && <span className="text-xs font-semibold text-gray-600">{refundDetail}</span>}
         </div>
         <p className="text-sm text-gray-500 font-medium flex items-center gap-1 mb-1">
           <Users size={14} className="text-gray-400" />
@@ -303,9 +313,8 @@ export default function MentorSessionsPage() {
     }
   }, [calMonth, calYear]);
 
-  const refreshSessions = useCallback(() => {
-    void fetchSessions({ background: true });
-  }, [fetchSessions]);
+  const refreshSessions = useCallback(() => fetchSessions({ background: true }), [fetchSessions]);
+  useRefundStatusRefresh(!loading && calendarSessions.some((session) => isRefundActive(session.latestRefund)), refreshSessions);
 
   useEffect(() => {
     void fetchSessions();

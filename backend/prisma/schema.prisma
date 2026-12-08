@@ -84,6 +84,11 @@ enum RefundStatus {
   FAILED
 }
 
+enum RefundSpeed {
+  STANDARD
+  INSTANT
+}
+
 enum WalletTransactionType {
   EARNING
   REFUND_DEBIT
@@ -518,6 +523,9 @@ model PaymentRefund {
   reason String?
   status RefundStatus @default(REQUESTED)
   providerStatus String?
+  requestedSpeed RefundSpeed?
+  acceptedSpeed RefundSpeed?
+  processedSpeed RefundSpeed?
   nextCheckAt DateTime @default(now())
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

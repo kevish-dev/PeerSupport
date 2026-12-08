@@ -5,7 +5,7 @@ import { getMaintenanceStatus } from '../MaintenanceService.js';
 import { reconcileOrder } from './checkout.js';
 import { releaseCashfreeEarnings, scheduleUnscheduledEarnings } from './earnings.js';
 import { processCashfreePayout, reconcilePayout } from './payouts.js';
-import { reconcileRefund } from './refunds.js';
+import { processQueuedRefund, reconcileRefund } from './refunds.js';
 
 const MINUTE = 60000;
 const safeId = (value) => typeof value === 'string' && /^[A-Za-z0-9_-]{1,90}$/.test(value);
@@ -124,13 +124,7 @@ export async function runCashfreeWorker() {
         });
         if (claim.count) await reconcileOrder(payment);
       })),
-      ...refunds.map((refund) => probe('refund', refund.id, async () => {
-        const claim = await prisma.paymentRefund.updateMany({
-          where: { id: refund.id, nextCheckAt: refund.nextCheckAt, status: refund.status },
-          data: { nextCheckAt: new Date(+now + MINUTE) },
-        });
-        if (claim.count) await reconcileRefund(refund, canRefund);
-      })),
+      ...refunds.map((refund) => probe('refund', refund.id, () => processQueuedRefund(refund, canRefund, now))),
       ...payouts.map((payout) => probe('payout', payout.id, () => processCashfreePayout(payout, canPayout, now))),
     ]);
 

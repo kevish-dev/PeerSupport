@@ -39,10 +39,10 @@ export default function MentorBookingDetailsModal({ session, mentee, onClose, on
   const handleCancel = async () => {
     try {
       setCancelling(true);
-      await v2BookingApi.cancelBooking(session.id, {
+      const { data } = await v2BookingApi.cancelBooking(session.id, {
         cancelledReason: cancelReason || undefined,
       });
-      toast.success("Session cancelled successfully. Mentee will be refunded.");
+      toast.success(data?.refund?.eligible ? "Session cancelled. Refund requested." : "Session cancelled.");
       onSessionUpdated?.();
       onClose();
     } catch (err) {

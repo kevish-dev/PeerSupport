@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -23,6 +23,8 @@ import {
 } from "lucide-react";
 import { menteeBookingApi, resolveUploadUrl, feedbackApi } from "../../../lib/api";
 import { canJoinSession, joinDisabledReason } from "../../../lib/sessionUtils";
+import { isRefundActive, refundProgressLabel, refundStatusLabel } from "../../../lib/refundStatus";
+import useRefundStatusRefresh from "../../../hooks/useRefundStatusRefresh";
 import { format } from "date-fns";
 import { toast } from "sonner";
 import { v2BookingApi } from "../../../lib/api";
@@ -40,16 +42,17 @@ const statusConfig = {
   CANCELLED_BY_MENTEE: { label: "Cancelled", icon: XCircle, bg: "bg-red-50", text: "text-red-700", border: "border-red-200" },
   NO_SHOW_MENTOR: { label: "Mentor No-Show", icon: AlertTriangle, bg: "bg-red-50", text: "text-red-700", border: "border-red-200" },
   NO_SHOW_MENTEE: { label: "No-Show", icon: AlertTriangle, bg: "bg-red-50", text: "text-red-700", border: "border-red-200" },
-  REFUND_INITIATED: { label: "Refund Processing", icon: Clock, bg: "bg-amber-50", text: "text-amber-700", border: "border-amber-200" },
+  REFUND_INITIATED: { label: "Refund Requested", icon: Clock, bg: "bg-amber-50", text: "text-amber-700", border: "border-amber-200" },
   REFUND_COMPLETED: { label: "Refunded", icon: CheckCircle, bg: "bg-gray-50", text: "text-gray-700", border: "border-gray-200" },
 };
 
-function StatusBadge({ status }) {
+function StatusBadge({ status, refundStatus }) {
   const cfg = statusConfig[status] || statusConfig.PAYMENT_PENDING;
-  const Icon = cfg.icon;
+  const label = (status === "REFUND_INITIATED" && refundStatusLabel(refundStatus)) || cfg.label;
+  const Icon = status === "REFUND_INITIATED" && refundStatus === "FAILED" ? AlertTriangle : cfg.icon;
   return (
     <span className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-[11px] font-bold ${cfg.bg} ${cfg.text} ${cfg.border}`}>
-      <Icon className="h-3 w-3" /> {cfg.label}
+      <Icon className="h-3 w-3" /> {label}
     </span>
   );
 }
@@ -168,6 +171,7 @@ function SessionCard({ session, isUpcoming, onFeedbackClick, onSessionUpdated })
   const [cancelReason, setCancelReason] = useState("");
   const [cancelling, setCancelling] = useState(false);
   const [showReschedule, setShowReschedule] = useState(false);
+  const latestRefund = session.payment?.refunds?.[0];
 
   const canCancel = ['PAYMENT_PENDING', 'CONFIRMED'].includes(session.status);
   const cashfreePending = session.payment?.provider === "CASHFREE" && session.status === "PAYMENT_PENDING";
@@ -182,7 +186,7 @@ function SessionCard({ session, isUpcoming, onFeedbackClick, onSessionUpdated })
       toast.success("Session cancelled successfully");
       const refund = res.data?.refund;
       if (refund?.eligible) {
-        toast.info(`Refund of ₹${refund.amount} (${refund.percentage}%) will be processed`);
+        toast.info(`Refund of ₹${refund.amount} (${refund.percentage}%) requested`);
       }
       setShowCancelConfirm(false);
       onSessionUpdated?.();
@@ -212,7 +216,10 @@ function SessionCard({ session, isUpcoming, onFeedbackClick, onSessionUpdated })
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
               <h4 className="font-bold text-gray-900 text-sm">{session.mentorName}</h4>
-              <StatusBadge status={session.status} />
+              <StatusBadge status={session.status} refundStatus={latestRefund?.status} />
+              {latestRefund && !["REFUND_INITIATED", "REFUND_COMPLETED"].includes(session.status) && (
+                <span className="text-[11px] font-semibold text-gray-600">{refundStatusLabel(latestRefund.status)}</span>
+              )}
             </div>
             <p className="text-xs font-semibold text-[#7C3AED] mt-0.5">{session.serviceType}</p>
             <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-semibold text-gray-500">
@@ -342,8 +349,11 @@ function SessionCard({ session, isUpcoming, onFeedbackClick, onSessionUpdated })
                   <p className={`text-xs font-semibold mt-0.5 ${session.payment.paymentStatus === "SUCCESS" ? "text-emerald-600" : "text-amber-600"}`}>
                     {session.payment.needsRefundReview ? "Payment under review" : session.payment.paymentStatus.replaceAll("_", " ")}
                   </p>
-                  {session.payment.refunds?.[0] && (
-                    <p className="mt-1 text-xs text-gray-600">Refund {session.payment.refunds[0].status.toLowerCase()}</p>
+                  {latestRefund && (
+                    <p className="mt-1 text-xs text-gray-600">
+                      {refundProgressLabel(latestRefund)}
+                      {Number.isInteger(latestRefund.amountMinor) && ` · ₹${(latestRefund.amountMinor / 100).toFixed(2)}`}
+                    </p>
                   )}
                   {session.payment.refundedAmount > 0 && (
                     <p className="mt-1 text-xs text-gray-600">Refunded ₹{session.payment.refundedAmount.toFixed(2)}</p>
@@ -454,22 +464,28 @@ export default function MenteeSessionsPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
   const [feedbackSession, setFeedbackSession] = useState(null);
+  const sessionsRequest = useRef(0);
 
-  const fetchSessions = async (hideLoading = false) => {
+  const fetchSessions = useCallback(async (hideLoading = false) => {
+    const request = ++sessionsRequest.current;
     try {
       if (!hideLoading) setIsLoading(true);
       const res = await menteeBookingApi.getMySessions();
-      setSessionsData(res.data);
+      if (request === sessionsRequest.current) setSessionsData(res.data);
     } catch (err) {
-      if (!hideLoading) setError(err?.message || "Failed to load sessions");
+      if (!hideLoading && request === sessionsRequest.current) setError(err?.message || "Failed to load sessions");
     } finally {
-      if (!hideLoading) setIsLoading(false);
+      if (request === sessionsRequest.current) setIsLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     fetchSessions();
-  }, []);
+  }, [fetchSessions]);
+
+  const refreshSessions = useCallback(() => fetchSessions(true), [fetchSessions]);
+  useRefundStatusRefresh([...sessionsData.upcoming, ...sessionsData.past]
+    .some((session) => isRefundActive(session.payment?.refunds?.[0])), refreshSessions);
 
   if (isLoading) {
     return (

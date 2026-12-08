@@ -10,6 +10,7 @@ import {
   feedbackSharedEmail,
   sessionReminderEmail,
   paymentReceiptEmail,
+  refundUpdateEmail,
 } from '../emails/templates.js';
 import { generateInvoiceBuffer } from '../utils/invoiceGenerator.js';
 import { generateSessionIcs, icsAttachment } from '../utils/icsGenerator.js';
@@ -248,6 +249,19 @@ class EmailService {
   }
 
   // ─── Payment Receipt ────────────────────────────────────────────────────
+
+  async sendRefundUpdate({ mentee, mentorProfile, ...details }, db) {
+    const event = {
+      PENDING: 'REFUND_SUBMITTED',
+      SUCCEEDED: 'REFUND_SUCCEEDED',
+      FAILED: 'REFUND_FAILED',
+    }[details.status];
+    const mentor = mentorProfile.user;
+    return this._send(event, [
+      [mentee.email, refundUpdateEmail({ ...details, recipientName: mentee.name, recipientRole: 'MENTEE' })],
+      [mentor.email, refundUpdateEmail({ ...details, recipientName: mentor.name, recipientRole: 'MENTOR' })],
+    ], db);
+  }
 
   /**
    * Send payment receipt email to the mentee.

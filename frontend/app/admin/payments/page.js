@@ -4,6 +4,8 @@ import { useMaintenanceStore } from "../../../store/useMaintenanceStore";
 import { useEffect, useState, useCallback, useRef, Fragment } from "react";
 import { toast } from "sonner";
 import { adminApi } from "../../../lib/api";
+import { isRefundActive, refundSpeedLabel, refundStatusLabel } from "../../../lib/refundStatus";
+import useRefundStatusRefresh from "../../../hooks/useRefundStatusRefresh";
 
 const formatDateTime = (v) => {
   if (!v) return "-";
@@ -34,27 +36,33 @@ export default function AdminPaymentsPage() {
   const [refundAmount, setRefundAmount] = useState("");
   const [refundReason, setRefundReason] = useState("");
   const refundRequest = useRef(null);
+  const paymentsRequest = useRef(0);
 
-  const loadData = useCallback(async (page = 1) => {
-    setLoading(true);
+  const loadData = useCallback(async (page = 1, background = false) => {
+    const request = ++paymentsRequest.current;
+    if (!background) setLoading(true);
     try {
       const [paymentsRes, summaryRes] = await Promise.all([
         adminApi.listPayments({ page, limit: 20, status: statusFilter || undefined, refundReview }),
         adminApi.getRevenueSummary()
       ]);
+      if (request !== paymentsRequest.current) return;
       setPayments(paymentsRes.data.payments);
       setPagination(paymentsRes.data.pagination);
       setSummary(summaryRes.data);
     } catch (err) {
-      toast.error(err.message || "Failed to load payment data");
+      if (!background && request === paymentsRequest.current) toast.error(err.message || "Failed to load payment data");
     } finally {
-      setLoading(false);
+      if (request === paymentsRequest.current) setLoading(false);
     }
   }, [statusFilter, refundReview]);
 
   useEffect(() => {
     loadData(1);
   }, [loadData]);
+
+  const refreshPayments = useCallback(() => loadData(pagination.page, true), [loadData, pagination.page]);
+  useRefundStatusRefresh(!loading && payments.some((payment) => isRefundActive(payment.latestRefund)), refreshPayments);
 
   const handleRefund = async (paymentId, maxAmount) => {
     const amount = refundAmount.trim() ? Number(refundAmount) : maxAmount;
@@ -185,12 +193,20 @@ export default function AdminPaymentsPage() {
                           {p.disputed ? "Dispute requires review in Cashfree" : `Review in ${p.provider === "CASHFREE" ? "Cashfree" : "Razorpay"}`}
                         </p>}
                         {p.latestRefund && (
-                          <p className="text-xs text-zinc-500">
-                            Refund {p.latestRefund.status.toLowerCase()} · {formatCurrency(p.latestRefund.amount)}
-                            {p.latestRefund.overdue && " · Over 24 hours"}
-                            {p.latestRefund.providerStatus === "DETAILS_MISMATCH" && " · Cashfree details differ"}
-                            {p.latestRefund.recovery > 0 && ` · Recovery ${formatCurrency(p.latestRefund.recovery)}`}
-                          </p>
+                          <div className="text-xs text-zinc-500">
+                            <p className="font-semibold">{refundStatusLabel(p.latestRefund.status)} · {formatCurrency(p.latestRefund.amount)}</p>
+                            {p.latestRefund.requestedSpeed && <p>Requested speed · {refundSpeedLabel(p.latestRefund.requestedSpeed)}</p>}
+                            {p.latestRefund.acceptedSpeed && <p>Accepted by Cashfree · {refundSpeedLabel(p.latestRefund.acceptedSpeed)}</p>}
+                            {p.latestRefund.processedSpeed && <p>Processed by Cashfree · {refundSpeedLabel(p.latestRefund.processedSpeed)}</p>}
+                            {p.latestRefund.providerRefundId && <p>Cashfree refund ID · {p.latestRefund.providerRefundId}</p>}
+                            {p.latestRefund.providerStatus && p.latestRefund.providerRefundId && <p>Cashfree status · {p.latestRefund.providerStatus.replaceAll("_", " ")}</p>}
+                            {p.latestRefund.submissionDisabled && <p>Cashfree refund submission disabled</p>}
+                            {p.latestRefund.providerStatus?.startsWith("SUBMISSION_ERROR:") &&
+                              <p>Cashfree submission unconfirmed ({p.latestRefund.providerStatus.slice("SUBMISSION_ERROR:".length)})</p>}
+                            {p.latestRefund.overdue && <p>Open for over 24 hours</p>}
+                            {p.latestRefund.providerStatus === "DETAILS_MISMATCH" && <p>Cashfree details differ</p>}
+                            {p.latestRefund.recovery > 0 && <p>Recovery {formatCurrency(p.latestRefund.recovery)}</p>}
+                          </div>
                         )}
                         {!p.disputed && !["REQUESTED", "PENDING"].includes(p.latestRefund?.status) &&
                           (p.paymentStatus === "SUCCESS" || (p.provider === "CASHFREE" && p.paymentStatus === "PARTIALLY_REFUNDED")) && (

@@ -1,4 +1,5 @@
 import { beginCashfreeCheckout } from './cashfree/checkout.js';
+import { latestPublicRefund } from './cashfree/refunds.js';
 import cancellationService from './CancellationService.js';
 import bookingServiceV2 from './v2/BookingService.js';
 import { assertCheckoutAvailable } from './MaintenanceService.js';
@@ -340,7 +341,7 @@ class BookingService {
         select: {
           id: true, amount: true, paymentStatus: true, paidAt: true, currency: true,
           provider: true, checkoutExpiresAt: true, needsRefundReview: true, refundedAmount: true,
-          refunds: { orderBy: { createdAt: 'desc' }, take: 1, select: { status: true } },
+          refunds: latestPublicRefund,
         },
       },
       review: {

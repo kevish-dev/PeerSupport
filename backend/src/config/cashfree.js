@@ -27,6 +27,7 @@ export function cashfreeEnabled(rail) {
 export function requireCashfree(rail) {
   const prefix = rail === 'payout' ? 'CASHFREE_PAYOUT' : 'CASHFREE_PG';
   if (!cashfreeEnabled(rail) || !process.env[prefix + '_CLIENT_ID'] || !process.env[prefix + '_CLIENT_SECRET']) {
+    if (rail === 'refund') throw serviceError(503, 'Cashfree refunds are currently unavailable');
     throw serviceError(503, rail === 'payout' ? 'Cashfree payouts are currently unavailable' : 'Cashfree payment operations are currently unavailable');
   }
 }
