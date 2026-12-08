@@ -10,6 +10,8 @@ import { ProjectReveal } from "../../../components/admin/devclub/project-reveal"
 import { SearchInput } from "../../../components/admin/devclub/search-input";
 
 const muted = "text-zinc-500 dark:text-zinc-400";
+const bodyText = "whitespace-pre-wrap break-words text-sm leading-relaxed text-zinc-700 dark:text-zinc-300";
+const detailDividers = "divide-y divide-zinc-200/70 dark:divide-zinc-800";
 const button = "inline-flex min-h-9 items-center justify-center rounded-lg border border-zinc-200 px-3 py-1.5 text-xs font-semibold hover:bg-zinc-100 focus-visible:outline-2 focus-visible:outline-indigo-500 disabled:opacity-50 dark:border-zinc-700 dark:hover:bg-zinc-800";
 const statuses = {
   PENDING: ["Pending", "bg-amber-50 text-amber-800 dark:bg-amber-400/10 dark:text-amber-300"],
@@ -20,12 +22,12 @@ const statuses = {
 const filters = [["", "All"], ...Object.entries(statuses).map(([key, [label]]) => [key, label])];
 const currency = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 });
 const date = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
-const questionLabels = [
-  "Post-entrance-test process in five steps",
-  "Interview questions for freshers and experienced applicants",
-  "B-school differentiators and advice for aspirants",
-  "Highlights and challenges of campus life",
-  "Three ways to improve an interview outcome",
+const onboardingQuestions = [
+  ["q1", "Describe your institute’s selection process (WAT, GD, PI, etc.)"],
+  ["q2", "How did the interview pattern compare for freshers and candidates with work experience?"],
+  ["q3", "What sets your B-school apart, and what should aspirants keep in mind?"],
+  ["q4", "What were the highlights and challenges of campus life?"],
+  ["q5", "What three things can improve a candidate’s interview outcome?"],
 ];
 
 function statusLabel(value) {
@@ -61,11 +63,25 @@ function Facts({ fields }) {
 
 function DetailSection({ title, children }) {
   return (
-    <section className="space-y-3 border-t border-zinc-100 pt-4 dark:border-zinc-800">
-      <h3 className="text-sm font-semibold">{title}</h3>
+    <section className="space-y-3 border-t border-zinc-200 pt-5 dark:border-zinc-800">
+      <h3 className="text-base font-semibold tracking-tight">{title}</h3>
       {children}
     </section>
   );
+}
+
+function DetailGroup({ title, children }) {
+  return (
+    <div className="space-y-2.5 py-3.5 first:pt-0 last:pb-0">
+      <h4 className="text-sm font-semibold">{title}</h4>
+      {children}
+    </div>
+  );
+}
+
+function BackgroundFacts({ fields }) {
+  const provided = fields.filter(([, value]) => value != null && value !== "");
+  return provided.length ? <Facts fields={provided} /> : <p className={`text-sm ${muted}`}>No details provided.</p>;
 }
 
 function ExternalProfileLink({ href, children }) {
@@ -98,17 +114,19 @@ function MentorDetails({ profile, onChanged }) {
 
   async function changeStatus(next) {
     if (action) return;
+    const reviewNotes = note.trim();
+    if (next === "REJECTED" && !reviewNotes) return;
     setAction(next);
     try {
       if (next === "SUSPENDED") await adminApi.suspendMentor(id);
       else if (approvalStatus === "SUSPENDED") await adminApi.unsuspendMentor(id);
       else await adminApi.updateApproval(id, {
-        approvalStatus: next, adminReviewNotes: note.trim(), expectedApprovalStatus: "PENDING",
+        approvalStatus: next, adminReviewNotes: reviewNotes, expectedApprovalStatus: "PENDING",
       });
       setDetails((current) => ({
         ...current,
         approvalStatus: next,
-        ...(approvalStatus === "PENDING" && { adminReviewNotes: note.trim(), reviewedAt: new Date().toISOString() }),
+        ...(approvalStatus === "PENDING" && { adminReviewNotes: reviewNotes, reviewedAt: new Date().toISOString() }),
       }));
       toast.success(`Mentor ${next.toLowerCase()}`);
       setRequest((current) => current + 1);
@@ -126,10 +144,17 @@ function MentorDetails({ profile, onChanged }) {
 
   const mentor = { ...profile, ...details };
   const approvalStatus = mentor.approvalStatus;
-  const answers = mentor.mentoringQA ?? {};
+  const responses = onboardingQuestions.map(([key, question]) => {
+    const answer = mentor.mentoringQA?.[key];
+    return { key, question, answer: typeof answer === "string" ? answer.trim() : "" };
+  });
+  const hasAnswers = responses.some(({ answer }) => answer);
   const mba = mentor.education?.mba ?? legacyFields(mentor.pgCollegeProfile ?? mentor.pgProfile, ["college", "specialization", "graduationYear"]);
   const undergraduate = mentor.education?.undergraduate ?? legacyFields(mentor.ugCollegeProfile, ["college", "degree", "specialization", "graduationYear"]);
   const work = mentor.professionalExperience ?? legacyFields(mentor.workExperience, ["years", "company", "role"]);
+  const workDuration = work.years != null && work.years !== ""
+    ? `${work.years} ${Number(work.years) === 1 ? "year" : "years"}`
+    : undefined;
   const wallet = details?.wallet;
   const balance = (minor, legacy) => currency.format(minor == null ? legacy : minor / 100);
   const reviewActions = approvalStatus === "PENDING" ? [["APPROVED", "Approve"], ["REJECTED", "Reject"]]
@@ -137,11 +162,7 @@ function MentorDetails({ profile, onChanged }) {
     : approvalStatus === "SUSPENDED" ? [["APPROVED", "Unsuspend"]] : [];
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center gap-2">
-        <Status value={approvalStatus} />
-        {mentor.user?.isActive === false || profile.isActive === false ? <span className={`text-xs ${muted}`}>Account deactivated</span> : null}
-      </div>
+    <div className="space-y-6">
       {error && (
         <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-rose-50 p-3 text-xs text-rose-800 dark:bg-rose-500/10 dark:text-rose-300">
           <p>{error}</p>
@@ -149,27 +170,37 @@ function MentorDetails({ profile, onChanged }) {
         </div>
       )}
       {!details && !error && <p role="status" className={`text-xs ${muted}`}>Loading full record…</p>}
-      <Facts fields={[
-        ["Joined", formatDate(mentor.createdAt)],
-        ["Application submitted", formatDate(mentor.onboardingSubmittedAt)],
-        ["Last reviewed", formatDate(mentor.reviewedAt)],
-        ["Phone", mentor.contactNumber ? `+91 ${mentor.contactNumber}` : "—"],
-        ["LinkedIn", <ExternalProfileLink href={mentor.linkedInUrl ? (mentor.linkedInUrl.startsWith("https://") || mentor.linkedInUrl.startsWith("http://") ? mentor.linkedInUrl : `https://${mentor.linkedInUrl}`) : null}>Profile</ExternalProfileLink>],
-        ["Verification document", <ExternalProfileLink href={resolveUploadUrl(mentor.collegeDocumentUrl)}>View document</ExternalProfileLink>],
-        ["Sessions", details?.stats?.totalBookings ?? profile.totalSessions],
-        ["Completed sessions", details?.stats?.completedBookings],
-        ["Cancellations", details?.cancellationStat?.cancellationCount ?? profile.cancellations],
-        ["Rating", profile.totalReviews ? `${mentor.averageRating?.toFixed(1)} (${profile.totalReviews} reviews)` : "—"],
-        ["Services", details?.mentorServices?.length ?? profile.totalServices],
-      ]} />
+      <section className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-base font-semibold tracking-tight">Application overview</h3>
+          <div className="flex flex-wrap items-center gap-2">
+            <Status value={approvalStatus} />
+            {mentor.user?.isActive === false || profile.isActive === false ? <span className={`text-xs ${muted}`}>Account deactivated</span> : null}
+          </div>
+        </div>
+        <Facts fields={[
+          ["Joined", formatDate(mentor.createdAt)],
+          ["Application submitted", formatDate(mentor.onboardingSubmittedAt)],
+          ["Last reviewed", formatDate(mentor.reviewedAt)],
+          ["Phone", mentor.contactNumber ? `+91 ${mentor.contactNumber}` : "—"],
+          ["LinkedIn", <ExternalProfileLink href={mentor.linkedInUrl ? (mentor.linkedInUrl.startsWith("https://") || mentor.linkedInUrl.startsWith("http://") ? mentor.linkedInUrl : `https://${mentor.linkedInUrl}`) : null}>View LinkedIn</ExternalProfileLink>],
+          ["Verification document", <ExternalProfileLink href={resolveUploadUrl(mentor.collegeDocumentUrl)}>View document</ExternalProfileLink>],
+        ]} />
+      </section>
 
       {(reviewActions.length > 0 || mentor.adminReviewNotes) && (
         <DetailSection title="Review and actions">
           {approvalStatus === "PENDING" && (
-            <SearchInput label="Review notes" placeholder="Review notes (optional)" value={note} onChange={setNote} maxLength={2000} disabled={Boolean(action) || Boolean(maintenance)} />
+            <>
+              <SearchInput as="textarea" label="Review notes" placeholder="Write a note to the mentor" rows={2} value={note} onChange={setNote} maxLength={2000} disabled={Boolean(action) || Boolean(maintenance)} />
+              <p className={`text-xs ${muted}`}>A reason is required to reject. An approval note is optional. The mentor receives your note by email.</p>
+            </>
           )}
           {approvalStatus !== "PENDING" && mentor.adminReviewNotes && (
-            <p className={`whitespace-pre-wrap break-words text-sm ${muted}`}>{mentor.adminReviewNotes}</p>
+            <div className="space-y-1">
+              <h4 className="text-sm font-semibold">{approvalStatus === "REJECTED" ? "Rejection reason" : "Review note"}</h4>
+              <p className={bodyText}>{mentor.adminReviewNotes}</p>
+            </div>
           )}
           {reviewActions.length > 0 && (
             <div className="flex flex-wrap gap-2">
@@ -177,7 +208,7 @@ function MentorDetails({ profile, onChanged }) {
                 <button
                   key={next}
                   type="button"
-                  disabled={Boolean(action) || Boolean(maintenance) || !details || Boolean(error)}
+                  disabled={Boolean(action) || Boolean(maintenance) || !details || Boolean(error) || (next === "REJECTED" && !note.trim())}
                   onClick={() => changeStatus(next)}
                   className={button}
                 >
@@ -190,46 +221,85 @@ function MentorDetails({ profile, onChanged }) {
       )}
 
       <DetailSection title="Education and work">
-        <Facts fields={[
-          ["MBA / postgraduate", mba.college || "—"],
-          ["Specialization", mba.specialization || "—"],
-          ["Graduation year", mba.graduationYear || "—"],
-          ["Undergraduate", undergraduate.college || "—"],
-          ["Degree", undergraduate.degree || "—"],
-          ["UG specialization", undergraduate.specialization || "—"],
-          ["UG graduation year", undergraduate.graduationYear || "—"],
-          ["Company", work.company || "—"],
-          ["Role", work.role || "—"],
-          ["Work experience", work.years ? `${work.years} years` : work.hasExperience === false ? "No prior experience" : "—"],
-        ]} />
+        <div className={detailDividers}>
+          <DetailGroup title="Postgraduate / MBA">
+            <BackgroundFacts fields={[
+              ["Institution", mba.college],
+              ["Specialization", mba.specialization],
+              ["Graduation year", mba.graduationYear],
+            ]} />
+          </DetailGroup>
+          <DetailGroup title="Undergraduate">
+            <BackgroundFacts fields={[
+              ["Institution", undergraduate.college],
+              ["Degree", undergraduate.degree],
+              ["Specialization", undergraduate.specialization],
+              ["Graduation year", undergraduate.graduationYear],
+            ]} />
+          </DetailGroup>
+          <DetailGroup title="Work experience">
+            {work.hasExperience === false ? (
+              <p className={`text-sm ${muted}`}>No prior work experience.</p>
+            ) : (
+              <BackgroundFacts fields={[
+                ["Company", work.company],
+                ["Role", work.role],
+                ["Duration", workDuration],
+              ]} />
+            )}
+          </DetailGroup>
+        </div>
       </DetailSection>
 
-      {(mentor.bio || mentor.expertiseTags?.length > 0) && (
+      {(details || mentor.bio || mentor.expertiseTags?.length > 0) && (
         <DetailSection title="Profile">
-          {mentor.bio && <p className={`whitespace-pre-wrap break-words text-sm ${muted}`}>{mentor.bio}</p>}
-          {mentor.expertiseTags?.length > 0 && (
-            <ul aria-label="Areas of expertise" className="flex flex-wrap gap-2">
-              {mentor.expertiseTags.map((tag) => <li key={tag} className="rounded-md bg-zinc-100 px-2 py-1 text-xs dark:bg-zinc-800">{tag}</li>)}
-            </ul>
-          )}
+          <div className={detailDividers}>
+            <DetailGroup title="Bio">
+              {mentor.bio?.trim()
+                ? <p className={bodyText}>{mentor.bio}</p>
+                : <p className={`text-sm ${muted}`}>No bio provided.</p>}
+            </DetailGroup>
+            <DetailGroup title="Areas of expertise">
+              {mentor.expertiseTags?.length > 0 ? (
+                <ul aria-label="Areas of expertise" className="flex flex-wrap gap-2">
+                  {mentor.expertiseTags.map((tag) => (
+                    <li key={tag} className="max-w-full break-words rounded-md bg-zinc-100 px-2.5 py-1 text-xs text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">{tag}</li>
+                  ))}
+                </ul>
+              ) : <p className={`text-sm ${muted}`}>No expertise added.</p>}
+            </DetailGroup>
+          </div>
         </DetailSection>
       )}
 
-      {questionLabels.some((_, index) => answers[`q${index + 1}`]) && (
-        <DetailSection title="Onboarding answers">
-          <dl className="space-y-4">
-            {questionLabels.map((label, index) => {
-              const answer = answers[`q${index + 1}`];
-              return answer && (
-                <div key={label}>
-                  <dt className="text-xs font-semibold">{label}</dt>
-                  <dd className={`mt-1 whitespace-pre-wrap break-words text-sm ${muted}`}>{answer}</dd>
+      {(details || hasAnswers) && (
+        <DetailSection title="Onboarding Q&A">
+          {hasAnswers ? (
+            <dl className={detailDividers}>
+              {responses.map(({ key, question, answer }) => (
+                <div key={key} className="space-y-2 py-3.5 first:pt-0 last:pb-0">
+                  <dt className="text-sm font-semibold">{question}</dt>
+                  <dd className={answer ? bodyText : `text-sm ${muted}`}>{answer || "No answer provided."}</dd>
                 </div>
-              );
-            })}
-          </dl>
+              ))}
+            </dl>
+          ) : <p className={`text-sm ${muted}`}>No onboarding answers on file.</p>}
         </DetailSection>
       )}
+
+      <section className="border-t border-zinc-200 pt-5 dark:border-zinc-800">
+        <MentorVerificationCall mentorProfileId={id} />
+      </section>
+
+      <DetailSection title="Mentoring activity">
+        <Facts fields={[
+          ["Sessions", details?.stats?.totalBookings ?? profile.totalSessions],
+          ["Completed sessions", details?.stats?.completedBookings],
+          ["Cancellations", details?.cancellationStat?.cancellationCount ?? profile.cancellations],
+          ["Rating", profile.totalReviews ? `${mentor.averageRating?.toFixed(1)} (${profile.totalReviews} reviews)` : "—"],
+          ["Services", details?.mentorServices?.length ?? profile.totalServices],
+        ]} />
+      </DetailSection>
 
       {wallet && (
         <DetailSection title="Wallet">
@@ -279,10 +349,6 @@ function MentorDetails({ profile, onChanged }) {
           </ul>
         </DetailSection>
       )}
-
-      <section className="border-t border-zinc-100 pt-4 dark:border-zinc-800">
-        <MentorVerificationCall mentorProfileId={id} />
-      </section>
     </div>
   );
 }
@@ -350,6 +416,7 @@ export default function AdminMentorsPage() {
           onChange={setSearch}
           onSubmit={applySearch}
           onClear={() => { setSearch(""); applySearch(""); }}
+          clearLabel="Clear mentor search"
           busy={loading && Boolean(query.search)}
           className="sm:w-80"
         />

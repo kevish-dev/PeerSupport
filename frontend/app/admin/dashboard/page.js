@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowDownRight, ArrowRight, ArrowUpRight, CalendarCheck, Coins, IndianRupee, Users } from "lucide-react";
-import { adminApi } from "../../../lib/api";
+import { adminApi, resolveUploadUrl } from "../../../lib/api";
 import { useMaintenanceStore } from "../../../store/useMaintenanceStore";
 import DashboardDateFilter, { dateKey, rollingRange } from "../../../components/admin/DashboardDateFilter";
 import { AccessRequest } from "../../../components/admin/devclub/access-request";
@@ -110,13 +110,15 @@ export default function AdminDashboardPage() {
   const approvalRequests = stats?.recentApplications.map((profile) => ({
     id: profile.id,
     name: profile.name,
+    avatar: resolveUploadUrl(profile.profilePicture),
     description: `${profile.email} · ${shortDate.format(new Date(profile.submittedAt))}`,
   })) ?? [];
 
-  async function decideApproval(profile, decision, signal) {
+  async function decideApproval(profile, decision, signal, reason) {
     try {
       await adminApi.updateApproval(profile.id, {
         approvalStatus: decision === "approved" ? "APPROVED" : "REJECTED",
+        ...(decision === "declined" && { adminReviewNotes: reason }),
         expectedApprovalStatus: "PENDING",
       }, { signal });
     } catch (error) {

@@ -1,15 +1,12 @@
 "use client";
 
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState } from "react";
 import {
   User,
   Mail,
   Phone,
   Calendar,
-  FileText,
-  Camera,
   Download,
-  RefreshCw,
   AlertCircle,
   GraduationCap,
   Briefcase,
@@ -27,6 +24,7 @@ import useAuthStore from "../../../store/useAuthStore";
 import { menteeProfileApi, resolveUploadUrl } from "../../../lib/api";
 import { toast } from "sonner";
 import DocumentManager from "../../../components/mentee/DocumentManager";
+import FileUpload, { PHOTO_FILE_TYPES, RESUME_FILE_TYPES } from "../../../components/ui/file-upload";
 
 // ─── Education type options ─────────────────────────────────────────────────
 const EDUCATION_TYPES = ["10th", "12th", "Graduation", "Post Graduation"];
@@ -92,6 +90,7 @@ const selectClass =
 
 export default function MenteeProfileSettingsPage() {
   const { user, fetchCurrentUser } = useAuthStore();
+  const userId = user?.id;
   const [profileData, setProfileData] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isEditing, setIsEditing] = useState(false);
@@ -111,7 +110,6 @@ export default function MenteeProfileSettingsPage() {
   });
 
   const [resumeFile, setResumeFile] = useState(null);
-  const resumeInputRef = useRef(null);
 
   // ─── Populate form from profile ────────────────────────────────────────
   const populateForm = (p) => {
@@ -156,10 +154,10 @@ export default function MenteeProfileSettingsPage() {
       }
     };
 
-    if (user) {
+    if (userId) {
       fetchProfile();
     }
-  }, [user]);
+  }, [userId]);
 
   // ─── Education helpers ──────────────────────────────────────────────────
   const addEducation = () => {
@@ -192,10 +190,7 @@ export default function MenteeProfileSettingsPage() {
   };
 
   // ─── Profile photo upload (works independently of edit mode) ────────────
-  const handlePhotoUpload = async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
+  const handlePhotoUpload = async (file, { signal }) => {
     const formData = new FormData();
     formData.append("profilePhoto", file);
 
@@ -205,19 +200,12 @@ export default function MenteeProfileSettingsPage() {
 
     try {
       setIsSaving(true);
-      const toastId = toast.loading("Uploading photo...");
-      const res = await menteeProfileApi.update(formData);
-      const p = res.data?.profile;
-      setProfileData(p);
-      if (p) populateForm(p);
+      const res = await menteeProfileApi.update(formData, { signal });
+      if (res.data?.profile) setProfileData(res.data.profile);
       fetchCurrentUser();
-      toast.success("Profile photo updated!", { id: toastId });
-    } catch (err) {
-      toast.error(err.message || "Failed to upload photo");
-      toast.dismiss();
+      toast.success("Profile photo updated!");
     } finally {
       setIsSaving(false);
-      e.target.value = "";
     }
   };
 
@@ -467,27 +455,15 @@ export default function MenteeProfileSettingsPage() {
                     </div>
                   )}
                 </div>
-                {isEditing && (
-                  <>
-                    <label
-                      className={`absolute -bottom-2 -right-2 flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border-2 border-black bg-[#8B5CF6] text-white shadow-[3px_3px_0px_0px_#1E1E1E] transition-transform hover:-translate-y-0.5 hover:shadow-[4px_4px_0px_0px_#1E1E1E] active:translate-y-0.5 active:shadow-[0px_0px_0px_0px_#1E1E1E] ${isSaving ? "opacity-50 pointer-events-none" : ""}`}
-                    >
-                      <Camera className="h-4 w-4" />
-                      <input
-                        type="file"
-                        className="hidden"
-                        accept="image/jpeg,image/png,image/webp"
-                        onChange={handlePhotoUpload}
-                        disabled={isSaving}
-                      />
-                    </label>
-                  </>
-                )}
               </div>
               {isEditing && (
-                <p className="text-center text-xs font-medium text-gray-500 mt-2">
-                  Click the camera icon to upload a new photo
-                </p>
+                <FileUpload
+                  compact
+                  label={profilePhotoUrl ? "Change profile photo" : "Choose profile photo"}
+                  accept={PHOTO_FILE_TYPES}
+                  disabled={isSaving}
+                  onSelect={handlePhotoUpload}
+                />
               )}
             </div>
           </div>
@@ -497,67 +473,29 @@ export default function MenteeProfileSettingsPage() {
             <h3 className="mb-4 text-base font-extrabold text-gray-900">
               Resume
             </h3>
-            <div className="rounded-xl border border-gray-200 bg-gray-50/50 p-4">
-              <div className="mb-4 flex items-center gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#F3E8FF] text-[#8B5CF6]">
-                  <FileText className="h-5 w-5" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-bold text-gray-900">
-                    {resumeFile
-                      ? resumeFile.name
-                      : profileData?.resumeUrl
-                      ? profileData.resumeUrl.split("/").pop()
-                      : "No resume uploaded"}
-                  </p>
-                  <p className="text-xs font-medium text-gray-500">
-                    {resumeFile
-                      ? "Ready to upload"
-                      : profileData?.resumeUrl
-                      ? "Uploaded resume"
-                      : "PDF, DOC, DOCX"}
-                  </p>
-                </div>
-              </div>
-
-              <input
-                type="file"
-                ref={resumeInputRef}
-                className="hidden"
-                accept=".pdf,.doc,.docx"
-                onChange={(e) => {
-                  if (e.target.files && e.target.files[0]) {
-                    setResumeFile(e.target.files[0]);
-                    if (!isEditing) setIsEditing(true);
-                  }
-                }}
-              />
-
-              <div className="flex gap-2">
-                <button
-                  className="flex flex-1 items-center justify-center gap-1.5 rounded-lg border-2 border-black bg-white py-2 text-xs font-bold text-gray-900 shadow-[3px_3px_0px_0px_#1E1E1E] transition-transform active:translate-y-0.5 active:shadow-[0px_0px_0px_0px_#1E1E1E] disabled:opacity-50"
-                  onClick={() => {
-                    if (profileData?.resumeUrl) {
-                      window.open(
-                        resolveUploadUrl(profileData.resumeUrl),
-                        "_blank"
-                      );
-                    } else {
-                      toast.error("No resume available to download");
-                    }
-                  }}
-                  disabled={!profileData?.resumeUrl && !resumeFile}
-                >
-                  <Download className="h-3.5 w-3.5" /> Download
-                </button>
-                <button
-                  className="flex flex-1 items-center justify-center gap-1.5 rounded-lg border-2 border-black bg-[#06B6D4] py-2 text-xs font-bold text-white shadow-[3px_3px_0px_0px_#1E1E1E] transition-transform hover:-translate-y-0.5 hover:shadow-[4px_4px_0px_0px_#1E1E1E] active:translate-y-0 active:shadow-[0px_0px_0px_0px_#1E1E1E]"
-                  onClick={() => resumeInputRef.current?.click()}
-                >
-                  <RefreshCw className="h-3.5 w-3.5" /> Replace
-                </button>
-              </div>
-            </div>
+            <FileUpload
+              label={resumeFile || profileData?.resumeUrl ? "Replace resume" : "Choose resume"}
+              accept={RESUME_FILE_TYPES}
+              fileName={resumeFile?.name || (profileData?.resumeUrl ? "Resume on file" : undefined)}
+              description={resumeFile ? "Uploads when you save your profile." : "PDF, DOC or DOCX · Under 10 MB"}
+              disabled={isSaving}
+              onSelect={(file) => {
+                setResumeFile(file);
+                setIsEditing(true);
+              }}
+              onRemove={resumeFile ? () => setResumeFile(null) : undefined}
+              removeLabel="Remove selected resume"
+            />
+            {profileData?.resumeUrl && (
+              <a
+                href={resolveUploadUrl(profileData.resumeUrl)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-700 hover:underline"
+              >
+                <Download className="size-3.5" aria-hidden="true" /> Download saved resume
+              </a>
+            )}
           </div>
         </div>
 

@@ -120,8 +120,8 @@ export const menteeProfileApi = {
   create(data) {
     return apiRequest('/mentee-profile', { method: 'POST', body: data });
   },
-  update(data) {
-    return apiRequest('/mentee-profile', { method: 'PUT', body: data });
+  update(data, { signal } = {}) {
+    return apiRequest('/mentee-profile', { method: 'PUT', body: data, signal });
   },
   remove() {
     return apiRequest('/mentee-profile', { method: 'DELETE' });
@@ -175,8 +175,8 @@ export const mentorProfileApi = {
   create(data) {
     return apiRequest('/mentor-profile', { method: 'POST', body: data });
   },
-  update(data) {
-    return apiRequest('/mentor-profile', { method: 'PUT', body: data });
+  update(data, { signal } = {}) {
+    return apiRequest('/mentor-profile', { method: 'PUT', body: data, signal });
   },
   remove() {
     return apiRequest('/mentor-profile', { method: 'DELETE' });
@@ -578,7 +578,7 @@ export const adminApi = {
   },
 
   // Users
-  listUsers({ page = 1, limit = 20, search, role, isActive, provider } = {}) {
+  listUsers({ page = 1, limit = 20, search, role, isActive, provider, signal } = {}) {
     const params = new URLSearchParams();
     params.set('page', page);
     params.set('limit', limit);
@@ -586,10 +586,10 @@ export const adminApi = {
     if (role) params.set('role', role);
     if (isActive !== undefined) params.set('isActive', isActive);
     if (provider) params.set('provider', provider);
-    return apiRequest(`/admin/users?${params.toString()}`);
+    return apiRequest(`/admin/users?${params.toString()}`, { signal, cache: 'no-store' });
   },
-  getUserDetail(userId) {
-    return apiRequest(`/admin/users/${userId}`);
+  getUserDetail(userId, { signal } = {}) {
+    return apiRequest(`/admin/users/${userId}`, { signal, cache: 'no-store' });
   },
   inviteUser(data) {
     return apiRequest('/admin/users', { method: 'POST', body: data });

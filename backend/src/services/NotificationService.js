@@ -6,6 +6,7 @@ const EVENTS = {
   ACCOUNT_INVITATION: { label: 'Account invitation', required: true },
   WELCOME: { label: 'Welcome', participantsRequired: true },
   MENTOR_APPROVED: { label: 'Mentor approved', participantsRequired: true },
+  MENTOR_REJECTED: { label: 'Mentor rejected', participantsRequired: true },
   BOOKING_CONFIRMED: { label: 'Booking confirmed' },
   NEW_BOOKING_MENTOR: { label: 'New booking for mentor' },
   BOOKING_CANCELLED: { label: 'Booking cancelled' },

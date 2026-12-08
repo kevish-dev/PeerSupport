@@ -335,8 +335,9 @@ class MentorProfileService {
     const parsedData = updateMentorApprovalSchema.parse(payload);
 
     const approving = parsedData.approvalStatus === 'APPROVED';
+    const notes = parsedData.adminReviewNotes || null;
     const { updatedProfile, statusChanged } = await prisma.$transaction(async (tx) => {
-      // Serialize reviews so concurrent approval requests queue one email.
+      // Serialize reviews so concurrent requests queue one email per decision.
       const [profile] = await tx.$queryRaw`
         SELECT "approvalStatus"::text, "isVerified" FROM "MentorProfile"
         WHERE id = ${profileId} FOR UPDATE
@@ -351,14 +352,16 @@ class MentorProfileService {
         data: {
           approvalStatus: parsedData.approvalStatus,
           isVerified: approving,
-          adminReviewNotes: parsedData.adminReviewNotes || null,
+          adminReviewNotes: notes,
           reviewedAt: new Date(),
         },
         include: profileInclude,
       });
       const statusChanged = profile.approvalStatus !== updatedProfile.approvalStatus;
       if (approving && (statusChanged || !profile.isVerified)) {
-        await emailService.sendMentorApprovedEmail(updatedProfile.user, tx);
+        await emailService.sendMentorApprovedEmail({ ...updatedProfile.user, note: notes ?? undefined }, tx);
+      } else if (!approving && statusChanged) {
+        await emailService.sendMentorRejectedEmail({ ...updatedProfile.user, reason: notes }, tx);
       }
       return { updatedProfile, statusChanged };
     });

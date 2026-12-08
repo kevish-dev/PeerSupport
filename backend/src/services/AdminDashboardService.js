@@ -93,7 +93,7 @@ class AdminDashboardService {
         ],
         select: {
           id: true, createdAt: true, onboardingSubmittedAt: true,
-          user: { select: { name: true, email: true } },
+          user: { select: { name: true, email: true, profilePicture: true } },
         },
       }),
       prisma.supportTicket.findMany({
@@ -123,6 +123,7 @@ class AdminDashboardService {
         id: profile.id,
         name: profile.user.name,
         email: profile.user.email,
+        profilePicture: profile.user.profilePicture,
         submittedAt: profile.onboardingSubmittedAt || profile.createdAt,
       })),
       supportTickets: supportTickets.map(({ user, assignee, ...ticket }) => ({

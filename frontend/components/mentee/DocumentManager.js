@@ -1,9 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { FileText, Plus, Trash2, Upload, ExternalLink } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { FileText, Plus, Trash2, ExternalLink } from "lucide-react";
 import { toast } from "sonner";
 import { menteeDocumentApi, API_BASE_URL } from "../../lib/api";
+import FileUpload, { DOCUMENT_FILE_TYPES } from "../ui/file-upload";
 import {
   Badge,
   Button,
@@ -163,9 +164,9 @@ function AddDocumentModal({ open, defaultType, onClose, onAdded }) {
   const [name, setName] = useState("");
   const [targetCollege, setTargetCollege] = useState("");
   const [fileUrl, setFileUrl] = useState("");
+  const [fileName, setFileName] = useState("");
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
-  const fileRef = useRef(null);
 
   useEffect(() => {
     if (open) {
@@ -173,13 +174,11 @@ function AddDocumentModal({ open, defaultType, onClose, onAdded }) {
       setName("");
       setTargetCollege("");
       setFileUrl("");
+      setFileName("");
     }
   }, [open, defaultType]);
 
-  const handleUpload = async (event) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-
+  const handleUpload = async (file, { signal }) => {
     setUploading(true);
     try {
       const body = new FormData();
@@ -189,19 +188,18 @@ function AddDocumentModal({ open, defaultType, onClose, onAdded }) {
       const response = await fetch(`${API_BASE_URL}/upload`, {
         method: "POST",
         credentials: "include",
+        signal,
         body,
       });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload?.message || "Upload failed");
 
+      if (!payload.url) throw new Error("The upload returned no file. Try again.");
       setFileUrl(payload.url);
-      if (!name) setName(file.name.replace(/\.[^.]+$/, ""));
-      toast.success("File uploaded");
-    } catch (err) {
-      toast.error(err.message || "Could not upload that file");
+      setFileName(file.name);
+      setName((current) => current || file.name.replace(/\.[^.]+$/, ""));
     } finally {
       setUploading(false);
-      if (fileRef.current) fileRef.current.value = "";
     }
   };
 
@@ -240,7 +238,7 @@ function AddDocumentModal({ open, defaultType, onClose, onAdded }) {
           <Button variant="secondary" onClick={onClose} disabled={saving}>
             Cancel
           </Button>
-          <Button onClick={handleSave} loading={saving}>
+          <Button onClick={handleSave} loading={saving} disabled={uploading}>
             Save document
           </Button>
         </>
@@ -287,26 +285,17 @@ function AddDocumentModal({ open, defaultType, onClose, onAdded }) {
           </Field>
         )}
 
-        <Field label="File" required hint="PDF, DOC or DOCX, up to 5 MB">
-          <div className="flex items-center gap-2">
-            <input
-              ref={fileRef}
-              type="file"
-              accept=".pdf,.doc,.docx,image/*"
-              onChange={handleUpload}
-              className="hidden"
-              id="document-upload"
-            />
-            <label
-              htmlFor="document-upload"
-              className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-semibold text-gray-700 transition-colors hover:bg-gray-50"
-            >
-              <Upload className="h-4 w-4" />
-              {uploading ? "Uploading…" : "Choose file"}
-            </label>
-            {fileUrl && <Badge tone="success">Uploaded</Badge>}
-          </div>
-        </Field>
+        <FileUpload
+          label={fileUrl ? "Replace document" : "Choose document"}
+          accept={DOCUMENT_FILE_TYPES}
+          maxMB={5}
+          fileName={fileName}
+          description={fileUrl ? "Uploaded. Save the document to add it to your library." : "PDF, DOC, DOCX or supported image · Under 5 MB"}
+          disabled={saving}
+          onSelect={handleUpload}
+          onRemove={fileUrl ? () => { setFileUrl(""); setFileName(""); } : undefined}
+          removeLabel="Remove selected document"
+        />
       </div>
     </Modal>
   );

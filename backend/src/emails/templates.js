@@ -187,14 +187,15 @@ export function welcomeEmail({ name, email, role }) {
   };
 }
 
-export function mentorApprovedEmail({ name }) {
+export function mentorApprovedEmail({ name, note }) {
   const firstName = String(name || 'there').trim() || 'there';
   const body = message({
     eyebrow: 'Application approved',
     heading: `Congratulations, ${firstName}`,
     intro: 'Your PeerSupport mentor application has been <strong>approved</strong>.',
     children: `${detailCard([
-      row('Status', status('Approved'), true),
+      row('Status', status('Approved'), !note),
+      ...(note ? [row('Review note', escapeHtml(note).replace(/\r?\n/g, '<br>'), true)] : []),
     ])}
     <p style="margin:0 0 20px;font:400 15px/24px Arial,sans-serif;color:#52525b;">Next, check that your services and availability are set up so mentees can book you.</p>
     ${button('/mentor/dashboard', 'Open dashboard')}
@@ -203,7 +204,25 @@ export function mentorApprovedEmail({ name }) {
   return {
     subject: 'Your PeerSupport mentor application is approved',
     html: layout({ title: 'Mentor application approved', preheader: 'Set up your services and availability to start taking bookings.', content: body }),
-    text: `Congratulations, ${firstName}! Your PeerSupport mentor application has been approved. Set up your services and availability from your dashboard: ${safeUrl('/mentor/dashboard')}`,
+    text: `Congratulations, ${firstName}! Your PeerSupport mentor application has been approved.${note ? `\n\nReview note: ${note}\n\n` : ' '}Set up your services and availability from your dashboard: ${safeUrl('/mentor/dashboard')}`,
+  };
+}
+
+export function mentorRejectedEmail({ name, reason }) {
+  const body = message({
+    eyebrow: 'Application review',
+    heading: 'Your mentor application needs changes',
+    intro: `Hi <strong>${safeText(name, 'there')}</strong>, we couldn’t approve your PeerSupport mentor application.`,
+    children: `${detailCard([
+      row('Reason', escapeHtml(reason).replace(/\r?\n/g, '<br>'), true),
+    ])}
+    <p style="margin:0 0 20px;font:400 15px/24px Arial,sans-serif;color:#52525b;">Update the requested details and save your mentor profile to submit it for another review.</p>
+    ${button('/mentor/profile', 'Update your profile')}`,
+  });
+  return {
+    subject: 'Your PeerSupport mentor application needs changes',
+    html: layout({ title: 'Mentor application needs changes', preheader: 'Review the feedback and update your mentor profile.', content: body }),
+    text: `Hi ${name || 'there'}, we couldn’t approve your PeerSupport mentor application.\n\nReason: ${reason}\n\nUpdate and save your profile to submit it for another review: ${safeUrl('/mentor/profile')}`,
   };
 }
 

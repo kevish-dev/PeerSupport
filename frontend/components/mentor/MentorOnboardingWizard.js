@@ -1,12 +1,11 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
   ArrowLeft,
   Check,
-  Upload,
   User,
   GraduationCap,
   Briefcase,
@@ -21,6 +20,7 @@ import useAuthStore from "../../store/useAuthStore";
 import { mentorProfileApi, resolveUploadUrl } from "../../lib/api";
 import UniversalButton from "../ui/universalButton";
 import CollegeDocumentUpload from "./CollegeDocumentUpload";
+import FileUpload, { PHOTO_FILE_TYPES } from "../ui/file-upload";
 
 const STEPS = [
   { id: 1, code: "basic_info", title: "Basic Info", fullTitle: "Basic Information", icon: User },
@@ -208,6 +208,16 @@ export default function MentorOnboardingWizard({
   const [photoPreviewUrl, setPhotoPreviewUrl] = useState("");
 
   useEffect(() => {
+    if (!files.profilePhoto) {
+      setPhotoPreviewUrl("");
+      return;
+    }
+    const url = URL.createObjectURL(files.profilePhoto);
+    setPhotoPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [files.profilePhoto]);
+
+  useEffect(() => {
     if (!draftKey || existingProfile) return;
     const draft = window.localStorage.getItem(draftKey);
     if (!draft) return;
@@ -273,17 +283,12 @@ export default function MentorOnboardingWizard({
     });
   };
 
-  const handlePhotoChange = async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (!file.type.startsWith("image/")) {
-      toast.error("Please choose an image file.");
-      return;
-    }
-    setPhotoPreviewUrl(URL.createObjectURL(file));
-    setFormData((prev) => ({ ...prev, profilePhotoUrl: "" }));
+  const handlePhotoChange = async (file, { signal }) => {
+    setFiles((prev) => ({ ...prev, profilePhoto: file }));
     const compressed = await compressImage(file, 800, 800, 0.85);
-    setFiles((prev) => ({ ...prev, profilePhoto: compressed }));
+    if (!signal.aborted) {
+      setFiles((prev) => prev.profilePhoto === file ? { ...prev, profilePhoto: compressed } : prev);
+    }
   };
 
   const validateStep = (stepNumber, showError = true) => {
@@ -647,26 +652,17 @@ export default function MentorOnboardingWizard({
                     )}
                   </div>
                   <div className="min-w-0 flex-1">
-                    <input
-                      type="file"
-                      id="profilePhoto"
-                      name="profilePhoto"
-                      accept="image/*"
-                      onChange={handlePhotoChange}
-                      className="hidden"
+                    <FileUpload
+                      compact
+                      label={files.profilePhoto || formData.profilePhotoUrl ? "Change profile photo" : "Choose profile photo"}
+                      accept={PHOTO_FILE_TYPES}
+                      fileName={files.profilePhoto?.name}
+                      onSelect={handlePhotoChange}
+                      onRemove={() => setFiles((prev) => ({ ...prev, profilePhoto: null }))}
+                      busyLabel="Preparing photo…"
+                      description="JPG, PNG, WEBP, HEIC or HEIF · Under 10 MB"
+                      disabled={isSubmitting}
                     />
-                    <label
-                      htmlFor="profilePhoto"
-                      className="cursor-pointer inline-flex items-center bg-[#FFB705] border-2 border-black px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-xl text-xs sm:text-sm font-bold text-black hover:bg-[#e6a504] transition-colors shadow-[3px_3px_0_#1a1a1a]"
-                    >
-                      <Upload className="w-3.5 h-3.5 mr-1.5" />
-                      {files.profilePhoto ? "Change Photo" : "Upload Photo"}
-                    </label>
-                    {files.profilePhoto && (
-                      <p className="mt-1.5 text-xs font-semibold text-emerald-700 truncate max-w-full">
-                        ✓ {files.profilePhoto.name}
-                      </p>
-                    )}
                   </div>
                 </div>
               </div>

@@ -183,6 +183,9 @@ export const updateMentorApprovalSchema = z.object({
   approvalStatus: z.enum(["APPROVED", "REJECTED"]),
   expectedApprovalStatus: z.literal("PENDING").optional(),
   adminReviewNotes: z.string().trim().max(2000).optional().nullable(),
+}).refine(({ approvalStatus, adminReviewNotes }) => approvalStatus !== "REJECTED" || Boolean(adminReviewNotes), {
+  path: ["adminReviewNotes"],
+  message: "Enter a reason to reject the mentor application.",
 });
 
 export default {

@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { User, Briefcase, GraduationCap, Upload, Award, ClipboardCheck, ChevronRight } from "lucide-react";
 import { menteeProfileApi } from "../../lib/api";
 import useAuthStore from "../../store/useAuthStore";
+import FileUpload, { RESUME_FILE_TYPES } from "../ui/file-upload";
 
 const Card = ({ title, icon: Icon, children, shadowColor, titleSuffix, section }) => (
   <div data-onboarding-section={section} className="relative mb-6 rounded-xl border border-gray-300 bg-white" style={{ boxShadow: `4px 4px 0px 0px ${shadowColor}` }}>
@@ -394,25 +395,17 @@ export default function MenteeOnboardingWizard({ existingProfile, onComplete }) 
         </Card>
 
         <Card title="Upload Resume" icon={Upload} shadowColor="#FABE28">
-           <div>
-              <label className="mb-2 block text-xs font-bold text-gray-800">Resume / CV</label>
-              <div className="relative flex flex-col items-center justify-center py-10 px-8 border border-dashed border-gray-300 rounded-2xl hover:border-black transition-colors bg-white">
-                 <input 
-                   type="file" 
-                   accept=".pdf,.doc,.docx"
-                   onChange={(e) => setResumeFile(e.target.files?.[0])}
-                   className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                 />
-                 <Upload className="h-8 w-8 text-gray-400 mb-3" />
-                 <p className="text-sm font-medium text-gray-500">Drag and drop your resume here, or click to browse</p>
-                 <div className="mt-4 px-6 py-2 bg-[#FABE28] text-black border border-black shadow-[3px_3px_0px_0px_rgba(0,0,0,1)] text-sm font-bold rounded-lg pointer-events-none">
-                    {resumeFile || existingProfile?.resumeUrl ? "Replace File" : "Choose File"}
-                 </div>
-                 <p className="text-[10px] text-gray-400 mt-4">Accepted formats: PDF, DOC, DOCX (Max 5MB)</p>
-                 {resumeFile && <p className="text-sm text-green-600 font-bold mt-2 text-center">Selected: {resumeFile.name}</p>}
-                 {(!resumeFile && existingProfile?.resumeUrl) && <p className="text-sm text-green-600 font-bold mt-2 text-center">Resume already uploaded.</p>}
-              </div>
-           </div>
+          <FileUpload
+            label={resumeFile || existingProfile?.resumeUrl ? "Replace resume" : "Choose resume"}
+            accept={RESUME_FILE_TYPES}
+            maxMB={5}
+            fileName={resumeFile?.name || (existingProfile?.resumeUrl ? "Resume on file" : undefined)}
+            description={resumeFile ? "Uploads when you submit your profile." : "PDF, DOC or DOCX · Under 5 MB"}
+            disabled={isSubmitting}
+            onSelect={(file) => setResumeFile(file)}
+            onRemove={resumeFile ? () => setResumeFile(null) : undefined}
+            removeLabel="Remove selected resume"
+          />
         </Card>
 
         <div className="flex justify-center mt-10">

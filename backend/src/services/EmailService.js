@@ -2,6 +2,7 @@ import notifications from './NotificationService.js';
 import {
   welcomeEmail,
   mentorApprovedEmail,
+  mentorRejectedEmail,
   bookingConfirmedMenteeEmail,
   newBookingMentorEmail,
   bookingCancelledEmail,
@@ -38,14 +39,18 @@ class EmailService {
     return this._send('WELCOME', [[email, template]], db);
   }
 
-  // ─── Mentor application approved ────────────────────────────────────────
+  // ─── Mentor application decisions ───────────────────────────────────────
 
   /**
    * Tell a mentor their application was approved.
-   * @param {{ name: string, email: string }} mentor
+   * @param {{ name: string, email: string, note?: string }} mentor
    */
-  async sendMentorApprovedEmail({ name, email }, db) {
-    return this._send('MENTOR_APPROVED', [[email, mentorApprovedEmail({ name })]], db);
+  async sendMentorApprovedEmail({ name, email, note }, db) {
+    return this._send('MENTOR_APPROVED', [[email, mentorApprovedEmail({ name, note })]], db);
+  }
+
+  async sendMentorRejectedEmail({ name, email, reason }, db) {
+    return this._send('MENTOR_REJECTED', [[email, mentorRejectedEmail({ name, reason })]], db);
   }
 
   // ─── Booking Confirmed ──────────────────────────────────────────────────

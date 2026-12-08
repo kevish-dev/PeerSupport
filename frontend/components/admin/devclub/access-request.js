@@ -22,7 +22,7 @@ function RequestAvatar({ person, index, expanded, count, }) {
             zIndex: count - index + 1,
         }}>
       <Avatar className="inline-flex size-8 items-center justify-center overflow-hidden rounded-full border-2 border-white dark:border-[#171717]">
-        {person.avatar && (<AvatarImage src={person.avatar} alt="" className="object-cover"/>)}
+        {person.avatar && (<AvatarImage src={person.avatar} alt="" className="size-full object-cover"/>)}
         <AvatarFallback className={cn("grid size-full place-items-center text-[11px] font-semibold text-zinc-800", person.emoji && "text-[20px]")} style={{ backgroundColor: person.color ?? colors[colorIndex] }}>
           {person.emoji ??
             person.name
@@ -121,7 +121,7 @@ export function AccessRequest({ requests, onDecision, onResolved, onDismiss, tit
         if (!next)
             triggerRef.current?.focus({ preventScroll: true });
     };
-    const decide = async (entry, decision) => {
+    const decide = async (entry, decision, reason) => {
         const { person } = entry;
         if (disabled ||
             dismissingRef.current ||
@@ -135,13 +135,13 @@ export function AccessRequest({ requests, onDecision, onResolved, onDismiss, tit
         if (row?.contains(document.activeElement))
             decisionFocusRef.current.add(person.id);
         dispatch({ type: "begin", id: person.id, decision });
-        setAnnouncement(`${decision === "approved" ? "Approving" : "Declining"} ${person.name}.`);
+        setAnnouncement(`${decision === "approved" ? "Approving" : "Rejecting"} ${person.name}.`);
         try {
-            await onDecision(person, decision, controller.signal);
+            await onDecision(person, decision, controller.signal, reason);
             if (controller.signal.aborted)
                 return;
             dispatch({ type: "resolve", id: person.id, decision });
-            setAnnouncement(`${person.name} ${decision}.`);
+            setAnnouncement(`${person.name} ${decision === "approved" ? "approved" : "rejected"}.`);
         }
         catch {
             if (!controller.signal.aborted) {
@@ -250,7 +250,7 @@ export function AccessRequest({ requests, onDecision, onResolved, onDismiss, tit
         <div ref={contentRef} style={{ opacity: initialExpanded ? 1 : 0 }}>
           <div className="mx-4 h-px bg-zinc-100 dark:bg-white/[0.07]"/>
           {count ? (<ul className="relative py-2">
-              {state.entries.map((entry) => (<AccessRequestRow key={entry.person.id} entry={entry} expanded={isOpen} disabled={disabled || dismissing} reduced={reduced} onDecision={(decision) => void decide(entry, decision)} onExit={() => finish(entry)}/>))}
+              {state.entries.map((entry) => (<AccessRequestRow key={entry.person.id} entry={entry} expanded={isOpen} disabled={disabled || dismissing} reduced={reduced} onDecision={(decision, reason) => void decide(entry, decision, reason)} onExit={() => finish(entry)}/>))}
             </ul>) : (<div className="flex flex-col items-center px-5 py-8 text-center">
               <span className="mb-3 flex size-10 items-center justify-center rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-400">
                 <ShieldCheck size={20} aria-hidden="true"/>
@@ -262,7 +262,7 @@ export function AccessRequest({ requests, onDecision, onResolved, onDismiss, tit
               </p>
               <p className="mt-1.5 text-[11px] leading-5 text-zinc-500 dark:text-zinc-400">
                 {reviewed
-                ? `${state.approved} approved · ${state.declined} declined`
+                ? `${state.approved} approved · ${state.declined} rejected`
                 : "No applications awaiting review in this period."}
               </p>
             </div>)}

@@ -6,7 +6,6 @@ import {
   Save,
   X,
   Loader2,
-  Camera,
   Mail,
   Phone,
   GraduationCap,
@@ -20,6 +19,7 @@ import { useRouter } from "next/navigation";
 import useAuthStore from "../../../store/useAuthStore";
 import { mentorProfileApi, resolveUploadUrl } from "../../../lib/api";
 import { toast } from "sonner";
+import FileUpload, { PHOTO_FILE_TYPES } from "../../../components/ui/file-upload";
 
 const EXPERTISE_OPTIONS = [
   "Interview Preparation",
@@ -185,9 +185,7 @@ export default function MentorProfilePage() {
     }
   };
 
-  const handlePhotoUpload = async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const handlePhotoUpload = async (file, { signal }) => {
     const formData = new FormData();
     formData.append("profilePhoto", file);
     formData.append("contactNumber", profile?.contactNumber || "");
@@ -201,16 +199,11 @@ export default function MentorProfilePage() {
     }
     try {
       setSaving(true);
-      const toastId = toast.loading("Uploading photo...");
-      const res = await mentorProfileApi.update(formData);
+      const res = await mentorProfileApi.update(formData, { signal });
       setProfile(res.data?.profile);
-      toast.success("Profile photo updated!", { id: toastId });
-    } catch (err) {
-      toast.error(err.message || "Failed to upload photo");
-      toast.dismiss();
+      toast.success("Profile photo updated!");
     } finally {
       setSaving(false);
-      e.target.value = "";
     }
   };
 
@@ -310,21 +303,17 @@ export default function MentorProfilePage() {
                   </div>
                 )}
               </div>
-              {isEditing && (
-                <label
-                  className={`absolute -bottom-2 -right-2 flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border-2 border-black bg-[#5061E4] text-white hover:bg-[#4050d0] transition-all shadow-[3px_3px_0_0_#000] active:translate-x-0.5 active:translate-y-0.5 active:shadow-none ${saving ? "opacity-50 pointer-events-none" : ""}`}
-                >
-                  <Camera size={16} />
-                  <input
-                    type="file"
-                    className="hidden"
-                    accept="image/*"
-                    onChange={handlePhotoUpload}
-                    disabled={saving}
-                  />
-                </label>
-              )}
             </div>
+            {isEditing && (
+              <FileUpload
+                compact
+                label={profilePhotoSrc ? "Change profile photo" : "Choose profile photo"}
+                accept={PHOTO_FILE_TYPES}
+                disabled={saving}
+                onSelect={handlePhotoUpload}
+                className="mb-4"
+              />
+            )}
 
             {/* Name & School */}
             <h2 className="text-2xl font-black text-black leading-tight">{displayName}</h2>
