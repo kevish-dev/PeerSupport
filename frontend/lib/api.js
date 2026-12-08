@@ -572,8 +572,8 @@ export const payoutApi = {
 
 export const adminApi = {
   // Dashboard
-  getDashboardStats({ from, to, signal }) {
-    const params = new URLSearchParams({ from, to });
+  getDashboardStats({ from, to, period, signal }) {
+    const params = period === 'lifetime' ? new URLSearchParams({ period }) : new URLSearchParams({ from, to });
     return apiRequest(`/admin/dashboard/stats?${params}`, { signal, cache: 'no-store' });
   },
 
@@ -654,7 +654,7 @@ export const adminApi = {
   },
 
   // Payments
-  listPayments({ page = 1, limit = 20, status, from, to, refundReview } = {}) {
+  listPayments({ page = 1, limit = 20, status, from, to, refundReview, search, signal } = {}) {
     const params = new URLSearchParams();
     params.set('page', page);
     params.set('limit', limit);
@@ -662,22 +662,24 @@ export const adminApi = {
     if (from) params.set('from', from);
     if (to) params.set('to', to);
     if (refundReview) params.set("refundReview", "true");
-    return apiRequest(`/admin/payments?${params.toString()}`);
+    if (search) params.set('search', search);
+    return apiRequest(`/admin/payments?${params.toString()}`, { signal, cache: 'no-store' });
   },
-  getRevenueSummary() {
-    return apiRequest('/admin/payments/summary');
+  getRevenueSummary({ signal } = {}) {
+    return apiRequest('/admin/payments/summary', { signal, cache: 'no-store' });
   },
   adminRefund(paymentId, data = {}) {
     return apiRequest(`/admin/payments/${paymentId}/refund`, { method: 'POST', body: data });
   },
 
   // Payouts
-  listPayouts({ status, page = 1, limit = 20 } = {}) {
+  listPayouts({ status, page = 1, limit = 20, search, signal } = {}) {
     const params = new URLSearchParams();
     params.set('page', page);
     params.set('limit', limit);
     if (status) params.set('status', status);
-    return apiRequest(`/admin/payouts?${params.toString()}`);
+    if (search) params.set('search', search);
+    return apiRequest(`/admin/payouts?${params.toString()}`, { signal, cache: 'no-store' });
   },
   approvePayout(payoutId) {
     return apiRequest(`/admin/payouts/${payoutId}/approve`, { method: 'PATCH' });

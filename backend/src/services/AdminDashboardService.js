@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import { prisma } from '../config/database.js';
 
 const DAY_MS = 86_400_000;
@@ -10,8 +11,11 @@ function parseDate(value) {
   return Number.isFinite(+date) && dateInIndia.format(date) === value ? date : null;
 }
 
-function dashboardWindow(from, to) {
+function dashboardWindow(from, to, period) {
   const today = dateInIndia.format(new Date());
+  if (period === 'lifetime' && from === undefined && to === undefined) {
+    return { current: { lt: new Date(+parseDate(today) + DAY_MS) }, previous: null };
+  }
   if (from === undefined && to === undefined) {
     to = today;
     from = dateInIndia.format(new Date(+parseDate(today) - 29 * DAY_MS));
@@ -29,6 +33,7 @@ function dashboardWindow(from, to) {
 }
 
 async function getMetrics(window) {
+  const from = window.gte ? Prisma.sql`AND p."paidAt" >= ${window.gte}` : Prisma.empty;
   const [users, successfulBookings, [finance]] = await Promise.all([
     prisma.user.count({ where: { createdAt: window, deletedAt: null, role: { in: ['MENTOR', 'MENTEE'] } } }),
     prisma.booking.count({
@@ -56,18 +61,18 @@ async function getMetrics(window) {
         WHERE r."paymentId" = p.id AND r.status = 'SUCCEEDED'
       ) refund ON TRUE
       WHERE p."paymentStatus" IN ('SUCCESS', 'PARTIALLY_REFUNDED', 'REFUNDED')
-        AND p."paidAt" >= ${window.gte} AND p."paidAt" < ${window.lt} AND p."lateCharge" = FALSE
+        ${from} AND p."paidAt" < ${window.lt} AND p."lateCharge" = FALSE
     `,
   ]);
   return { users, successfulBookings, ...finance };
 }
 
 class AdminDashboardService {
-  async getStats({ from, to } = {}) {
-    const { current, previous } = dashboardWindow(from, to);
+  async getStats({ from, to, period } = {}) {
+    const { current, previous } = dashboardWindow(from, to, period);
     const [metrics, comparison, recentBookings, recentApplications, supportTickets] = await Promise.all([
       getMetrics(current),
-      getMetrics(previous),
+      previous ? getMetrics(previous) : null,
       prisma.booking.findMany({
         where: { createdAt: current },
         take: 5,
@@ -109,6 +114,7 @@ class AdminDashboardService {
     ]);
 
     return {
+      ...(previous === null && { period: 'lifetime' }),
       metrics,
       comparison,
       recentBookings: recentBookings.map((booking) => ({

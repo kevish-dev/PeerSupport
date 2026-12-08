@@ -16,7 +16,8 @@ export default function AdminLayout({ children }) {
   const pathname = usePathname();
   const { user, hasCheckedSession, fetchCurrentUser } = useAuthStore();
   const role = user?.role;
-  const allowed = adminNavItems(role).some(({ href }) => pathname === href || pathname.startsWith(`${href}/`));
+  const accessPath = pathname === "/admin/payouts" ? "/admin/payments" : pathname;
+  const allowed = adminNavItems(role).some(({ href }) => accessPath === href || accessPath.startsWith(`${href}/`));
 
   useEffect(() => {
     if (!hasCheckedSession) void fetchCurrentUser();
@@ -117,7 +118,7 @@ export default function AdminLayout({ children }) {
             break;
           case "o":
             e.preventDefault();
-            router.push("/admin/payouts");
+            router.push("/admin/payments?tab=payouts");
             break;
           case "r":
             e.preventDefault();

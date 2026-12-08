@@ -18,7 +18,7 @@ function ActionRow({ title, description, disabledReason, onClick, destructive = 
 
 const labels = { status: "Update booking status", cancel: "Cancel booking", refund: "Request refund" };
 
-export default function BookingActions({ booking, blocked, onBusy, onCompleted }) {
+export default function BookingActions({ booking, blocked, onBusy, onCompleted, onlyRefund = false }) {
   const [mode, setMode] = useState(null);
   const [reviewing, setReviewing] = useState(false);
   const [nextStatus, setNextStatus] = useState("");
@@ -101,12 +101,12 @@ export default function BookingActions({ booking, blocked, onBusy, onCompleted }
   if (!mode) {
     return (
       <div className="space-y-3">
-        <h3 ref={selectorHeading} tabIndex={-1} className="text-base font-semibold">Manage booking</h3>
+        <h3 ref={selectorHeading} tabIndex={-1} className="text-base font-semibold">{onlyRefund ? "Payment actions" : "Manage booking"}</h3>
         {blocked && <p role="status" className={`text-sm ${muted}`}>{blocked}</p>}
         <div>
-          <ActionRow title={labels.status} description="Apply an available status correction and record an admin note." disabledReason={blocked || (!options.length ? "There are no manual status changes available for this booking." : null)} onClick={() => start("status")} />
+          {!onlyRefund && <ActionRow title={labels.status} description="Apply an available status correction and record an admin note." disabledReason={blocked || (!options.length ? "There are no manual status changes available for this booking." : null)} onClick={() => start("status")} />}
           <ActionRow title={labels.refund} description={refund.maxMinor > 0 ? `Up to ${money(refund.maxMinor)} can be refunded.` : undefined} disabledReason={blocked || refund.blockedReason} onClick={() => start("refund")} />
-          <ActionRow title={labels.cancel} description={refundOutcome} disabledReason={blocked || cancel.blockedReason} onClick={() => start("cancel")} destructive />
+          {!onlyRefund && <ActionRow title={labels.cancel} description={refundOutcome} disabledReason={blocked || cancel.blockedReason} onClick={() => start("cancel")} destructive />}
         </div>
       </div>
     );

@@ -70,7 +70,7 @@ function TextBlocks({ fields }) {
   ));
 }
 
-function RefundHistory({ payment }) {
+export function RefundHistory({ payment }) {
   const refunds = payment.refunds ?? [];
   const pendingMinor = refunds.reduce((total, refund) => total + (isRefundActive(refund) ? refund.amountMinor : 0), 0);
   const usedPercent = payment.paidMinor ? (payment.refundedMinor / payment.paidMinor) * 100 : 0;

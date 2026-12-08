@@ -23,7 +23,7 @@ class AdminPaymentService {
   /**
    * List all payments with pagination and filters.
    */
-  async listPayments({ page = 1, limit = 20, status, from, to, refundReview } = {}) {
+  async listPayments({ page = 1, limit = 20, status, from, to, refundReview, search } = {}) {
     const where = {};
     const refundSubmissionEnabled = cashfreeEnabled('refund') &&
       Boolean(process.env.CASHFREE_PG_CLIENT_ID && process.env.CASHFREE_PG_CLIENT_SECRET);
@@ -46,6 +46,15 @@ class AdminPaymentService {
       if (to) where.createdAt.lte = new Date(to);
     }
 
+    if (search) {
+      const match = { contains: search, mode: 'insensitive' };
+      where.AND = [{ OR: [
+        { id: match }, { bookingId: match }, { providerPaymentId: match }, { razorpayPaymentId: match },
+        { booking: { mentee: { OR: [{ name: match }, { email: match }] } } },
+        { booking: { mentorProfile: { user: { OR: [{ name: match }, { email: match }] } } } },
+      ] }];
+    }
+
     const [payments, total] = await Promise.all([
       prisma.payment.findMany({
         where,
@@ -64,7 +73,7 @@ class AdminPaymentService {
             },
           },
         },
-        orderBy: { createdAt: 'desc' },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         skip: (page - 1) * limit,
         take: limit,
       }),
@@ -86,6 +95,7 @@ class AdminPaymentService {
         disputed: p.disputed,
         latestRefund: p.refunds[0] ? {
           id: p.refunds[0].id, amount: p.refunds[0].amountMinor / 100, status: p.refunds[0].status,
+          createdAt: p.refunds[0].createdAt, reason: p.refunds[0].reason,
           providerRefundId: p.refunds[0].providerRefundId,
           requestedSpeed: p.refunds[0].requestedSpeed,
           acceptedSpeed: p.refunds[0].acceptedSpeed,

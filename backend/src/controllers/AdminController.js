@@ -118,12 +118,13 @@ class AdminController {
   }
 
   listPayments(req, res) {
-    const { status, from, to, refundReview } = req.query;
+    const { status, from, to, refundReview, search } = req.query;
     return respondJson(res, {
       action: () => adminPaymentService.listPayments({
         ...pagination(req.query),
         status: status || undefined,
         refundReview: refundReview === 'true',
+        search: typeof search === 'string' ? search.trim().slice(0, 200) : undefined,
         from: from || undefined,
         to: to || undefined,
       }),
@@ -169,11 +170,12 @@ class AdminController {
   }
 
   listPayouts(req, res) {
-    const { status } = req.query;
+    const { status, search } = req.query;
     return respondJson(res, {
       action: () => payoutService.getAllPayouts({
         ...pagination(req.query),
         status: status || undefined,
+        search: typeof search === 'string' ? search.trim().slice(0, 200) : undefined,
       }),
     });
   }

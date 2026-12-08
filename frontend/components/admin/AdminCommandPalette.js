@@ -98,7 +98,7 @@ export default function AdminCommandPalette({
       subtitle: "Process mentor withdrawal requests & disbursement ledger",
       icon: Banknote,
       shortcut: "G O",
-      action: () => router.push("/admin/payouts"),
+      action: () => router.push("/admin/payments?tab=payouts"),
     },
     {
       category: "Navigation",

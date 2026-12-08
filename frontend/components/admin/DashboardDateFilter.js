@@ -20,6 +20,7 @@ const quickRanges = [
   { label: "1 week", days: 7 },
   { label: "1 month", days: 30 },
   { label: "3 months", days: 90 },
+  { label: "Lifetime", days: null },
 ];
 
 export function rollingRange(days) {
@@ -27,7 +28,8 @@ export function rollingRange(days) {
   return { start: addDays(end, 1 - days), end };
 }
 
-const presets = quickRanges.map(({ label, days }) => ({ label, range: () => rollingRange(days) }));
+const presets = quickRanges.filter(({ days }) => days !== null)
+  .map(({ label, days }) => ({ label, range: () => rollingRange(days) }));
 
 export default function DashboardDateFilter({ range, onChange }) {
   const [open, setOpen] = useState(false);
@@ -35,7 +37,7 @@ export default function DashboardDateFilter({ range, onChange }) {
   const trigger = useRef(null);
   const panel = useRef(null);
   const panelId = useId();
-  const rangeLabel = displayDate.formatRange(range.start, range.end);
+  const rangeLabel = range ? displayDate.formatRange(range.start, range.end) : "Lifetime";
   const close = () => {
     setOpen(false);
     trigger.current?.focus();
@@ -53,16 +55,18 @@ export default function DashboardDateFilter({ range, onChange }) {
 
   return (
     <div ref={root} className="relative flex flex-wrap items-center gap-2">
-      <div role="group" aria-label="Quick date ranges" className="flex items-center rounded-lg border border-zinc-200 bg-white p-0.5 dark:border-zinc-800 dark:bg-zinc-900">
+      <div role="group" aria-label="Quick date ranges" className="flex flex-wrap items-center rounded-lg border border-zinc-200 bg-white p-0.5 dark:border-zinc-800 dark:bg-zinc-900">
         {quickRanges.map(({ label, days }) => {
-          const preset = rollingRange(days);
-          const active = dateKey(range.start) === dateKey(preset.start) && dateKey(range.end) === dateKey(preset.end);
+          const preset = days === null ? null : rollingRange(days);
+          const active = range && preset
+            ? dateKey(range.start) === dateKey(preset.start) && dateKey(range.end) === dateKey(preset.end)
+            : range === preset;
           return (
             <button
               key={label}
               type="button"
               aria-pressed={active}
-              onClick={() => { onChange(rollingRange(days)); setOpen(false); }}
+              onClick={() => { onChange(preset); setOpen(false); }}
               className={`${buttonClass} ${active ? "bg-zinc-100 font-semibold text-zinc-950 dark:bg-zinc-800 dark:text-white" : "text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white"}`}
             >
               {label}

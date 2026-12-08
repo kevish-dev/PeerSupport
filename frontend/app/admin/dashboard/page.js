@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowDownRight, ArrowRight, ArrowUpRight, CalendarCheck, Coins, IndianRupee, Users } from "lucide-react";
+import { ArrowRight, CalendarCheck, Coins, IndianRupee, Users } from "lucide-react";
 import { adminApi, resolveUploadUrl } from "../../../lib/api";
 import { useMaintenanceStore } from "../../../store/useMaintenanceStore";
 import DashboardDateFilter, { dateKey, rollingRange } from "../../../components/admin/DashboardDateFilter";
@@ -67,39 +67,26 @@ function Empty({ children }) {
   return <p className={`px-5 py-8 text-center text-sm ${muted}`}>{children}</p>;
 }
 
-function Change({ value, previous }) {
-  const change = value - previous;
-  if (Math.abs(change) < 0.005) return <span className={muted}>No change</span>;
-  const rising = change > 0;
-  const Icon = rising ? ArrowUpRight : ArrowDownRight;
-  return (
-    <span className={`inline-flex items-center gap-0.5 font-medium ${rising ? "text-emerald-700 dark:text-emerald-400" : "text-rose-700 dark:text-rose-400"}`}>
-      <Icon size={13} aria-hidden="true" />
-      {Math.abs(previous) < 0.005
-        ? (rising ? "Up from zero" : "Down from zero")
-        : `${rising ? "+" : "−"}${number.format(Math.abs(change / previous) * 100)}%`}
-    </span>
-  );
-}
-
 export default function AdminDashboardPage() {
   const [range, setRange] = useState(() => rollingRange(30));
   const [revision, setRevision] = useState(0);
   const [result, setResult] = useState(null);
   const maintenance = useMaintenanceStore((state) => state.status?.active);
-  const from = dateKey(range.start);
-  const to = dateKey(range.end);
-  const requestKey = `${from}/${to}`;
+  const from = range ? dateKey(range.start) : undefined;
+  const to = range ? dateKey(range.end) : undefined;
+  const period = range ? undefined : "lifetime";
+  const requestKey = period ?? `${from}/${to}`;
 
   useEffect(() => {
     const controller = new AbortController();
-    adminApi.getDashboardStats({ from, to, signal: controller.signal }).then(({ data }) => {
+    adminApi.getDashboardStats({ from, to, period, signal: controller.signal }).then(({ data }) => {
+      if (period === "lifetime" && data?.period !== "lifetime") throw new Error("Lifetime totals are unavailable. Try again shortly.");
       if (!controller.signal.aborted) setResult({ key: requestKey, data });
     }).catch((error) => {
       if (!controller.signal.aborted) setResult({ key: requestKey, error: error.message });
     });
     return () => controller.abort();
-  }, [from, to, requestKey, revision]);
+  }, [from, to, period, requestKey, revision]);
 
   function reload() {
     setRevision((current) => current + 1);
@@ -142,9 +129,6 @@ export default function AdminDashboardPage() {
             </p>
             <p className="mt-1.5 font-semibold tracking-tight tabular-nums [overflow-wrap:anywhere] sm:text-[1.4rem]">
               {stats ? (isMoney ? currency : number).format(stats.metrics[key]) : "—"}
-            </p>
-            <p className={`mt-1 flex flex-wrap items-center gap-x-1 text-[11px] ${muted}`}>
-              {stats && <><Change value={stats.metrics[key]} previous={stats.comparison[key]} /> <span>vs. prior period</span></>}
             </p>
           </div>
         ))}

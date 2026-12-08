@@ -174,9 +174,16 @@ class PayoutService {
   /**
    * Admin: get all payout requests (filterable by status).
    */
-  async getAllPayouts({ status, page = 1, limit = 20 } = {}) {
+  async getAllPayouts({ status, page = 1, limit = 20, search } = {}) {
     const where = {};
     if (status) where.status = status;
+    if (search) {
+      const match = { contains: search, mode: 'insensitive' };
+      where.OR = [
+        { id: match }, { cashfreeTransferId: match }, { transactionRef: match },
+        { mentorProfile: { user: { OR: [{ name: match }, { email: match }] } } },
+      ];
+    }
 
     const [payouts, total] = await Promise.all([
       prisma.payout.findMany({
@@ -188,7 +195,7 @@ class PayoutService {
             },
           },
         },
-        orderBy: { createdAt: 'desc' },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         skip: (page - 1) * limit,
         take: limit,
       }),
