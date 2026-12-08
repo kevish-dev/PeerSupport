@@ -12,6 +12,7 @@ export function SearchInput({
   onChange,
   onSubmit,
   onClear,
+  clearLabel = "Clear mentor search",
   busy = false,
   className,
   ...props
@@ -55,7 +56,7 @@ export function SearchInput({
       {searching && value && (
         <button
           type="button"
-          aria-label="Clear mentor search"
+          aria-label={clearLabel}
           className="grid size-7 shrink-0 place-items-center rounded-md text-zinc-500 hover:bg-zinc-100 focus-visible:outline-2 focus-visible:outline-indigo-500 dark:hover:bg-zinc-800"
           onClick={() => { onClear?.(); input.current?.focus(); }}
         >

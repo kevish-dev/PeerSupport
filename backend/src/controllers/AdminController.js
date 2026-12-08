@@ -86,7 +86,7 @@ class AdminController {
   }
 
   listBookings(req, res) {
-    const { status, mentorProfileId, menteeId, from, to, search } = req.query;
+    const { status, mentorProfileId, menteeId, from, to, search, sort } = req.query;
     return respondJson(res, {
       action: () => adminBookingService.listBookings({
         ...pagination(req.query),
@@ -96,6 +96,7 @@ class AdminController {
         from: from || undefined,
         to: to || undefined,
         search: search || undefined,
+        sort: sort === 'schedule' ? sort : undefined,
       }),
     });
   }

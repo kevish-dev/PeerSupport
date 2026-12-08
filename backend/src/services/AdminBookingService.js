@@ -12,8 +12,49 @@ import { financialTransaction } from './cashfree/ledger.js';
 
 import { prisma } from '../config/database.js';
 import { razorpayInstance } from '../config/razorpay.js';
+import { cashfreeMode, requireCashfree, toMinor } from '../config/cashfree.js';
 import { calculateMentorEarning } from '../utils/financialCalculator.js';
 import walletService from '../services/WalletService.js';
+
+const overrideStatuses = [
+  'CONFIRMED', 'COMPLETED', 'CANCELLED_BY_MENTOR', 'CANCELLED_BY_MENTEE',
+  'NO_SHOW_MENTOR', 'NO_SHOW_MENTEE', 'REFUND_INITIATED', 'REFUND_COMPLETED',
+];
+const attendanceStatuses = ['COMPLETED', 'NO_SHOW_MENTOR', 'NO_SHOW_MENTEE'];
+const terminalStatuses = ['COMPLETED', 'CANCELLED_BY_MENTOR', 'CANCELLED_BY_MENTEE', 'REFUND_COMPLETED'];
+const activeRefundStatuses = ['REQUESTED', 'PENDING'];
+const capturedStatuses = ['SUCCESS', 'PARTIALLY_REFUNDED', 'REFUNDED'];
+
+function canSetCashfreeAttendanceStatus(booking) {
+  return Boolean(booking.payment?.providerPaymentId) && ['CONFIRMED', 'IN_PROGRESS'].includes(booking.status) &&
+    !booking.payment.needsRefundReview && !booking.payment.disputed && booking.endTime <= new Date();
+}
+
+function refundPolicy(payment, remainingMinor, refundProcessing) {
+  if (!payment || !capturedStatuses.includes(payment.paymentStatus)) return 'There is no captured payment to refund.';
+  if (!remainingMinor) return 'This payment has been fully refunded.';
+  if (refundProcessing) return 'A refund is already in progress.';
+  if (payment.provider === 'CASHFREE') {
+    if (payment.disputed) return 'Resolve the payment dispute before requesting a refund.';
+    if (!payment.providerPaymentId || !payment.providerOrderId) return 'Cashfree has not verified this payment.';
+    if (payment.payoutAllocations?.length) return 'Resolve the mentor withdrawal for this booking before requesting a refund.';
+    try {
+      requireCashfree('refund');
+      if (payment.providerMode !== cashfreeMode()) return 'This payment belongs to a different Cashfree environment.';
+    } catch (error) {
+      return error.message;
+    }
+  } else if (payment.paymentStatus !== 'SUCCESS' || !razorpayInstance || !payment.razorpayPaymentId) {
+    return 'This legacy payment is unavailable for another refund here.';
+  }
+  return null;
+}
+
+const paymentSummarySelect = {
+  id: true, provider: true, amount: true, amountMinor: true, paymentStatus: true,
+  platformFee: true, mentorAmount: true, paidAt: true, currency: true,
+  refundedAmount: true, refundedMinor: true, disputed: true, needsRefundReview: true,
+};
 
 const createServiceError = (statusCode, message) => {
   const error = new Error(message);
@@ -25,7 +66,7 @@ class AdminBookingService {
   /**
    * List all bookings with pagination, filters, and search.
    */
-  async listBookings({ page = 1, limit = 20, status, mentorProfileId, menteeId, from, to, search } = {}) {
+  async listBookings({ page = 1, limit = 20, status, mentorProfileId, menteeId, from, to, search, sort } = {}) {
     const where = {};
 
     if (status) where.status = status;
@@ -52,18 +93,17 @@ class AdminBookingService {
         include: {
           mentee: { select: { id: true, name: true, email: true, profilePicture: true } },
           mentorProfile: {
-            include: { user: { select: { name: true, email: true, profilePicture: true } } },
+            select: { id: true, user: { select: { name: true, email: true, profilePicture: true } } },
           },
           mentorService: { select: { title: true, price: true, durationMinutes: true } },
           payment: {
             select: {
-              id: true, amount: true, paymentStatus: true, platformFee: true,
-              mentorAmount: true, paidAt: true, currency: true,
-              razorpayPaymentId: true, refundedAmount: true,
+              ...paymentSummarySelect,
+              refunds: { where: { status: { in: activeRefundStatuses } }, take: 1, select: { status: true } },
             },
           },
         },
-        orderBy: { createdAt: 'desc' },
+        orderBy: sort === 'schedule' ? [{ startTime: 'desc' }, { id: 'desc' }] : { createdAt: 'desc' },
         skip: (page - 1) * limit,
         take: limit,
       }),
@@ -83,12 +123,35 @@ class AdminBookingService {
     const booking = await prisma.booking.findUnique({
       where: { id: bookingId },
       include: {
-        mentee: { select: { id: true, name: true, email: true, profilePicture: true } },
+        mentee: { select: { id: true, name: true, email: true, profilePicture: true, role: true, menteeProfile: { select: { id: true } } } },
         mentorProfile: {
-          include: { user: { select: { id: true, name: true, email: true, profilePicture: true } } },
+          include: { user: { select: { id: true, name: true, email: true, profilePicture: true, role: true, isActive: true, deletedAt: true } } },
         },
         mentorService: { select: { title: true, price: true, durationMinutes: true } },
-        payment: true,
+        payment: {
+          select: {
+            ...paymentSummarySelect,
+            providerMode: true, providerOrderId: true, providerPaymentId: true, providerCheckedAt: true,
+            razorpayOrderId: true, razorpayPaymentId: true, razorpayRefundId: true, refundReason: true,
+            refunds: {
+              orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+              select: {
+                id: true, providerRefundId: true, amountMinor: true, reason: true, status: true,
+                providerStatus: true, requestedSpeed: true, acceptedSpeed: true, processedSpeed: true,
+                createdAt: true, updatedAt: true,
+              },
+            },
+            payoutAllocations: {
+              where: { payout: { status: { in: ['REQUESTED', 'APPROVED', 'PROCESSING'] } } },
+              take: 1,
+              select: { id: true },
+            },
+          },
+        },
+        sharedDocuments: {
+          orderBy: { createdAt: 'asc' },
+          select: { document: { select: { id: true, name: true, type: true, targetCollege: true, fileUrl: true } } },
+        },
         review: {
           include: { author: { select: { name: true } } },
         },
@@ -101,7 +164,14 @@ class AdminBookingService {
 
     if (!booking) throw createServiceError(404, 'Booking not found');
 
-    return this._mapBookingDetail(booking);
+    const sharedFeedback = booking.sharedFeedbackBookingId ? await prisma.sessionFeedback.findFirst({
+      where: {
+        bookingId: booking.sharedFeedbackBookingId,
+        booking: { menteeId: booking.menteeId, mentorProfileId: booking.mentorProfileId },
+      },
+      select: { strengths: true, weaknesses: true, recommendations: true, createdAt: true },
+    }) : null;
+    return this._mapBookingDetail(booking, sharedFeedback);
   }
 
   /**
@@ -115,12 +185,7 @@ class AdminBookingService {
 
     if (!booking) throw createServiceError(404, 'Booking not found');
 
-    const validStatuses = [
-      'CONFIRMED', 'COMPLETED', 'CANCELLED_BY_MENTOR', 'CANCELLED_BY_MENTEE',
-      'NO_SHOW_MENTOR', 'NO_SHOW_MENTEE', 'REFUND_INITIATED', 'REFUND_COMPLETED',
-    ];
-
-    if (!validStatuses.includes(status)) {
+    if (!overrideStatuses.includes(status)) {
       throw createServiceError(400, `Invalid target status: ${status}`);
     }
 
@@ -131,8 +196,7 @@ class AdminBookingService {
       if (['CONFIRMED', 'REFUND_INITIATED', 'REFUND_COMPLETED'].includes(status)) {
         throw createServiceError(409, 'Cashfree sets this status after provider verification');
       }
-      if (!booking.payment.providerPaymentId || !['CONFIRMED', 'IN_PROGRESS'].includes(booking.status) ||
-          booking.payment.needsRefundReview || booking.payment.disputed || booking.endTime > new Date()) {
+      if (!canSetCashfreeAttendanceStatus(booking)) {
         throw createServiceError(409, 'Only verified bookings that have ended can be marked complete or as a no-show');
       }
     }
@@ -178,7 +242,6 @@ class AdminBookingService {
 
     if (!booking) throw createServiceError(404, 'Booking not found');
 
-    const terminalStatuses = ['COMPLETED', 'CANCELLED_BY_MENTOR', 'CANCELLED_BY_MENTEE', 'REFUND_COMPLETED'];
     if (terminalStatuses.includes(booking.status)) {
       throw createServiceError(400, `Cannot cancel booking with status: ${booking.status}`);
     }
@@ -309,6 +372,7 @@ class AdminBookingService {
   }
 
   _mapBooking(b) {
+    const payment = b.payment;
     return {
       id: b.id,
       status: b.status,
@@ -317,37 +381,87 @@ class AdminBookingService {
       meetingLink: b.meetingLink,
       purposeOfCall: b.purposeOfCall,
       cancelledReason: b.cancelledReason,
+      cancelledBy: b.cancelledBy,
       createdAt: b.createdAt,
-      mentee: b.mentee ? { id: b.mentee.id, name: b.mentee.name, email: b.mentee.email } : null,
+      mentee: b.mentee ? { id: b.mentee.id, name: b.mentee.name, email: b.mentee.email, profilePicture: b.mentee.profilePicture } : null,
       mentor: b.mentorProfile
-        ? { id: b.mentorProfile.id, name: b.mentorProfile.user?.name, email: b.mentorProfile.user?.email }
+        ? { id: b.mentorProfile.id, name: b.mentorProfile.user?.name, email: b.mentorProfile.user?.email, profilePicture: b.mentorProfile.user?.profilePicture }
         : null,
       service: b.mentorService
         ? { title: b.mentorService.title, price: b.mentorService.price, duration: b.mentorService.durationMinutes }
         : null,
-      payment: b.payment
+      payment: payment
         ? {
-            id: b.payment.id,
-            amount: b.payment.amount,
-            status: b.payment.paymentStatus,
-            platformFee: b.payment.platformFee,
-            mentorAmount: b.payment.mentorAmount,
-            paidAt: b.payment.paidAt,
-            refundedAmount: b.payment.refundedAmount,
+            id: payment.id,
+            amount: payment.amount,
+            amountMinor: payment.amountMinor ?? toMinor(payment.amount),
+            status: payment.paymentStatus,
+            provider: payment.provider,
+            currency: payment.currency,
+            platformFee: payment.platformFee,
+            mentorAmount: payment.mentorAmount,
+            paidAt: payment.paidAt,
+            refundedAmount: payment.refundedAmount,
+            refundedMinor: payment.refundedMinor,
+            refundProcessing: Boolean(payment.refunds?.some(({ status }) => activeRefundStatuses.includes(status))),
+            needsRefundReview: payment.needsRefundReview,
+            disputed: payment.disputed,
           }
         : null,
     };
   }
 
-  _mapBookingDetail(b) {
+  _mapBookingDetail(b, sharedFeedback) {
+    const summary = this._mapBooking(b);
+    const payment = b.payment;
+    const paidMinor = capturedStatuses.includes(payment?.paymentStatus) ? summary.payment.amountMinor : 0;
+    const legacy = payment?.provider === 'RAZORPAY';
+    const refundedMinor = Math.min(paidMinor, Math.max(0, legacy
+      ? toMinor(payment.refundedAmount ?? (payment.paymentStatus === 'REFUNDED' ? payment.amount : 0))
+      : payment?.refundedMinor ?? (payment?.refunds ?? []).reduce((total, refund) => total + (refund.status === 'SUCCEEDED' ? refund.amountMinor : 0), 0)));
+    const remainingMinor = paidMinor - refundedMinor;
+    const refundProcessing = Boolean(summary.payment?.refundProcessing);
+    const refundBlockedReason = refundPolicy(payment, remainingMinor, refundProcessing);
+    const cashfree = payment?.provider === 'CASHFREE';
+    const cancelRefundMinor = cashfree ? remainingMinor : payment?.paymentStatus === 'SUCCESS' ? paidMinor : 0;
+    const cancelBlockedReason = terminalStatuses.includes(b.status) || b.status === 'REFUND_INITIATED'
+      ? 'This booking can no longer be cancelled.'
+      : cashfree && cancelRefundMinor > 0 ? refundBlockedReason : null;
     return {
-      ...this._mapBooking(b),
+      ...summary,
       notes: b.notes,
+      updatedAt: b.updatedAt,
       menteePhone: b.menteePhone,
       menteeEmail: b.menteeEmail,
       discussionTopic: b.discussionTopic,
       specificQuestions: b.specificQuestions,
-      payment: b.payment || null,
+      shareProfile: b.shareProfile,
+      menteeProfileAvailable: b.mentee?.role === 'MENTEE' && Boolean(b.mentee?.menteeProfile),
+      mentorProfilePublic: b.mentorProfile?.searchProfileEnabled && b.mentorProfile.isVerified &&
+        b.mentorProfile.approvalStatus === 'APPROVED' && b.mentorProfile.user?.role === 'MENTOR' &&
+        b.mentorProfile.user.isActive && !b.mentorProfile.user.deletedAt,
+      mentorUserId: b.mentorProfile?.user?.id,
+      mentorServiceId: b.mentorServiceId,
+      sharedDocuments: b.sharedDocuments.map(({ document }) => document),
+      sharedFeedback,
+      payment: payment ? {
+        ...summary.payment,
+        paymentStatus: payment.paymentStatus,
+        providerMode: payment.providerMode,
+        providerOrderId: payment.providerOrderId || payment.razorpayOrderId,
+        providerPaymentId: payment.providerPaymentId || payment.razorpayPaymentId,
+        providerCheckedAt: payment.providerCheckedAt,
+        legacyRefundId: payment.razorpayRefundId,
+        legacyRefundReason: legacy ? payment.refundReason : null,
+        refunds: payment.refunds,
+        paidMinor, refundedMinor, remainingMinor,
+      } : null,
+      actions: {
+        statusOptions: (cashfree ? (canSetCashfreeAttendanceStatus(b) ? attendanceStatuses : []) : overrideStatuses)
+          .filter((status) => status !== b.status),
+        cancel: { blockedReason: cancelBlockedReason, refundMinor: cancelRefundMinor },
+        refund: { blockedReason: refundBlockedReason, maxMinor: refundBlockedReason ? 0 : remainingMinor },
+      },
       review: b.review
         ? {
             id: b.review.id,

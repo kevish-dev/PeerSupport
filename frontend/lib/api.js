@@ -630,7 +630,7 @@ export const adminApi = {
   },
 
   // Bookings
-  listBookings({ page = 1, limit = 20, status, mentorProfileId, menteeId, from, to, search } = {}) {
+  listBookings({ page = 1, limit = 20, status, mentorProfileId, menteeId, from, to, search, sort, signal } = {}) {
     const params = new URLSearchParams();
     params.set('page', page);
     params.set('limit', limit);
@@ -640,10 +640,11 @@ export const adminApi = {
     if (from) params.set('from', from);
     if (to) params.set('to', to);
     if (search) params.set('search', search);
-    return apiRequest(`/admin/bookings?${params.toString()}`);
+    if (sort) params.set('sort', sort);
+    return apiRequest(`/admin/bookings?${params.toString()}`, { signal, cache: 'no-store' });
   },
-  getBookingDetail(bookingId) {
-    return apiRequest(`/admin/bookings/${bookingId}`);
+  getBookingDetail(bookingId, { signal } = {}) {
+    return apiRequest(`/admin/bookings/${bookingId}`, { signal, cache: 'no-store' });
   },
   overrideBookingStatus(bookingId, data) {
     return apiRequest(`/admin/bookings/${bookingId}/status`, { method: 'PATCH', body: data });
