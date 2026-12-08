@@ -47,7 +47,13 @@ function queueException({ source, type, mechanism, value, frames, group, context
       type,
       value,
       mechanism: { type: mechanism, handled: mechanism === 'express' || mechanism === 'react_boundary', synthetic: !frames.length },
-      ...(frames.length > 0 && { stacktrace: { type: 'raw', frames: [...frames].reverse() } }),
+      ...(frames.length > 0 && {
+        stacktrace: {
+          type: 'raw',
+          // PostHog requires a function field, even when the frame is anonymous.
+          frames: frames.map((frame) => ({ ...frame, function: '?' })).reverse(),
+        },
+      }),
     }],
   }, { failure: true, ...(source === 'backend' && { distinctId: 'peersupport-backend' }) });
 }
