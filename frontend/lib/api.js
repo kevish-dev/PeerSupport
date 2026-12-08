@@ -611,16 +611,16 @@ export const adminApi = {
   updateApproval(profileId, data, { signal } = {}) {
     return apiRequest(`/admin/mentor-waitlist/${profileId}`, { method: 'PATCH', body: data, signal });
   },
-  listMentors({ page = 1, limit = 20, search, approvalStatus } = {}) {
+  listMentors({ page = 1, limit = 20, search, approvalStatus, signal } = {}) {
     const params = new URLSearchParams();
     params.set('page', page);
     params.set('limit', limit);
     if (search) params.set('search', search);
     if (approvalStatus) params.set('approvalStatus', approvalStatus);
-    return apiRequest(`/admin/mentors?${params.toString()}`);
+    return apiRequest(`/admin/mentors?${params.toString()}`, { signal, cache: 'no-store' });
   },
-  getMentorDetail(profileId) {
-    return apiRequest(`/admin/mentors/${profileId}`);
+  getMentorDetail(profileId, { signal } = {}) {
+    return apiRequest(`/admin/mentors/${profileId}`, { signal, cache: 'no-store' });
   },
   suspendMentor(profileId, data = {}) {
     return apiRequest(`/admin/mentors/${profileId}/suspend`, { method: 'PATCH', body: data });

@@ -1,8 +1,11 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { format } from "date-fns";
 import { toast } from "sonner";
 import { adminApi } from "../../lib/api";
+import { useMaintenanceStore } from "../../store/useMaintenanceStore";
+import { SearchInput } from "./devclub/search-input";
 
 const STATUS_COLORS = {
   SCHEDULED: "border-blue-900/50 bg-blue-950/20 text-blue-400",
@@ -34,6 +37,7 @@ export default function MentorVerificationCall({ mentorProfileId }) {
   const [showRescheduleModal, setShowRescheduleModal] = useState(false);
   const [selectedCallId, setSelectedCallId] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const maintenance = useMaintenanceStore((state) => state.status?.active);
 
   // Form state
   const [date, setDate] = useState("");
@@ -64,19 +68,21 @@ export default function MentorVerificationCall({ mentorProfileId }) {
     setTime("");
     setDuration(15);
     setNotes("");
+    setShowRescheduleModal(false);
     setShowScheduleModal(true);
   };
 
   const openReschedule = (call) => {
     if (!call) return;
     const start = new Date(call.startsAt);
-    setDate(start.toISOString().split("T")[0]);
-    setTime(start.toTimeString().substring(0, 5));
+    setDate(format(start, "yyyy-MM-dd"));
+    setTime(format(start, "HH:mm"));
     const end = new Date(call.endsAt);
     const durationMins = Math.round((end - start) / 60000);
     setDuration(durationMins);
     setNotes(call.notes || "");
     setSelectedCallId(call.id);
+    setShowScheduleModal(false);
     setShowRescheduleModal(true);
   };
 
@@ -128,6 +134,7 @@ export default function MentorVerificationCall({ mentorProfileId }) {
   };
 
   const handleStatusAction = async (callId, action) => {
+    setIsSubmitting(true);
     try {
       if (action === 'complete') await adminApi.completeVerificationCall(callId);
       if (action === 'cancel') await adminApi.cancelVerificationCall(callId);
@@ -137,6 +144,8 @@ export default function MentorVerificationCall({ mentorProfileId }) {
       loadCalls();
     } catch (err) {
       toast.error(err.message || `Failed to ${action} call`);
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -152,6 +161,7 @@ export default function MentorVerificationCall({ mentorProfileId }) {
         {!activeCall && (
           <button
             onClick={openSchedule}
+            disabled={maintenance || isSubmitting}
             className="rounded-md bg-zinc-900 dark:bg-white px-3 py-1.5 text-[10px] font-semibold text-white dark:text-black hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors shadow-xs cursor-pointer"
           >
             Schedule Call
@@ -186,24 +196,28 @@ export default function MentorVerificationCall({ mentorProfileId }) {
           <div className="flex flex-wrap gap-2 pt-2 border-t border-zinc-200 dark:border-zinc-800">
             <button
               onClick={() => handleStatusAction(activeCall.id, 'complete')}
+              disabled={maintenance || isSubmitting}
               className="rounded-md border border-emerald-900/50 px-3 py-1 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 transition-colors cursor-pointer"
             >
               Mark Completed
             </button>
             <button
               onClick={() => handleStatusAction(activeCall.id, 'no-show')}
+              disabled={maintenance || isSubmitting}
               className="rounded-md border border-orange-900/50 px-3 py-1 text-[10px] font-semibold text-orange-600 dark:text-orange-400 hover:bg-orange-50 dark:hover:bg-orange-950/30 transition-colors cursor-pointer"
             >
               Mark No-Show
             </button>
             <button
               onClick={() => openReschedule(activeCall)}
+              disabled={maintenance || isSubmitting}
               className="rounded-md border border-blue-900/50 px-3 py-1 text-[10px] font-semibold text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/30 transition-colors cursor-pointer"
             >
               Reschedule
             </button>
             <button
               onClick={() => handleStatusAction(activeCall.id, 'cancel')}
+              disabled={maintenance || isSubmitting}
               className="rounded-md border border-red-900/50 px-3 py-1 text-[10px] font-semibold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors cursor-pointer"
             >
               Cancel
@@ -242,81 +256,46 @@ export default function MentorVerificationCall({ mentorProfileId }) {
         </div>
       )}
 
-      {/* Schedule / Reschedule Modal */}
       {(showScheduleModal || showRescheduleModal) && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-          <div className="w-full max-w-md rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#0a0a0a] p-6 shadow-2xl">
-            <h3 className="text-lg font-bold text-zinc-900 dark:text-white mb-4">
-              {showScheduleModal ? "Schedule Verification Call" : "Reschedule Call"}
-            </h3>
-            
-            <form onSubmit={showScheduleModal ? handleScheduleSubmit : handleRescheduleSubmit} className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-1">
-                  <label className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Date</label>
-                  <input
-                    type="date"
-                    required
-                    value={date}
-                    onChange={(e) => setDate(e.target.value)}
-                    className="w-full rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-black px-3 py-2 text-sm text-zinc-900 dark:text-white outline-none focus:border-indigo-500 transition-colors"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Time</label>
-                  <input
-                    type="time"
-                    required
-                    value={time}
-                    onChange={(e) => setTime(e.target.value)}
-                    className="w-full rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-black px-3 py-2 text-sm text-zinc-900 dark:text-white outline-none focus:border-indigo-500 transition-colors"
-                  />
-                </div>
+        <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-4 dark:border-zinc-700 dark:bg-zinc-900">
+          <h5 className="mb-4 text-sm font-semibold">
+            {showScheduleModal ? "Schedule verification call" : "Reschedule call"}
+          </h5>
+          <form onSubmit={showScheduleModal ? handleScheduleSubmit : handleRescheduleSubmit} className="space-y-3">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <p className="mb-1 text-xs text-zinc-500 dark:text-zinc-400">Date</p>
+                <SearchInput label="Call date" type="date" required autoFocus value={date} onChange={setDate} />
               </div>
-              
-              <div className="space-y-1">
-                <label className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Duration (mins)</label>
-                <select
-                  value={duration}
-                  onChange={(e) => setDuration(e.target.value)}
-                  className="w-full rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-black px-3 py-2 text-sm text-zinc-900 dark:text-white outline-none focus:border-indigo-500 transition-colors appearance-none cursor-pointer"
-                >
-                  <option value={15}>15 minutes</option>
-                  <option value={30}>30 minutes</option>
-                  <option value={45}>45 minutes</option>
-                  <option value={60}>60 minutes</option>
-                </select>
+              <div>
+                <p className="mb-1 text-xs text-zinc-500 dark:text-zinc-400">Time</p>
+                <SearchInput label="Call time" type="time" required value={time} onChange={setTime} />
               </div>
-
-              <div className="space-y-1">
-                <label className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Notes (Optional)</label>
-                <textarea
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  placeholder="Notes for the meeting invite..."
-                  rows={3}
-                  className="w-full rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-black px-3 py-2 text-sm text-zinc-900 dark:text-white outline-none placeholder:text-zinc-400 dark:placeholder:text-zinc-600 focus:border-indigo-500 transition-colors resize-none"
-                />
-              </div>
-
-              <div className="flex gap-3 pt-4">
-                <button
-                  type="button"
-                  onClick={() => { setShowScheduleModal(false); setShowRescheduleModal(false); }}
-                  className="flex-1 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-black py-2.5 text-sm font-semibold text-zinc-800 dark:text-white hover:bg-zinc-100 dark:hover:bg-zinc-900 transition-colors cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={isSubmitting}
-                  className="flex-1 rounded-xl bg-zinc-900 dark:bg-white py-2.5 text-sm font-semibold text-white dark:text-black hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors disabled:opacity-50 cursor-pointer"
-                >
-                  {isSubmitting ? "Saving..." : "Confirm"}
-                </button>
-              </div>
-            </form>
-          </div>
+            </div>
+            <div>
+              <p className="mb-1 text-xs text-zinc-500 dark:text-zinc-400">Duration</p>
+              <SearchInput as="select" label="Call duration" value={duration} onChange={setDuration}>
+                {[15, 30, 45, 60].map((minutes) => <option key={minutes} value={minutes}>{minutes} minutes</option>)}
+              </SearchInput>
+            </div>
+            <SearchInput as="textarea" label="Meeting notes" value={notes} onChange={setNotes} placeholder="Meeting notes (optional)" rows={3} />
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => { setShowScheduleModal(false); setShowRescheduleModal(false); }}
+                className="rounded-lg border border-zinc-200 px-3 py-2 text-xs font-semibold hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={maintenance || isSubmitting}
+                className="rounded-lg bg-indigo-600 px-3 py-2 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+              >
+                {isSubmitting ? "Saving…" : "Confirm"}
+              </button>
+            </div>
+          </form>
         </div>
       )}
     </div>

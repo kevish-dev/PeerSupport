@@ -1,557 +1,396 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState } from "react";
+import { ExternalLink } from "lucide-react";
 import { toast } from "sonner";
-import {
-  ExternalLink,
-  FileText,
-  GraduationCap,
-  Briefcase,
-  Award,
-  Calendar,
-  Phone,
-  Mail,
-  CheckCircle2,
-} from "lucide-react";
 import { adminApi, resolveUploadUrl } from "../../../lib/api";
+import { useMaintenanceStore } from "../../../store/useMaintenanceStore";
 import MentorVerificationCall from "../../../components/admin/MentorVerificationCall";
+import { ProjectReveal } from "../../../components/admin/devclub/project-reveal";
+import { SearchInput } from "../../../components/admin/devclub/search-input";
 
-function LinkedInIcon({ className = "h-4 w-4" }) {
+const muted = "text-zinc-500 dark:text-zinc-400";
+const button = "inline-flex min-h-9 items-center justify-center rounded-lg border border-zinc-200 px-3 py-1.5 text-xs font-semibold hover:bg-zinc-100 focus-visible:outline-2 focus-visible:outline-indigo-500 disabled:opacity-50 dark:border-zinc-700 dark:hover:bg-zinc-800";
+const statuses = {
+  PENDING: ["Pending", "bg-amber-50 text-amber-800 dark:bg-amber-400/10 dark:text-amber-300"],
+  APPROVED: ["Approved", "bg-emerald-50 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300"],
+  REJECTED: ["Rejected", "bg-rose-50 text-rose-700 dark:bg-rose-400/10 dark:text-rose-300"],
+  SUSPENDED: ["Suspended", "bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"],
+};
+const filters = [["", "All"], ...Object.entries(statuses).map(([key, [label]]) => [key, label])];
+const currency = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 });
+const date = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
+const questionLabels = [
+  "Post-entrance-test process in five steps",
+  "Interview questions for freshers and experienced applicants",
+  "B-school differentiators and advice for aspirants",
+  "Highlights and challenges of campus life",
+  "Three ways to improve an interview outcome",
+];
+
+function statusLabel(value) {
+  return value?.replaceAll("_", " ").toLowerCase().replace(/^./, (letter) => letter.toUpperCase()) || "—";
+}
+
+function Status({ value }) {
+  const [label, tone] = statuses[value] ?? [statusLabel(value), "bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"];
+  return <span className={`inline-flex shrink-0 rounded-md px-2 py-1 text-[11px] font-medium ${tone}`}>{label}</span>;
+}
+
+function formatDate(value) {
+  return value ? date.format(new Date(value)) : "—";
+}
+
+function legacyFields(value, keys) {
+  const parts = (value || "").split("|");
+  return Object.fromEntries(keys.map((key, index) => [key, parts[index]?.trim() || ""]));
+}
+
+function Facts({ fields }) {
   return (
-    <svg className={className} fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M19 3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14m-.5 15.5v-5.3a3.26 3.26 0 0 0-3.26-3.26c-.85 0-1.84.52-2.28 1.3v-1.11h-2.79v8.37h2.79v-4.93c0-.77.62-1.4 1.39-1.4a1.4 1.4 0 0 1 1.4 1.4v4.93h2.75M6.46 10.9v8.37H9.2V10.9H6.46M7.83 6.45a1.64 1.64 0 1 0 0 3.28 1.64 1.64 0 0 0 0-3.28" />
-    </svg>
+    <dl className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3">
+      {fields.map(([label, value]) => (
+        <div key={label} className="min-w-0">
+          <dt className={`text-xs ${muted}`}>{label}</dt>
+          <dd className="mt-0.5 break-words text-sm font-medium">{value ?? "—"}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 
-const parseLegacyProfile = (value, keys) =>
-  Object.fromEntries(
-    keys.map((key, index) => [key, (value || "").split("|")[index]?.trim() || ""]),
+function DetailSection({ title, children }) {
+  return (
+    <section className="space-y-3 border-t border-zinc-100 pt-4 dark:border-zinc-800">
+      <h3 className="text-sm font-semibold">{title}</h3>
+      {children}
+    </section>
   );
+}
 
-const getMentorEducation = (m) => {
-  const mba = m.education?.mba || parseLegacyProfile(m.pgProfile, ["college", "specialization", "graduationYear"]);
-  const undergraduate = m.education?.undergraduate || parseLegacyProfile(m.ugCollegeProfile, ["college", "degree", "specialization", "graduationYear"]);
-  return { mba, undergraduate };
-};
+function ExternalProfileLink({ href, children }) {
+  if (!href) return "—";
+  return (
+    <a href={href} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-indigo-700 hover:underline dark:text-indigo-300">
+      {children} <ExternalLink size={12} aria-hidden="true" />
+    </a>
+  );
+}
 
-const getMentorExperience = (m) => {
-  if (m.professionalExperience && typeof m.professionalExperience === "object") {
-    const p = m.professionalExperience;
-    return {
-      hasExperience: Boolean(p.hasExperience ?? (p.years || p.company || p.role)),
-      years: p.years ? String(p.years) : "",
-      company: p.company || "",
-      role: p.role || "",
-    };
-  }
-  const legacy = parseLegacyProfile(m.workExperience, ["years", "company", "role"]);
-  return {
-    hasExperience: Boolean(legacy.years || legacy.company || legacy.role),
-    ...legacy,
-  };
-};
-
-const formatDate = (v) => {
-  if (!v) return "-";
-  try { return new Date(v).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }); } catch { return v; }
-};
-const formatCurrency = (v) => `₹${(v || 0).toLocaleString("en-IN")}`;
-
-const STATUS_COLORS = {
-  PENDING: "border-amber-900/50 bg-amber-950/20 text-amber-400",
-  APPROVED: "border-emerald-900/50 bg-emerald-950/20 text-emerald-400",
-  REJECTED: "border-red-900/50 bg-red-950/20 text-red-400",
-  SUSPENDED: "border-orange-900/50 bg-orange-950/20 text-orange-400",
-};
-
-const TABS = [
-  { key: "all", label: "All Mentors" },
-  { key: "PENDING", label: "Pending" },
-  { key: "APPROVED", label: "Approved" },
-  { key: "SUSPENDED", label: "Suspended" },
-  { key: "REJECTED", label: "Rejected" },
-];
-
-export default function AdminMentorsPage() {
-  const [mentors, setMentors] = useState([]);
-  const [pagination, setPagination] = useState({ page: 1, totalPages: 1, total: 0 });
-  const [loading, setLoading] = useState(true);
-  const [tab, setTab] = useState("all");
-  const [search, setSearch] = useState("");
-  const [mutatingId, setMutatingId] = useState("");
-  const [expandedId, setExpandedId] = useState("");
-  const [notesByProfile, setNotesByProfile] = useState({});
-
-  const loadMentors = useCallback(async (page = 1) => {
-    setLoading(true);
-    try {
-      const res = await adminApi.listMentors({
-        page,
-        limit: 20,
-        search: search || undefined,
-        approvalStatus: tab === "all" ? undefined : tab,
-      });
-      setMentors(res.data.mentors);
-      setPagination(res.data.pagination);
-    } catch (err) {
-      toast.error(err.message || "Failed to load mentors");
-    } finally {
-      setLoading(false);
-    }
-  }, [search, tab]);
+function MentorDetails({ profile, onChanged }) {
+  const [details, setDetails] = useState(null);
+  const [error, setError] = useState("");
+  const [request, setRequest] = useState(0);
+  const [note, setNote] = useState(profile.adminReviewNotes ?? "");
+  const [action, setAction] = useState("");
+  const maintenance = useMaintenanceStore((state) => state.status?.active);
+  const { id } = profile;
 
   useEffect(() => {
-    loadMentors(1);
-  }, [loadMentors]);
+    const controller = new AbortController();
+    adminApi.getMentorDetail(id, { signal: controller.signal }).then(({ data }) => {
+      if (!controller.signal.aborted) { setDetails(data); setError(""); }
+    }).catch((err) => {
+      if (!controller.signal.aborted) setError(err.message || "Could not load the full mentor record.");
+    });
+    return () => controller.abort();
+  }, [id, request]);
 
-  const handleApproval = async (profileId, approvalStatus) => {
-    setMutatingId(profileId);
+  async function changeStatus(next) {
+    if (action) return;
+    setAction(next);
     try {
-      const note = (notesByProfile[profileId] || "").trim();
-      await adminApi.updateApproval(profileId, { approvalStatus, adminReviewNotes: note });
-      toast.success(`Mentor ${approvalStatus.toLowerCase()}`);
-      loadMentors(pagination.page);
+      if (next === "SUSPENDED") await adminApi.suspendMentor(id);
+      else if (approvalStatus === "SUSPENDED") await adminApi.unsuspendMentor(id);
+      else await adminApi.updateApproval(id, {
+        approvalStatus: next, adminReviewNotes: note.trim(), expectedApprovalStatus: "PENDING",
+      });
+      setDetails((current) => ({
+        ...current,
+        approvalStatus: next,
+        ...(approvalStatus === "PENDING" && { adminReviewNotes: note.trim(), reviewedAt: new Date().toISOString() }),
+      }));
+      toast.success(`Mentor ${next.toLowerCase()}`);
+      setRequest((current) => current + 1);
+      onChanged();
     } catch (err) {
-      toast.error(err.message);
+      toast.error(err.message || "Could not update the mentor.");
+      if (err.status === 409) {
+        setRequest((current) => current + 1);
+        onChanged();
+      }
     } finally {
-      setMutatingId("");
+      setAction("");
     }
-  };
+  }
 
-  const handleSuspend = async (profileId) => {
-    setMutatingId(profileId);
-    try {
-      await adminApi.suspendMentor(profileId);
-      toast.success("Mentor suspended");
-      loadMentors(pagination.page);
-    } catch (err) {
-      toast.error(err.message);
-    } finally {
-      setMutatingId("");
-    }
-  };
-
-  const handleUnsuspend = async (profileId) => {
-    setMutatingId(profileId);
-    try {
-      await adminApi.unsuspendMentor(profileId);
-      toast.success("Mentor unsuspended");
-      loadMentors(pagination.page);
-    } catch (err) {
-      toast.error(err.message);
-    } finally {
-      setMutatingId("");
-    }
-  };
+  const mentor = { ...profile, ...details };
+  const approvalStatus = mentor.approvalStatus;
+  const answers = mentor.mentoringQA ?? {};
+  const mba = mentor.education?.mba ?? legacyFields(mentor.pgCollegeProfile ?? mentor.pgProfile, ["college", "specialization", "graduationYear"]);
+  const undergraduate = mentor.education?.undergraduate ?? legacyFields(mentor.ugCollegeProfile, ["college", "degree", "specialization", "graduationYear"]);
+  const work = mentor.professionalExperience ?? legacyFields(mentor.workExperience, ["years", "company", "role"]);
+  const wallet = details?.wallet;
+  const balance = (minor, legacy) => currency.format(minor == null ? legacy : minor / 100);
+  const reviewActions = approvalStatus === "PENDING" ? [["APPROVED", "Approve"], ["REJECTED", "Reject"]]
+    : approvalStatus === "APPROVED" ? [["SUSPENDED", "Suspend"]]
+    : approvalStatus === "SUSPENDED" ? [["APPROVED", "Unsuspend"]] : [];
 
   return (
-    <div className="mx-auto max-w-6xl space-y-8">
-      <header>
-        <h1 className="text-3xl font-bold tracking-tight text-zinc-900 dark:text-white">Mentors</h1>
-        <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">Review applications, suspend accounts, and view performance.</p>
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center gap-2">
+        <Status value={approvalStatus} />
+        {mentor.user?.isActive === false || profile.isActive === false ? <span className={`text-xs ${muted}`}>Account deactivated</span> : null}
+      </div>
+      {error && (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-rose-50 p-3 text-xs text-rose-800 dark:bg-rose-500/10 dark:text-rose-300">
+          <p>{error}</p>
+          <button type="button" onClick={() => setRequest((current) => current + 1)} className={button}>Retry</button>
+        </div>
+      )}
+      {!details && !error && <p role="status" className={`text-xs ${muted}`}>Loading full record…</p>}
+      <Facts fields={[
+        ["Joined", formatDate(mentor.createdAt)],
+        ["Application submitted", formatDate(mentor.onboardingSubmittedAt)],
+        ["Last reviewed", formatDate(mentor.reviewedAt)],
+        ["Phone", mentor.contactNumber ? `+91 ${mentor.contactNumber}` : "—"],
+        ["LinkedIn", <ExternalProfileLink href={mentor.linkedInUrl ? (mentor.linkedInUrl.startsWith("https://") || mentor.linkedInUrl.startsWith("http://") ? mentor.linkedInUrl : `https://${mentor.linkedInUrl}`) : null}>Profile</ExternalProfileLink>],
+        ["Verification document", <ExternalProfileLink href={resolveUploadUrl(mentor.collegeDocumentUrl)}>View document</ExternalProfileLink>],
+        ["Sessions", details?.stats?.totalBookings ?? profile.totalSessions],
+        ["Completed sessions", details?.stats?.completedBookings],
+        ["Cancellations", details?.cancellationStat?.cancellationCount ?? profile.cancellations],
+        ["Rating", profile.totalReviews ? `${mentor.averageRating?.toFixed(1)} (${profile.totalReviews} reviews)` : "—"],
+        ["Services", details?.mentorServices?.length ?? profile.totalServices],
+      ]} />
+
+      {(reviewActions.length > 0 || mentor.adminReviewNotes) && (
+        <DetailSection title="Review and actions">
+          {approvalStatus === "PENDING" && (
+            <SearchInput label="Review notes" placeholder="Review notes (optional)" value={note} onChange={setNote} maxLength={2000} disabled={Boolean(action) || Boolean(maintenance)} />
+          )}
+          {approvalStatus !== "PENDING" && mentor.adminReviewNotes && (
+            <p className={`whitespace-pre-wrap break-words text-sm ${muted}`}>{mentor.adminReviewNotes}</p>
+          )}
+          {reviewActions.length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              {reviewActions.map(([next, label]) => (
+                <button
+                  key={next}
+                  type="button"
+                  disabled={Boolean(action) || Boolean(maintenance) || !details || Boolean(error)}
+                  onClick={() => changeStatus(next)}
+                  className={button}
+                >
+                  {action === next ? "Saving…" : label}
+                </button>
+              ))}
+            </div>
+          )}
+        </DetailSection>
+      )}
+
+      <DetailSection title="Education and work">
+        <Facts fields={[
+          ["MBA / postgraduate", mba.college || "—"],
+          ["Specialization", mba.specialization || "—"],
+          ["Graduation year", mba.graduationYear || "—"],
+          ["Undergraduate", undergraduate.college || "—"],
+          ["Degree", undergraduate.degree || "—"],
+          ["UG specialization", undergraduate.specialization || "—"],
+          ["UG graduation year", undergraduate.graduationYear || "—"],
+          ["Company", work.company || "—"],
+          ["Role", work.role || "—"],
+          ["Work experience", work.years ? `${work.years} years` : work.hasExperience === false ? "No prior experience" : "—"],
+        ]} />
+      </DetailSection>
+
+      {(mentor.bio || mentor.expertiseTags?.length > 0) && (
+        <DetailSection title="Profile">
+          {mentor.bio && <p className={`whitespace-pre-wrap break-words text-sm ${muted}`}>{mentor.bio}</p>}
+          {mentor.expertiseTags?.length > 0 && (
+            <ul aria-label="Areas of expertise" className="flex flex-wrap gap-2">
+              {mentor.expertiseTags.map((tag) => <li key={tag} className="rounded-md bg-zinc-100 px-2 py-1 text-xs dark:bg-zinc-800">{tag}</li>)}
+            </ul>
+          )}
+        </DetailSection>
+      )}
+
+      {questionLabels.some((_, index) => answers[`q${index + 1}`]) && (
+        <DetailSection title="Onboarding answers">
+          <dl className="space-y-4">
+            {questionLabels.map((label, index) => {
+              const answer = answers[`q${index + 1}`];
+              return answer && (
+                <div key={label}>
+                  <dt className="text-xs font-semibold">{label}</dt>
+                  <dd className={`mt-1 whitespace-pre-wrap break-words text-sm ${muted}`}>{answer}</dd>
+                </div>
+              );
+            })}
+          </dl>
+        </DetailSection>
+      )}
+
+      {wallet && (
+        <DetailSection title="Wallet">
+          <Facts fields={[
+            ["Available", balance(wallet.availableMinor, wallet.availableBalance)],
+            ["Pending", balance(wallet.pendingMinor, wallet.pendingBalance)],
+            ["Withdrawn", balance(wallet.paidMinor, wallet.withdrawnBalance)],
+          ]} />
+        </DetailSection>
+      )}
+
+      {details?.mentorServices?.length > 0 && (
+        <DetailSection title="Services">
+          <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">
+            {details.mentorServices.map((service) => (
+              <li key={service.id} className="flex flex-wrap justify-between gap-1 py-2 text-xs">
+                <span className="font-medium">{service.title || "Mentoring session"}</span>
+                <span className={muted}>{service.durationMinutes} min · {currency.format(service.price)} · {service.isActive ? "Active" : "Inactive"}</span>
+              </li>
+            ))}
+          </ul>
+        </DetailSection>
+      )}
+
+      {details?.payouts?.length > 0 && (
+        <DetailSection title="Recent payouts">
+          <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">
+            {details.payouts.map((payout) => (
+              <li key={payout.id} className="flex flex-wrap justify-between gap-1 py-2 text-xs">
+                <span className="font-medium">{currency.format(payout.netAmount)} · {statusLabel(payout.status)}</span>
+                <span className={muted}>{formatDate(payout.requestedAt)}</span>
+              </li>
+            ))}
+          </ul>
+        </DetailSection>
+      )}
+
+      {details?.reviews?.length > 0 && (
+        <DetailSection title="Recent reviews">
+          <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">
+            {details.reviews.map((review) => (
+              <li key={review.id} className="space-y-1 py-2 text-xs">
+                <p className="font-medium">{review.author?.name || "Mentee"} · {review.rating}/5 · {formatDate(review.createdAt)}</p>
+                {review.review && <p className={`whitespace-pre-wrap break-words ${muted}`}>{review.review}</p>}
+              </li>
+            ))}
+          </ul>
+        </DetailSection>
+      )}
+
+      <section className="border-t border-zinc-100 pt-4 dark:border-zinc-800">
+        <MentorVerificationCall mentorProfileId={id} />
+      </section>
+    </div>
+  );
+}
+
+export default function AdminMentorsPage() {
+  const [search, setSearch] = useState("");
+  const [query, setQuery] = useState({ search: "", status: "", page: 1 });
+  const [revision, setRevision] = useState(0);
+  const [result, setResult] = useState(null);
+
+  function applySearch(value) {
+    const next = value.trim();
+    setQuery((current) => current.search === next ? current : { ...current, search: next, page: 1 });
+  }
+
+  useEffect(() => {
+    const timer = setTimeout(() => applySearch(search), 250);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    adminApi.listMentors({
+      search: query.search, approvalStatus: query.status, page: query.page, signal: controller.signal,
+    }).then(({ data }) => {
+      if (controller.signal.aborted) return;
+      if (query.page > Math.max(1, data.pagination.totalPages)) {
+        setQuery((current) => ({ ...current, page: Math.max(1, data.pagination.totalPages) }));
+        return;
+      }
+      setResult({ query, revision, data });
+    }).catch((error) => {
+      if (!controller.signal.aborted) setResult({ query, revision, error: error.message || "Could not load mentors." });
+    });
+    return () => controller.abort();
+  }, [query, revision]);
+
+  const loading = result?.query !== query || result.revision !== revision;
+  const activeResult = result?.query === query ? result : null;
+  const pagination = activeResult?.data?.pagination;
+  const items = (activeResult?.data?.mentors ?? []).map((profile) => ({
+    id: profile.id,
+    title: profile.name,
+    subtitle: profile.email || (profile.username ? `@${profile.username}` : ""),
+    image: resolveUploadUrl(profile.profilePicture),
+    status: <Status value={profile.approvalStatus} />,
+    profile,
+  }));
+
+  function reload() {
+    setRevision((current) => current + 1);
+  }
+
+  return (
+    <div className="mx-auto max-w-6xl space-y-4 pt-5">
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Mentors</h1>
+          {pagination && <p className={`mt-1 text-sm ${muted}`}>{pagination.total} {pagination.total === 1 ? "mentor" : "mentors"}</p>}
+        </div>
+        <SearchInput
+          label="Search mentors"
+          placeholder="Search name, email or username"
+          value={search}
+          onChange={setSearch}
+          onSubmit={applySearch}
+          onClear={() => { setSearch(""); applySearch(""); }}
+          busy={loading && Boolean(query.search)}
+          className="sm:w-80"
+        />
       </header>
 
-      {/* Controls */}
-      <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between">
-        <div className="flex flex-wrap gap-2">
-          {TABS.map((t) => (
-            <button
-              key={t.key}
-              onClick={() => setTab(t.key)}
-              className={`rounded-full border px-4 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
-                tab === t.key
-                  ? "border-zinc-900 bg-zinc-900 text-white dark:border-white dark:bg-white dark:text-black shadow-xs"
-                  : "border-zinc-200 bg-white text-zinc-600 hover:border-zinc-300 dark:border-zinc-800 dark:bg-black dark:text-zinc-400 dark:hover:border-zinc-600 dark:hover:text-white"
-              }`}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
-        <div className="flex items-center gap-3 w-full sm:w-auto">
-          <input
-            type="text"
-            placeholder="Search mentors..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="flex-1 sm:w-64 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#0a0a0a] px-4 py-2 text-sm text-zinc-900 dark:text-white outline-none placeholder:text-zinc-400 dark:placeholder:text-zinc-600 focus:border-indigo-500 transition-colors shadow-xs"
-          />
-        </div>
+      <div role="group" aria-label="Mentor approval status" className="flex flex-wrap gap-1.5">
+        {filters.map(([status, label]) => (
+          <button
+            key={status}
+            type="button"
+            aria-pressed={query.status === status}
+            onClick={() => setQuery((current) => current.status === status ? current : { ...current, status, page: 1 })}
+            className={`${button} ${query.status === status ? "bg-zinc-100 text-zinc-950 dark:bg-zinc-800 dark:text-white" : muted}`}
+          >
+            {label}
+          </button>
+        ))}
       </div>
 
-      <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-        {pagination.total} mentors found
-      </div>
-
-      {/* Mentor List */}
-      <section className="space-y-4">
-        {loading ? (
-          <div className="flex h-48 items-center justify-center">
-            <div className="h-6 w-6 animate-spin rounded-full border-[3px] border-zinc-300 dark:border-zinc-800 border-t-indigo-600 dark:border-t-white" />
+      <section aria-label="Mentor results" aria-busy={loading}>
+        {loading && !pagination && <p role="status" className={`px-1 py-6 text-sm ${muted}`}>Loading mentors…</p>}
+        {!loading && activeResult?.error && (
+          <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-200 bg-white p-4 text-sm dark:border-zinc-800 dark:bg-zinc-900">
+            <p>{activeResult.error}</p>
+            <button type="button" onClick={reload} className={button}>Retry</button>
           </div>
-        ) : mentors.length === 0 ? (
-          <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#0a0a0a] p-12 text-center shadow-xs">
-            <p className="text-sm text-zinc-500 dark:text-zinc-400">No mentors found</p>
-          </div>
-        ) : (
-          mentors.map((m) => (
-            <article key={m.id} className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#0a0a0a] overflow-hidden shadow-xs transition-colors">
-              <div className="p-6">
-                <div className="flex flex-wrap items-start justify-between gap-4">
-                  <div className="flex items-center gap-4">
-                    {m.profilePicture ? (
-                      <img src={resolveUploadUrl(m.profilePicture)} alt="" className="h-12 w-12 rounded-xl object-cover" />
-                    ) : (
-                      <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-100 dark:bg-zinc-900 text-lg font-medium text-zinc-600 dark:text-zinc-400">
-                        {(m.name || "?")[0]}
-                      </div>
-                    )}
-                    <div>
-                      <h3 className="text-base font-semibold text-zinc-900 dark:text-white">{m.name}</h3>
-                      <p className="text-xs text-zinc-500 dark:text-zinc-400">@{m.username} · {m.email}</p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className={`inline-block rounded-full border px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${STATUS_COLORS[m.approvalStatus] || "border-zinc-300 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400 bg-zinc-100 dark:bg-zinc-900/50"}`}>
-                      {m.approvalStatus}
-                    </span>
-                    {!m.isActive && (
-                      <span className="inline-block rounded-full border border-red-900/50 bg-red-950/20 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-red-400">
-                        Deactivated
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                {/* Stats Row */}
-                <div className="mt-5 flex flex-wrap gap-6 text-sm">
-                  <div className="flex items-center gap-2">
-                    <span className="text-amber-500">★</span>
-                    <span className="font-semibold text-zinc-900 dark:text-white">{m.averageRating?.toFixed(1) || "0.0"}</span>
-                    <span className="text-xs text-zinc-500 dark:text-zinc-400">({m.totalReviews})</span>
-                  </div>
-                  <div className="flex flex-col">
-                    <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Sessions</span>
-                    <span className="font-medium text-zinc-900 dark:text-white mt-0.5">{m.totalSessions}</span>
-                  </div>
-                  <div className="flex flex-col">
-                    <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Cancellations</span>
-                    <span className="font-medium text-zinc-900 dark:text-white mt-0.5">{m.cancellations}</span>
-                  </div>
-                  {m.wallet && (
-                    <div className="flex flex-col">
-                      <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Wallet</span>
-                      <span className="font-semibold text-emerald-600 dark:text-emerald-400 mt-0.5">{formatCurrency(m.wallet.available)}</span>
-                    </div>
-                  )}
-                </div>
-
-                {/* Actions */}
-                <div className="mt-6 flex flex-wrap items-center gap-3">
-                  {m.approvalStatus === "PENDING" && (
-                    <div className="flex flex-1 flex-wrap items-center gap-3">
-                      <input
-                        type="text"
-                        placeholder="Review notes (optional)..."
-                        value={notesByProfile[m.id] || ""}
-                        onChange={(e) => setNotesByProfile((p) => ({ ...p, [m.id]: e.target.value }))}
-                        className="flex-1 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-black px-3 py-1.5 text-xs text-zinc-900 dark:text-white outline-none placeholder:text-zinc-400 dark:placeholder:text-zinc-600 focus:border-indigo-500 transition-colors"
-                      />
-                      <button
-                        onClick={() => handleApproval(m.id, "APPROVED")}
-                        disabled={!!mutatingId}
-                        className="rounded-lg border border-emerald-900/50 bg-emerald-950/30 px-4 py-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400 hover:bg-emerald-900/50 transition-colors disabled:opacity-50 cursor-pointer"
-                      >
-                        {mutatingId === m.id ? "..." : "Approve"}
-                      </button>
-                      <button
-                        onClick={() => handleApproval(m.id, "REJECTED")}
-                        disabled={!!mutatingId}
-                        className="rounded-lg border border-red-900/50 bg-red-950/30 px-4 py-1.5 text-xs font-semibold text-red-600 dark:text-red-400 hover:bg-red-900/50 transition-colors disabled:opacity-50 cursor-pointer"
-                      >
-                        {mutatingId === m.id ? "..." : "Reject"}
-                      </button>
-                    </div>
-                  )}
-                  {m.approvalStatus === "APPROVED" && (
-                    <button
-                      onClick={() => handleSuspend(m.id)}
-                      disabled={!!mutatingId}
-                      className="rounded-lg border border-orange-900/50 bg-orange-950/30 px-4 py-1.5 text-xs font-semibold text-orange-600 dark:text-orange-400 hover:bg-orange-900/50 transition-colors disabled:opacity-50 cursor-pointer"
-                    >
-                      {mutatingId === m.id ? "..." : "Suspend"}
-                    </button>
-                  )}
-                  {m.approvalStatus === "SUSPENDED" && (
-                    <button
-                      onClick={() => handleUnsuspend(m.id)}
-                      disabled={!!mutatingId}
-                      className="rounded-lg border border-emerald-900/50 bg-emerald-950/30 px-4 py-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400 hover:bg-emerald-900/50 transition-colors disabled:opacity-50 cursor-pointer"
-                    >
-                      {mutatingId === m.id ? "..." : "Unsuspend"}
-                    </button>
-                  )}
-                  <button
-                    onClick={() => setExpandedId(expandedId === m.id ? "" : m.id)}
-                    className="ml-auto rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-black px-4 py-1.5 text-xs font-semibold text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:border-zinc-300 dark:hover:border-zinc-700 transition-colors cursor-pointer"
-                  >
-                    {expandedId === m.id ? "Hide Details" : "View Details"}
-                  </button>
-                </div>
-
-                {/* Expanded Detail */}
-                {expandedId === m.id && (() => {
-                  const edu = getMentorEducation(m);
-                  const exp = getMentorExperience(m);
-                  const qa = m.mentoringQA || {};
-                  return (
-                  <div className="mt-6 border-t border-zinc-200 dark:border-zinc-800 pt-6 space-y-6">
-                    {/* Row 1: Contact & Basic Info */}
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-6">
-                      <div>
-                        <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Joined</p>
-                        <p className="mt-1 text-sm font-medium text-zinc-900 dark:text-white">{formatDate(m.createdAt)}</p>
-                      </div>
-                      <div>
-                        <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Phone</p>
-                        <p className="mt-1 text-sm font-medium text-zinc-900 dark:text-white">{m.contactNumber ? `+91 ${m.contactNumber}` : "—"}</p>
-                      </div>
-                      <div>
-                        <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">LinkedIn</p>
-                        {m.linkedInUrl ? (
-                          <div className="mt-1">
-                            <a
-                              href={m.linkedInUrl.startsWith("http") ? m.linkedInUrl : `https://${m.linkedInUrl}`}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              title="Open LinkedIn Profile"
-                              className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 dark:border-blue-900/60 bg-blue-50 dark:bg-blue-950/30 px-3 py-1.5 text-xs font-semibold text-[#0077B5] dark:text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-900/50 transition-colors shadow-2xs group cursor-pointer"
-                            >
-                              <LinkedInIcon className="h-4 w-4 fill-current shrink-0" />
-                              <span>LinkedIn</span>
-                              <ExternalLink size={12} className="opacity-70 group-hover:opacity-100" />
-                            </a>
-                          </div>
-                        ) : (
-                          <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">—</p>
-                        )}
-                      </div>
-                      <div>
-                        <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Verification Document</p>
-                        {m.collegeDocumentUrl ? (
-                          <div className="mt-1">
-                            <a
-                              href={resolveUploadUrl(m.collegeDocumentUrl)}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50 dark:bg-emerald-950/30 px-3 py-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 transition-colors shadow-2xs group cursor-pointer"
-                            >
-                              <FileText size={14} className="shrink-0" />
-                              <span>View Proof</span>
-                              <ExternalLink size={12} className="opacity-70 group-hover:opacity-100" />
-                            </a>
-                          </div>
-                        ) : (
-                          <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">Not uploaded</p>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Row 2: Education */}
-                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                      {/* MBA Education */}
-                      <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/50 p-4">
-                        <div className="flex items-center gap-2 mb-3">
-                          <GraduationCap size={16} className="text-indigo-600 dark:text-blue-400" />
-                          <h4 className="text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-blue-400">MBA / PG Education</h4>
-                        </div>
-                        <div className="grid grid-cols-3 gap-4">
-                          <div>
-                            <p className="text-[10px] text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">B-School</p>
-                            <p className="text-sm font-medium text-zinc-900 dark:text-white mt-0.5">{edu.mba?.college || "—"}</p>
-                          </div>
-                          <div>
-                            <p className="text-[10px] text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">Specialization</p>
-                            <p className="text-sm font-medium text-zinc-900 dark:text-white mt-0.5">{edu.mba?.specialization || "—"}</p>
-                          </div>
-                          <div>
-                            <p className="text-[10px] text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">Year</p>
-                            <p className="text-sm font-medium text-zinc-900 dark:text-white mt-0.5">{edu.mba?.graduationYear || "—"}</p>
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* UG Education */}
-                      <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/50 p-4">
-                        <div className="flex items-center gap-2 mb-3">
-                          <GraduationCap size={16} className="text-amber-600 dark:text-amber-400" />
-                          <h4 className="text-[10px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">Undergraduate Education</h4>
-                        </div>
-                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                          <div>
-                            <p className="text-[10px] text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">College</p>
-                            <p className="text-sm font-medium text-zinc-900 dark:text-white mt-0.5">{edu.undergraduate?.college || "—"}</p>
-                          </div>
-                          <div>
-                            <p className="text-[10px] text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">Degree</p>
-                            <p className="text-sm font-medium text-zinc-900 dark:text-white mt-0.5">{edu.undergraduate?.degree || "—"}</p>
-                          </div>
-                          <div>
-                            <p className="text-[10px] text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">Specialization</p>
-                            <p className="text-sm font-medium text-zinc-900 dark:text-white mt-0.5">{edu.undergraduate?.specialization || "—"}</p>
-                          </div>
-                          <div>
-                            <p className="text-[10px] text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">Year</p>
-                            <p className="text-sm font-medium text-zinc-900 dark:text-white mt-0.5">{edu.undergraduate?.graduationYear || "—"}</p>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Row 3: Work Experience */}
-                    <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/50 p-4">
-                      <div className="flex items-center gap-2 mb-3">
-                        <Briefcase size={16} className="text-cyan-600 dark:text-cyan-400" />
-                        <h4 className="text-[10px] font-bold uppercase tracking-wider text-cyan-600 dark:text-cyan-400">Work Experience</h4>
-                      </div>
-                      {!exp.hasExperience && !exp.years && !exp.company && !exp.role ? (
-                        <div className="flex items-center gap-2">
-                          <span className="inline-block rounded-md border border-cyan-300/60 dark:border-cyan-800 bg-cyan-50 dark:bg-cyan-950/30 px-3 py-1.5 text-xs font-semibold text-cyan-800 dark:text-cyan-300">
-                            Fresher (No Prior Work Experience)
-                          </span>
-                        </div>
-                      ) : (
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                          <div>
-                            <p className="text-[10px] text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">Years of Exp</p>
-                            <p className="text-sm font-medium text-zinc-900 dark:text-white mt-0.5">{exp.years ? `${exp.years} years` : "—"}</p>
-                          </div>
-                          <div>
-                            <p className="text-[10px] text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">Company</p>
-                            <p className="text-sm font-medium text-zinc-900 dark:text-white mt-0.5">{exp.company || "—"}</p>
-                          </div>
-                          <div>
-                            <p className="text-[10px] text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">Role</p>
-                            <p className="text-sm font-medium text-zinc-900 dark:text-white mt-0.5">{exp.role || "—"}</p>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Row 4: Expertise Tags */}
-                    {m.expertiseTags && m.expertiseTags.length > 0 && (
-                      <div>
-                        <div className="flex items-center gap-2 mb-2">
-                          <Award size={16} className="text-indigo-600 dark:text-indigo-400" />
-                          <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Areas of Expertise</p>
-                        </div>
-                        <div className="flex flex-wrap gap-2">
-                          {m.expertiseTags.map((tag) => (
-                            <span key={tag} className="inline-block rounded-full border border-indigo-200 dark:border-indigo-900/50 bg-indigo-50 dark:bg-indigo-950/30 px-2.5 py-1 text-[11px] font-semibold text-indigo-600 dark:text-indigo-400">
-                              {tag}
-                            </span>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Row 5: Bio */}
-                    {m.bio && (
-                      <div>
-                        <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-2">About / Bio</p>
-                        <p className="text-sm text-zinc-700 dark:text-zinc-300 leading-relaxed whitespace-pre-line break-words overflow-hidden max-w-full bg-zinc-50 dark:bg-zinc-900/50 rounded-xl border border-zinc-200 dark:border-zinc-800 p-4">{m.bio}</p>
-                      </div>
-                    )}
-
-                    {/* Row 6: Onboarding Q&A */}
-                    {(qa.q1 || qa.q2 || qa.q3 || qa.q4 || qa.q5) && (
-                      <div className="rounded-xl border border-indigo-200 dark:border-indigo-900/40 bg-indigo-50/50 dark:bg-indigo-950/10 p-5">
-                        <h4 className="text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 mb-4">📝 Onboarding Answers — &ldquo;B-School &amp; Mentoring Insights&rdquo;</h4>
-                        <div className="space-y-4">
-                          {qa.q1 && (
-                            <div>
-                              <p className="text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">Q1: Post entrance test (CAT, XAT, SNAP, etc.) process in 5 steps</p>
-                              <p className="text-sm text-zinc-800 dark:text-zinc-200 leading-relaxed">{qa.q1}</p>
-                            </div>
-                          )}
-                          {qa.q2 && (
-                            <div>
-                              <p className="text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">Q2: Similarity/patterns in questions asked to Freshers vs Workex aspirants</p>
-                              <p className="text-sm text-zinc-800 dark:text-zinc-200 leading-relaxed">{qa.q2}</p>
-                            </div>
-                          )}
-                          {qa.q3 && (
-                            <div>
-                              <p className="text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">Q3: 3 Differentiators of your B-School &amp; 3 aspirant pointers</p>
-                              <p className="text-sm text-zinc-800 dark:text-zinc-200 leading-relaxed">{qa.q3}</p>
-                            </div>
-                          )}
-                          {qa.q4 && (
-                            <div>
-                              <p className="text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">Q4: 3 best things and 2 worst things in campus life</p>
-                              <p className="text-sm text-zinc-800 dark:text-zinc-200 leading-relaxed">{qa.q4}</p>
-                            </div>
-                          )}
-                          {qa.q5 && (
-                            <div>
-                              <p className="text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">Q5: 3 pointers to turn the interview decision in your favor &amp; why</p>
-                              <p className="text-sm text-zinc-800 dark:text-zinc-200 leading-relaxed">{qa.q5}</p>
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Row 7: Wallet + Verification Call */}
-                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-                      <div className="grid grid-cols-2 gap-6 lg:border-r border-zinc-200 dark:border-zinc-800 lg:pr-8">
-                        {m.wallet && (
-                          <>
-                            <div>
-                              <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Pending Wallet</p>
-                              <p className="mt-1 text-sm font-semibold text-zinc-900 dark:text-white">{formatCurrency(m.wallet.pending)}</p>
-                            </div>
-                            <div>
-                              <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Withdrawn Total</p>
-                              <p className="mt-1 text-sm font-semibold text-zinc-900 dark:text-white">{formatCurrency(m.wallet.withdrawn)}</p>
-                            </div>
-                          </>
-                        )}
-                      </div>
-
-                      {/* Verification Call Scheduling section */}
-                      <div className="pl-0 lg:pl-2">
-                        <MentorVerificationCall mentorProfileId={m.id} />
-                      </div>
-                    </div>
-                  </div>
-                  );
-                })()}
-              </div>
-            </article>
-          ))
+        )}
+        {!loading && pagination && items.length === 0 && (
+          <p className={`rounded-xl border border-zinc-200 bg-white p-8 text-center text-sm dark:border-zinc-800 dark:bg-zinc-900 ${muted}`}>No mentors match these filters.</p>
+        )}
+        {pagination && (
+          <ProjectReveal items={items} renderDetails={({ profile }) => <MentorDetails key={profile.id} profile={profile} onChanged={reload} />} />
         )}
       </section>
 
-      {/* Pagination */}
-      {pagination.totalPages > 1 && (
-        <div className="flex items-center justify-between border-t border-zinc-200 dark:border-zinc-800 pt-6">
-          <button
-            onClick={() => loadMentors(pagination.page - 1)}
-            disabled={pagination.page <= 1}
-            className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-black px-4 py-2 text-xs font-semibold text-zinc-800 dark:text-white hover:bg-zinc-100 dark:hover:bg-zinc-900 transition-colors disabled:opacity-40 cursor-pointer"
-          >
-            Previous
-          </button>
-          <button
-            onClick={() => loadMentors(pagination.page + 1)}
-            disabled={pagination.page >= pagination.totalPages}
-            className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-black px-4 py-2 text-xs font-semibold text-zinc-800 dark:text-white hover:bg-zinc-100 dark:hover:bg-zinc-900 transition-colors disabled:opacity-40 cursor-pointer"
-          >
-            Next
-          </button>
-        </div>
+      {pagination?.totalPages > 1 && (
+        <nav aria-label="Mentor pages" className="flex items-center justify-between gap-3">
+          <button type="button" disabled={loading || query.page <= 1} onClick={() => setQuery((current) => ({ ...current, page: current.page - 1 }))} className={button}>Previous</button>
+          <span className={`text-xs tabular-nums ${muted}`}>Page {query.page} of {pagination.totalPages}</span>
+          <button type="button" disabled={loading || query.page >= pagination.totalPages} onClick={() => setQuery((current) => ({ ...current, page: current.page + 1 }))} className={button}>Next</button>
+        </nav>
       )}
     </div>
   );
