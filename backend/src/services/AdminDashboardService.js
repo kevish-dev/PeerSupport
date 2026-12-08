@@ -1,179 +1,134 @@
-/**
- * Admin Dashboard Service
- *
- * Aggregates platform-wide stats for the admin overview:
- * - User counts by role
- * - Booking breakdown by status
- * - Revenue & earnings summary
- * - Payout stats
- * - Recent activity feed
- */
-
 import { prisma } from '../config/database.js';
 
+const DAY_MS = 86_400_000;
+const dateInIndia = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' });
+const successfulBookingStatuses = ['CONFIRMED', 'IN_PROGRESS', 'COMPLETED', 'RESCHEDULE_REQUESTED', 'RESCHEDULE_REJECTED'];
+
+function parseDate(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const date = new Date(value + 'T00:00:00+05:30');
+  return Number.isFinite(+date) && dateInIndia.format(date) === value ? date : null;
+}
+
+function dashboardWindow(from, to) {
+  const today = dateInIndia.format(new Date());
+  if (from === undefined && to === undefined) {
+    to = today;
+    from = dateInIndia.format(new Date(+parseDate(today) - 29 * DAY_MS));
+  }
+  const start = parseDate(from);
+  const lastDay = parseDate(to);
+  if (!start || !lastDay || start > lastDay || to > today) {
+    throw Object.assign(new Error('Choose a valid date range ending today or earlier.'), { statusCode: 400 });
+  }
+  const end = new Date(+lastDay + DAY_MS);
+  return {
+    current: { gte: start, lt: end },
+    previous: { gte: new Date(+start - (+end - +start)), lt: start },
+  };
+}
+
+async function getMetrics(window) {
+  const [users, successfulBookings, [finance]] = await Promise.all([
+    prisma.user.count({ where: { createdAt: window, deletedAt: null, role: { in: ['MENTOR', 'MENTEE'] } } }),
+    prisma.booking.count({
+      where: {
+        status: { in: successfulBookingStatuses },
+        payment: { paymentStatus: { in: ['SUCCESS', 'PARTIALLY_REFUNDED'] }, lateCharge: false, paidAt: window },
+      },
+    }),
+    prisma.$queryRaw`
+      SELECT
+        COALESCE(SUM(p.amount), 0)::float8 AS revenue,
+        COALESCE(SUM(
+          CASE WHEN refund.total IS NOT NULL THEN
+            p."platformFee" - refund.total + LEAST(p."mentorAmount", refund."mentorDebit")
+          WHEN p.amount > 0 THEN
+            p."platformFee" * GREATEST(0, 1 - COALESCE(
+              p."refundedAmount", CASE WHEN p."paymentStatus" = 'REFUNDED' THEN p.amount ELSE 0 END
+            ) / p.amount)
+          ELSE 0 END
+        ), 0)::float8 AS "platformProfit"
+      FROM "Payment" p
+      LEFT JOIN LATERAL (
+        SELECT SUM(r."amountMinor") / 100.0 AS total, SUM(r."mentorDebitMinor") / 100.0 AS "mentorDebit"
+        FROM "PaymentRefund" r
+        WHERE r."paymentId" = p.id AND r.status = 'SUCCEEDED'
+      ) refund ON TRUE
+      WHERE p."paymentStatus" IN ('SUCCESS', 'PARTIALLY_REFUNDED', 'REFUNDED')
+        AND p."paidAt" >= ${window.gte} AND p."paidAt" < ${window.lt} AND p."lateCharge" = FALSE
+    `,
+  ]);
+  return { users, successfulBookings, ...finance };
+}
+
 class AdminDashboardService {
-  /**
-   * Get all dashboard stats in one call.
-   */
-  async getStats() {
-    const now = new Date();
-    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-
-    const [
-      // User counts
-      totalUsers,
-      mentorCount,
-      menteeCount,
-      adminCount,
-      activeMentors,
-      pendingMentors,
-
-      // Booking counts
-      totalBookings,
-      monthBookings,
-      bookingsByStatus,
-
-      // Revenue
-      revenueAgg,
-      monthRevenueAgg,
-      refundAgg,
-
-      // Payouts
-      pendingPayouts,
-      completedPayoutsAgg,
-
-      // Recent activity
-      recentBookings,
-      recentApplications,
-    ] = await Promise.all([
-      // ─── Users ───────────────────────────────────────────────
-      prisma.user.count(),
-      prisma.user.count({ where: { role: 'MENTOR' } }),
-      prisma.user.count({ where: { role: 'MENTEE' } }),
-      prisma.user.count({ where: { role: 'ADMIN' } }),
-      prisma.mentorProfile.count({
-        where: { approvalStatus: 'APPROVED', isVerified: true },
-      }),
-      prisma.mentorProfile.count({
-        where: { approvalStatus: 'PENDING' },
-      }),
-
-      // ─── Bookings ───────────────────────────────────────────
-      prisma.booking.count(),
-      prisma.booking.count({
-        where: { createdAt: { gte: monthStart } },
-      }),
-      prisma.booking.groupBy({
-        by: ['status'],
-        _count: { id: true },
-      }),
-
-      // ─── Revenue ────────────────────────────────────────────
-      prisma.payment.aggregate({
-        where: { paymentStatus: 'SUCCESS' },
-        _sum: { amount: true, platformFee: true, mentorAmount: true },
-        _count: { id: true },
-      }),
-      prisma.payment.aggregate({
-        where: {
-          paymentStatus: 'SUCCESS',
-          paidAt: { gte: monthStart },
-        },
-        _sum: { amount: true, platformFee: true },
-      }),
-      prisma.payment.aggregate({
-        where: { paymentStatus: { in: ['REFUNDED', 'PARTIALLY_REFUNDED'] } },
-        _sum: { refundedAmount: true },
-        _count: { id: true },
-      }),
-
-      // ─── Payouts ────────────────────────────────────────────
-      prisma.payout.count({
-        where: { status: { in: ['REQUESTED', 'APPROVED', 'PROCESSING'] } },
-      }),
-      prisma.payout.aggregate({
-        where: { status: 'COMPLETED' },
-        _sum: { netAmount: true },
-        _count: { id: true },
-      }),
-
-      // ─── Recent Activity ────────────────────────────────────
+  async getStats({ from, to } = {}) {
+    const { current, previous } = dashboardWindow(from, to);
+    const [metrics, comparison, recentBookings, recentApplications, supportTickets] = await Promise.all([
+      getMetrics(current),
+      getMetrics(previous),
       prisma.booking.findMany({
-        take: 10,
-        orderBy: { createdAt: 'desc' },
+        where: { createdAt: current },
+        take: 5,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         select: {
-          id: true,
-          status: true,
-          startTime: true,
-          createdAt: true,
+          id: true, status: true, startTime: true,
           mentee: { select: { name: true } },
-          mentorProfile: {
-            select: { user: { select: { name: true } } },
-          },
+          mentorProfile: { select: { user: { select: { name: true } } } },
           mentorService: { select: { title: true } },
         },
       }),
       prisma.mentorProfile.findMany({
-        where: { approvalStatus: 'PENDING' },
+        where: {
+          approvalStatus: 'PENDING',
+          user: { isActive: true, deletedAt: null },
+          OR: [{ onboardingSubmittedAt: current }, { onboardingSubmittedAt: null, createdAt: current }],
+        },
         take: 5,
-        orderBy: { createdAt: 'desc' },
+        orderBy: [
+          { onboardingSubmittedAt: { sort: 'desc', nulls: 'last' } },
+          { createdAt: 'desc' },
+          { id: 'desc' },
+        ],
         select: {
-          id: true,
-          createdAt: true,
+          id: true, createdAt: true, onboardingSubmittedAt: true,
           user: { select: { name: true, email: true } },
+        },
+      }),
+      prisma.supportTicket.findMany({
+        where: { createdAt: current },
+        take: 5,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        select: {
+          id: true, subject: true, category: true, status: true, createdAt: true,
+          user: { select: { name: true } },
+          assignee: { select: { name: true } },
         },
       }),
     ]);
 
-    // Build status breakdown map
-    const statusBreakdown = {};
-    for (const row of bookingsByStatus) {
-      statusBreakdown[row.status] = row._count.id;
-    }
-
     return {
-      users: {
-        total: totalUsers,
-        mentors: mentorCount,
-        mentees: menteeCount,
-        admins: adminCount,
-        activeMentors,
-        pendingMentors,
-      },
-      bookings: {
-        total: totalBookings,
-        thisMonth: monthBookings,
-        byStatus: statusBreakdown,
-      },
-      revenue: {
-        totalCollected: revenueAgg._sum.amount ?? 0,
-        platformEarnings: revenueAgg._sum.platformFee ?? 0,
-        mentorEarnings: revenueAgg._sum.mentorAmount ?? 0,
-        totalTransactions: revenueAgg._count.id,
-        thisMonthCollected: monthRevenueAgg._sum.amount ?? 0,
-        thisMonthPlatformFee: monthRevenueAgg._sum.platformFee ?? 0,
-        totalRefunded: refundAgg._sum.refundedAmount ?? 0,
-        refundCount: refundAgg._count.id,
-      },
-      payouts: {
-        pending: pendingPayouts,
-        completedTotal: completedPayoutsAgg._sum.netAmount ?? 0,
-        completedCount: completedPayoutsAgg._count.id,
-      },
-      recentBookings: recentBookings.map((b) => ({
-        id: b.id,
-        status: b.status,
-        startTime: b.startTime,
-        createdAt: b.createdAt,
-        menteeName: b.mentee?.name || 'Unknown',
-        mentorName: b.mentorProfile?.user?.name || 'Unknown',
-        serviceName: b.mentorService?.title || 'Session',
+      metrics,
+      comparison,
+      recentBookings: recentBookings.map((booking) => ({
+        id: booking.id,
+        status: booking.status,
+        startTime: booking.startTime,
+        menteeName: booking.mentee.name,
+        mentorName: booking.mentorProfile.user.name,
+        serviceName: booking.mentorService?.title || 'Session',
       })),
-      recentApplications: recentApplications.map((p) => ({
-        id: p.id,
-        name: p.user?.name || 'Unknown',
-        email: p.user?.email || '',
-        createdAt: p.createdAt,
+      recentApplications: recentApplications.map((profile) => ({
+        id: profile.id,
+        name: profile.user.name,
+        email: profile.user.email,
+        submittedAt: profile.onboardingSubmittedAt || profile.createdAt,
+      })),
+      supportTickets: supportTickets.map(({ user, assignee, ...ticket }) => ({
+        ...ticket,
+        requester: user.name,
+        assignee: assignee?.name ?? null,
       })),
     };
   }

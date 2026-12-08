@@ -1,168 +1,213 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { toast } from "sonner";
 import Link from "next/link";
+import { ArrowDownRight, ArrowRight, ArrowUpRight, CalendarCheck, Coins, IndianRupee, Users } from "lucide-react";
 import { adminApi } from "../../../lib/api";
+import { useMaintenanceStore } from "../../../store/useMaintenanceStore";
+import DashboardDateFilter, { dateKey, rollingRange } from "../../../components/admin/DashboardDateFilter";
+import { AccessRequest } from "../../../components/admin/devclub/access-request";
 
-const formatCurrency = (v) => `₹${(v || 0).toLocaleString("en-IN", { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`;
-const formatDate = (v) => {
-  if (!v) return "-";
-  try { return new Date(v).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }); } catch { return v; }
-};
-const formatDateTime = (v) => {
-  if (!v) return "-";
-  try { return new Date(v).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }); } catch { return v; }
+const currency = new Intl.NumberFormat("en-IN", {
+  style: "currency",
+  currency: "INR",
+  maximumFractionDigits: 2,
+});
+const number = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 1 });
+const dateTime = new Intl.DateTimeFormat("en-IN", {
+  day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata",
+});
+const shortDate = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
+const surface = "min-w-0 rounded-2xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900";
+const muted = "text-zinc-500 dark:text-zinc-400";
+const divider = "divide-y divide-zinc-100 dark:divide-zinc-800";
+const linkStyle = "inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-indigo-700 hover:underline focus-visible:outline-2 focus-visible:outline-indigo-500 dark:text-indigo-300";
+const metrics = [
+  { key: "users", label: "New users", icon: Users, description: "Mentor and mentee signups" },
+  { key: "revenue", label: "Revenue", icon: IndianRupee, currency: true, description: "Gross captured payments" },
+  { key: "successfulBookings", label: "Successful bookings", icon: CalendarCheck, description: "Paid, confirmed or completed bookings" },
+  { key: "platformProfit", label: "Platform profit", icon: Coins, currency: true, description: "Platform fees after refunds, before operating expenses" },
+];
+
+const statusTones = {
+  CONFIRMED: "bg-indigo-50 text-indigo-700 dark:bg-indigo-400/10 dark:text-indigo-300",
+  COMPLETED: "bg-emerald-50 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300",
+  RESOLVED: "bg-emerald-50 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300",
+  IN_PROGRESS: "bg-sky-50 text-sky-700 dark:bg-sky-400/10 dark:text-sky-300",
+  OPEN: "bg-indigo-50 text-indigo-700 dark:bg-indigo-400/10 dark:text-indigo-300",
+  PAYMENT_PENDING: "bg-amber-50 text-amber-800 dark:bg-amber-400/10 dark:text-amber-300",
 };
 
-const STATUS_COLORS = {
-  CONFIRMED: "border-blue-900/50 text-blue-400 bg-blue-950/20",
-  COMPLETED: "border-emerald-900/50 text-emerald-400 bg-emerald-950/20",
-  PAYMENT_PENDING: "border-amber-900/50 text-amber-400 bg-amber-950/20",
-  CANCELLED_BY_MENTOR: "border-red-900/50 text-red-400 bg-red-950/20",
-  CANCELLED_BY_MENTEE: "border-red-900/50 text-red-400 bg-red-950/20",
-  NO_SHOW_MENTOR: "border-orange-900/50 text-orange-400 bg-orange-950/20",
-  NO_SHOW_MENTEE: "border-orange-900/50 text-orange-400 bg-orange-950/20",
-  REFUND_INITIATED: "border-purple-900/50 text-purple-400 bg-purple-950/20",
-  REFUND_COMPLETED: "border-purple-900/50 text-purple-400 bg-purple-950/20",
-  IN_PROGRESS: "border-cyan-900/50 text-cyan-400 bg-cyan-950/20",
-};
-
-function StatCard({ label, value, sub }) {
+function StatusBadge({ status }) {
+  const label = status.toLowerCase().replaceAll("_", " ");
   return (
-    <article className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#0a0a0a] p-5 shadow-xs transition-colors">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.15em] text-zinc-500 dark:text-zinc-400">{label}</p>
-      <p className="mt-3 text-3xl font-medium tracking-tight text-zinc-900 dark:text-white">{value}</p>
-      {sub && <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">{sub}</p>}
-    </article>
+    <span className={`rounded-md px-2 py-1 text-[11px] font-medium first-letter:uppercase ${statusTones[status] || "bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"}`}>
+      {label}
+    </span>
   );
 }
 
-function StatusBadge({ status }) {
-  const color = STATUS_COLORS[status] || "border-zinc-300 dark:border-zinc-800 text-zinc-700 dark:text-zinc-400 bg-zinc-100 dark:bg-zinc-900/50";
+function ViewAll({ href, label }) {
+  return <Link href={href} aria-label={label} className={linkStyle}>View all <ArrowRight size={13} aria-hidden="true" /></Link>;
+}
+
+function Panel({ title, href, children }) {
   return (
-    <span className={`inline-block rounded-full border px-2.5 py-0.5 text-[10px] font-medium uppercase tracking-wider ${color}`}>
-      {status?.replace(/_/g, " ")}
+    <section className={surface}>
+      <div className="flex items-center justify-between gap-3 border-b border-zinc-100 px-4 py-3.5 dark:border-zinc-800 sm:px-5">
+        <h2 className="text-sm font-semibold">{title}</h2>
+        <ViewAll href={href} label={`View all ${title.toLowerCase()}`} />
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function Empty({ children }) {
+  return <p className={`px-5 py-8 text-center text-sm ${muted}`}>{children}</p>;
+}
+
+function Change({ value, previous }) {
+  const change = value - previous;
+  if (Math.abs(change) < 0.005) return <span className={muted}>No change</span>;
+  const rising = change > 0;
+  const Icon = rising ? ArrowUpRight : ArrowDownRight;
+  return (
+    <span className={`inline-flex items-center gap-0.5 font-medium ${rising ? "text-emerald-700 dark:text-emerald-400" : "text-rose-700 dark:text-rose-400"}`}>
+      <Icon size={13} aria-hidden="true" />
+      {Math.abs(previous) < 0.005
+        ? (rising ? "Up from zero" : "Down from zero")
+        : `${rising ? "+" : "−"}${number.format(Math.abs(change / previous) * 100)}%`}
     </span>
   );
 }
 
 export default function AdminDashboardPage() {
-  const [stats, setStats] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [range, setRange] = useState(() => rollingRange(30));
+  const [revision, setRevision] = useState(0);
+  const [result, setResult] = useState(null);
+  const maintenance = useMaintenanceStore((state) => state.status?.active);
+  const from = dateKey(range.start);
+  const to = dateKey(range.end);
+  const requestKey = `${from}/${to}`;
 
   useEffect(() => {
-    (async () => {
-      try {
-        const res = await adminApi.getDashboardStats();
-        setStats(res.data);
-      } catch (err) {
-        toast.error(err.message || "Failed to load dashboard stats");
-      } finally {
-        setLoading(false);
-      }
-    })();
-  }, []);
+    const controller = new AbortController();
+    adminApi.getDashboardStats({ from, to, signal: controller.signal }).then(({ data }) => {
+      if (!controller.signal.aborted) setResult({ key: requestKey, data });
+    }).catch((error) => {
+      if (!controller.signal.aborted) setResult({ key: requestKey, error: error.message });
+    });
+    return () => controller.abort();
+  }, [from, to, requestKey, revision]);
 
-  if (loading) {
-    return (
-      <div className="flex h-[60vh] items-center justify-center">
-        <div className="h-6 w-6 animate-spin rounded-full border-[3px] border-zinc-300 dark:border-zinc-800 border-t-indigo-600 dark:border-t-white" />
-      </div>
-    );
+  function reload() {
+    setRevision((current) => current + 1);
   }
 
-  if (!stats) return null;
+  const loading = result?.key !== requestKey;
+  const stats = loading ? null : result.data;
+  const approvalRequests = stats?.recentApplications.map((profile) => ({
+    id: profile.id,
+    name: profile.name,
+    description: `${profile.email} · ${shortDate.format(new Date(profile.submittedAt))}`,
+  })) ?? [];
+
+  async function decideApproval(profile, decision, signal) {
+    try {
+      await adminApi.updateApproval(profile.id, {
+        approvalStatus: decision === "approved" ? "APPROVED" : "REJECTED",
+        expectedApprovalStatus: "PENDING",
+      }, { signal });
+    } catch (error) {
+      if (error.status === 409) reload();
+      throw error;
+    }
+  }
 
   return (
-    <div className="mx-auto max-w-6xl space-y-8">
-      {/* Header */}
-      <header>
-        <h1 className="text-3xl font-bold tracking-tight text-zinc-900 dark:text-white">Dashboard Overview</h1>
-        <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">Platform metrics and recent activity across PeerSupport.</p>
+    <div className="mx-auto max-w-6xl space-y-5 pt-6">
+      <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Dashboard</h1>
+        <DashboardDateFilter range={range} onChange={setRange} />
       </header>
 
-      {/* Key Metrics */}
-      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard label="Total Users" value={stats.users.total} sub={`${stats.users.mentors} Mentors · ${stats.users.mentees} Mentees`} />
-        <StatCard label="Total Revenue" value={formatCurrency(stats.revenue.totalCollected)} sub={`Platform: ${formatCurrency(stats.revenue.platformEarnings)}`} />
-        <StatCard label="Total Bookings" value={stats.bookings.total} sub={`${stats.bookings.thisMonth} this month`} />
-        <StatCard label="Pending Payouts" value={stats.payouts.pending} sub={`Disbursed: ${formatCurrency(stats.payouts.completedTotal)}`} />
+      <section aria-label="Platform metrics" aria-busy={loading} className={`${surface} grid grid-cols-2 gap-px overflow-hidden bg-zinc-100 dark:bg-zinc-800 sm:grid-cols-4`}>
+        {metrics.map(({ key, label, icon: Icon, description, currency: isMoney }) => (
+          <div key={key} className="min-w-0 bg-white px-4 py-3 dark:bg-zinc-900 sm:px-5">
+            <p title={description} className={`flex items-center gap-1.5 text-xs font-medium ${muted}`}>
+              <Icon size={15} aria-hidden="true" /> {label}
+            </p>
+            <p className="mt-1.5 font-semibold tracking-tight tabular-nums [overflow-wrap:anywhere] sm:text-[1.4rem]">
+              {stats ? (isMoney ? currency : number).format(stats.metrics[key]) : "—"}
+            </p>
+            <p className={`mt-1 flex flex-wrap items-center gap-x-1 text-[11px] ${muted}`}>
+              {stats && <><Change value={stats.metrics[key]} previous={stats.comparison[key]} /> <span>vs. prior period</span></>}
+            </p>
+          </div>
+        ))}
       </section>
 
-      {/* Secondary Metrics */}
-      <section className="grid gap-4 sm:grid-cols-3">
-        <StatCard label="Active Mentors" value={stats.users.activeMentors} />
-        <StatCard label="Pending Applications" value={stats.users.pendingMentors} />
-        <StatCard label="This Month Revenue" value={formatCurrency(stats.revenue.thisMonthCollected)} sub={`Platform: ${formatCurrency(stats.revenue.thisMonthPlatformFee)}`} />
-      </section>
-
-      {/* Booking Status Breakdown */}
-      <section className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#0a0a0a] p-6 shadow-xs transition-colors">
-        <h2 className="text-sm font-semibold text-zinc-900 dark:text-white">Booking Breakdown</h2>
-        <div className="mt-5 flex flex-wrap gap-3">
-          {Object.entries(stats.bookings.byStatus || {}).map(([status, count]) => (
-            <div key={status} className="flex items-center gap-3 rounded-full border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-black pl-1 pr-4 py-1">
-              <StatusBadge status={status} />
-              <span className="text-sm font-medium text-zinc-900 dark:text-white">{count}</span>
-            </div>
-          ))}
-          {Object.keys(stats.bookings.byStatus || {}).length === 0 && (
-            <p className="text-sm text-zinc-500 dark:text-zinc-400">No bookings yet</p>
-          )}
+      {loading && <p role="status" className={`text-sm ${muted}`}>Loading dashboard…</p>}
+      {!loading && result.error && (
+        <div role="alert" className={`${surface} flex flex-wrap items-center justify-between gap-2 p-4 text-sm`}>
+          <p>{result.error}</p>
+          <button type="button" onClick={reload} className={linkStyle}>Retry</button>
         </div>
-      </section>
+      )}
 
-      {/* Two-column: Recent Bookings + Mentor Applications */}
-      <div className="grid gap-6 lg:grid-cols-2">
-        {/* Recent Bookings */}
-        <section className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#0a0a0a] overflow-hidden shadow-xs transition-colors">
-          <div className="flex items-center justify-between border-b border-zinc-200 dark:border-zinc-800 px-6 py-4">
-            <h2 className="text-sm font-semibold text-zinc-900 dark:text-white">Recent Bookings</h2>
-            <Link href="/admin/bookings" className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 hover:text-indigo-600 dark:hover:text-white transition-colors">
-              View All
-            </Link>
+      {stats && (
+        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
+          <div className="space-y-5">
+            <Panel title="Recent bookings" href="/admin/bookings">
+              {stats.recentBookings.length ? (
+                <ul className={divider}>
+                  {stats.recentBookings.map((booking) => (
+                    <li key={booking.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-4 py-3 sm:px-5">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold">{booking.menteeName} <span className={muted}>→</span> {booking.mentorName}</p>
+                        <p className={`truncate text-xs ${muted}`}>{booking.serviceName} · {dateTime.format(new Date(booking.startTime))}</p>
+                      </div>
+                      <StatusBadge status={booking.status} />
+                    </li>
+                  ))}
+                </ul>
+              ) : <Empty>No bookings in this period.</Empty>}
+            </Panel>
+            <Panel title="Support tickets" href="/admin/support">
+              {stats.supportTickets.length ? (
+                <ul className={divider}>
+                  {stats.supportTickets.map((ticket) => (
+                    <li key={ticket.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-4 py-3 sm:px-5">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold">{ticket.subject}</p>
+                        <p className={`truncate text-xs ${muted}`}>{ticket.requester} · {ticket.category} · {ticket.assignee || "Unassigned"}</p>
+                      </div>
+                      <StatusBadge status={ticket.status} />
+                    </li>
+                  ))}
+                </ul>
+              ) : <Empty>No support tickets in this period.</Empty>}
+            </Panel>
           </div>
-          <div className="divide-y divide-zinc-100 dark:divide-zinc-800/50">
-            {(stats.recentBookings || []).map((b) => (
-              <div key={b.id} className="flex items-center justify-between px-6 py-4 hover:bg-zinc-50 dark:hover:bg-zinc-900/20 transition-colors">
-                <div>
-                  <p className="text-sm font-medium text-zinc-900 dark:text-white">{b.menteeName} <span className="text-zinc-400 dark:text-zinc-600 mx-1">→</span> {b.mentorName}</p>
-                  <p className="mt-1 text-[11px] text-zinc-500 dark:text-zinc-400">{b.serviceName} · {formatDateTime(b.startTime)}</p>
-                </div>
-                <StatusBadge status={b.status} />
-              </div>
-            ))}
-            {(stats.recentBookings || []).length === 0 && (
-              <div className="px-6 py-8 text-center text-sm text-zinc-500 dark:text-zinc-400">No recent bookings</div>
-            )}
-          </div>
-        </section>
 
-        {/* Pending Mentor Applications */}
-        <section className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#0a0a0a] overflow-hidden shadow-xs transition-colors">
-          <div className="flex items-center justify-between border-b border-zinc-200 dark:border-zinc-800 px-6 py-4">
-            <h2 className="text-sm font-semibold text-zinc-900 dark:text-white">Pending Mentor Applications</h2>
-            <Link href="/admin/mentors" className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 hover:text-indigo-600 dark:hover:text-white transition-colors">
-              View All
-            </Link>
-          </div>
-          <div className="divide-y divide-zinc-100 dark:divide-zinc-800/50">
-            {(stats.recentApplications || []).map((a) => (
-              <div key={a.id} className="flex items-center justify-between px-6 py-4 hover:bg-zinc-50 dark:hover:bg-zinc-900/20 transition-colors">
-                <div>
-                  <p className="text-sm font-medium text-zinc-900 dark:text-white">{a.name}</p>
-                  <p className="mt-1 text-[11px] text-zinc-500 dark:text-zinc-400">{a.email}</p>
-                </div>
-                <span className="text-[11px] text-zinc-400 dark:text-zinc-600">{formatDate(a.createdAt)}</span>
-              </div>
-            ))}
-            {(stats.recentApplications || []).length === 0 && (
-              <div className="px-6 py-8 text-center text-sm text-zinc-500 dark:text-zinc-400">No pending applications</div>
-            )}
-          </div>
-        </section>
-      </div>
+          <section className={surface} aria-label="Mentor approvals">
+            <AccessRequest
+              title="Mentor approvals"
+              requests={approvalRequests}
+              onDecision={decideApproval}
+              onResolved={reload}
+              defaultExpanded
+              disabled={Boolean(maintenance)}
+              width={480}
+              className="w-full max-w-full rounded-none border-0 bg-transparent shadow-none dark:bg-transparent dark:shadow-none"
+            />
+            <div className="border-t border-zinc-100 px-4 py-3 text-right dark:border-zinc-800 sm:px-5">
+              <ViewAll href="/admin/mentors" label="View all mentors" />
+            </div>
+          </section>
+        </div>
+      )}
     </div>
   );
 }

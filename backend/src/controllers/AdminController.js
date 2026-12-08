@@ -21,8 +21,8 @@ const pagination = (query) => ({
 });
 
 class AdminController {
-  getDashboardStats(_req, res) {
-    return respondJson(res, { action: () => adminDashboardService.getStats() });
+  getDashboardStats(req, res) {
+    return respondJson(res, { action: () => adminDashboardService.getStats(req.query) });
   }
 
   listUsers(req, res) {

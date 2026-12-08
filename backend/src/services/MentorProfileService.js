@@ -342,6 +342,9 @@ class MentorProfileService {
         WHERE id = ${profileId} FOR UPDATE
       `;
       if (!profile) throw createServiceError(404, 'Mentor profile not found');
+      if (parsedData.expectedApprovalStatus && profile.approvalStatus !== parsedData.expectedApprovalStatus) {
+        throw createServiceError(409, 'This mentor application has already been reviewed.');
+      }
 
       const updatedProfile = await tx.mentorProfile.update({
         where: { id: profileId },

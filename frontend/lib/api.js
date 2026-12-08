@@ -572,8 +572,9 @@ export const payoutApi = {
 
 export const adminApi = {
   // Dashboard
-  getDashboardStats() {
-    return apiRequest('/admin/dashboard/stats');
+  getDashboardStats({ from, to, signal }) {
+    const params = new URLSearchParams({ from, to });
+    return apiRequest(`/admin/dashboard/stats?${params}`, { signal, cache: 'no-store' });
   },
 
   // Users
@@ -607,8 +608,8 @@ export const adminApi = {
   getWaitlist() {
     return apiRequest('/admin/mentor-waitlist');
   },
-  updateApproval(profileId, data) {
-    return apiRequest(`/admin/mentor-waitlist/${profileId}`, { method: 'PATCH', body: data });
+  updateApproval(profileId, data, { signal } = {}) {
+    return apiRequest(`/admin/mentor-waitlist/${profileId}`, { method: 'PATCH', body: data, signal });
   },
   listMentors({ page = 1, limit = 20, search, approvalStatus } = {}) {
     const params = new URLSearchParams();
