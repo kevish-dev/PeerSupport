@@ -1,5 +1,6 @@
 "use client";
 
+import { reportJourneyAction } from "../../../components/observability/journeyTelemetry";
 import { useMaintenanceStore } from "../../../store/useMaintenanceStore";
 
 import { useState, useEffect, useCallback, useRef } from "react";
@@ -123,10 +124,12 @@ export default function MentorPaymentsPage() {
   const handleRequestPayout = async () => {
     const amount = parseFloat(payoutAmount);
     if (!amount || amount <= 1) {
+      reportJourneyAction("payout_request", "blocked");
       setPayoutError("Enter a valid amount");
       return;
     }
     if (amount > (wallet?.withdrawableBalance || 0)) {
+      reportJourneyAction("payout_request", "blocked");
       setPayoutError("Amount exceeds available balance");
       return;
     }

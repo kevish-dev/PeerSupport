@@ -1,5 +1,6 @@
 "use client";
 
+import { reportJourneyAction } from "../../../../components/observability/journeyTelemetry";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { paymentApi } from "../../../../lib/api";
@@ -22,6 +23,7 @@ export default function PaymentReturnPage() {
 
     async function poll() {
       if (!bookingId) {
+        reportJourneyAction("payment_check", "blocked");
         setError("No payment reference was provided.");
         setChecking(false);
         return;
@@ -31,9 +33,19 @@ export default function PaymentReturnPage() {
         if (cancelled) return;
         setStatus(data);
         setError("");
-        if (data.paymentStatus === "PENDING" && data.bookingStatus === "PAYMENT_PENDING" && Date.now() < deadline) {
+        const pending = data.paymentStatus === "PENDING" && data.bookingStatus === "PAYMENT_PENDING";
+        if (pending && Date.now() < deadline) {
           timer = setTimeout(poll, 3000);
           return;
+        }
+        if (data.bookingStatus === "CONFIRMED" && data.paymentStatus === "SUCCESS") {
+          reportJourneyAction("payment_confirmed", "success");
+        } else if (data.needsRefundReview) {
+          reportJourneyAction("payment_review", "blocked");
+        } else if (pending) {
+          reportJourneyAction("payment_unconfirmed", "blocked");
+        } else {
+          reportJourneyAction("payment_ended", "blocked");
         }
       } catch (failure) {
         if (cancelled) return;

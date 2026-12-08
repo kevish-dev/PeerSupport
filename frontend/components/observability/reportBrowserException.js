@@ -1,5 +1,6 @@
 import { API_BASE_URL } from "../../lib/api";
 import { SITE_URL } from "../../lib/seo";
+import { journeyErrorContext } from "./journeyTelemetry";
 import { telemetrySurface } from "./telemetrySurface";
 
 const appChunk = /^\/_next\/static\/chunks\/(?:[a-zA-Z0-9_%\[\]()-]+\/)*[a-zA-Z0-9_.%-]+\.js$/;
@@ -52,11 +53,12 @@ export function reportBrowserException(error, mechanism, event) {
   if (recentlyReported.size >= 100) recentlyReported.delete(recentlyReported.keys().next().value);
   recentlyReported.set(key, now);
 
-  void fetch(`${API_BASE_URL}/telemetry/exceptions`, {
+  const send = (context) => fetch(`${API_BASE_URL}/telemetry/exceptions`, {
     method: "POST",
     credentials: "omit",
     keepalive: true,
     referrerPolicy: "no-referrer",
-    body: JSON.stringify({ surface, type, mechanism, frames }),
+    body: JSON.stringify({ surface, type, mechanism, frames, ...context }),
   }).catch(() => {});
+  void journeyErrorContext().then(send, () => send({}));
 }

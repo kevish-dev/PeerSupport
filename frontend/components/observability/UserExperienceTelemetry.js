@@ -1,12 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import { useReportWebVitals } from "next/web-vitals";
 import { API_BASE_URL, API_TRANSPORT_FAILURE_EVENT } from "../../lib/api";
 import useAuthStore from "../../store/useAuthStore";
 import NavigationTelemetry from "./NavigationTelemetry";
-import PublicSessionReplay from "./PublicSessionReplay";
+import JourneySessionReplay from "./JourneySessionReplay";
+import { setJourneyScreen } from "./journeyTelemetry";
 import { getSurface, telemetrySurface } from "./telemetrySurface";
 import { reportBrowserException } from "./reportBrowserException";
 
@@ -47,6 +48,10 @@ export default function UserExperienceTelemetry() {
   const role = useAuthStore((state) => state.hasCheckedSession ? state.user?.role : null);
   const audience = role === "MENTOR" ? "mentor" : role === "MENTEE" ? "mentee" : null;
   const surface = audience && pathname ? getSurface(pathname, audience) : null;
+
+  useLayoutEffect(() => {
+    if (pathname) setJourneyScreen(pathname, role);
+  }, [pathname, role]);
 
   useEffect(() => {
     const onError = (event) => reportBrowserException(event.error, "window_error", event);
@@ -99,7 +104,7 @@ export default function UserExperienceTelemetry() {
     <>
       {process.env.NEXT_PUBLIC_POSTHOG_WEB_VITALS === "true" && <WebVitals />}
       {process.env.NEXT_PUBLIC_POSTHOG_WEB_ANALYTICS !== "false" && <NavigationTelemetry pathname={pathname} />}
-      {process.env.NEXT_PUBLIC_POSTHOG_SESSION_REPLAY !== "false" && <PublicSessionReplay pathname={pathname} />}
+      {process.env.NEXT_PUBLIC_POSTHOG_SESSION_REPLAY !== "false" && <JourneySessionReplay pathname={pathname} role={role} />}
     </>
   );
 }

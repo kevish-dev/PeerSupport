@@ -1,5 +1,6 @@
 "use client";
 
+import { reportJourneyAction } from "../../observability/journeyTelemetry";
 import { useMaintenanceStore } from "../../../store/useMaintenanceStore";
 import { useState, useEffect } from "react";
 import { v2Api, authApi } from "../../../lib/api";
@@ -274,12 +275,14 @@ export default function BookingWizard({ mentor, service, date, slot, onBack }) {
   const validateStep = () => {
     if (step === 1) {
       if (form.discussionTopic.trim().length < 10) {
+        reportJourneyAction("booking_create", "blocked");
         toast.error("Please describe what you want to discuss (min 10 characters)");
         return false;
       }
     }
     if (step === 2) {
       if (!checkoutMobileNumber(form.menteePhone)) {
+        reportJourneyAction("booking_create", "blocked");
         toast.error("Enter a valid 10-digit Indian mobile number for checkout.");
         return false;
       }
@@ -294,11 +297,13 @@ export default function BookingWizard({ mentor, service, date, slot, onBack }) {
 
   const handlePay = async () => {
     if (!agreedToTerms) {
+      reportJourneyAction("booking_create", "blocked");
       toast.error("Please agree to the terms and conditions");
       return;
     }
     const phone = checkoutMobileNumber(form.menteePhone);
     if (!phone) {
+      reportJourneyAction("booking_create", "blocked");
       toast.error("Enter a valid 10-digit Indian mobile number for checkout.");
       return;
     }

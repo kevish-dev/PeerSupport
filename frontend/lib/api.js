@@ -1,4 +1,5 @@
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8080/api";
+import { API_BASE_URL } from "./apiBaseUrl";
+import { observeJourneyRequest } from "../components/observability/journeyTelemetry";
 export const API_TRANSPORT_FAILURE_EVENT = "peersupport:api-transport-failure";
 
 function reportTransportFailure(type, signal) {
@@ -30,6 +31,7 @@ async function apiRequest(path, options = {}) {
       };
 
   const requestBody = body ? (isFormData ? body : JSON.stringify(body)) : undefined;
+  const reportJourney = observeJourneyRequest(path, method);
   let response;
   try {
     response = await fetch(`${API_BASE_URL}${path}`, {
@@ -43,6 +45,7 @@ async function apiRequest(path, options = {}) {
     });
   } catch (error) {
     reportTransportFailure("network_error", signal);
+    if (!signal?.aborted && error?.name !== "AbortError") reportJourney?.("network_error");
     throw error;
   }
 
@@ -51,8 +54,10 @@ async function apiRequest(path, options = {}) {
     payload = await parseResponse(response);
   } catch (error) {
     reportTransportFailure("invalid_response", signal);
+    if (!signal?.aborted && error?.name !== "AbortError") reportJourney?.("invalid_response", response);
     throw error;
   }
+  if (!signal?.aborted) reportJourney?.(response.ok ? "success" : "http_error", response, payload);
   if (!response.ok) {
     const errorMessage = payload?.message || payload?.errors || "Request failed";
     const requestError = new Error(errorMessage);

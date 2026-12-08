@@ -1,5 +1,6 @@
 "use client";
 
+import { reportJourneyAction } from "../../../components/observability/journeyTelemetry";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
 import {
@@ -191,7 +192,9 @@ export default function MeetingPage() {
       const data = await join();
       if (data?.booking) setSessionInfo((prev) => ({ ...prev, ...data }));
       setMeetingState("incall");
+      reportJourneyAction("meeting_join", "success");
     } catch {
+      reportJourneyAction("meeting_join", "provider_error");
       // Error is already in agoraError
     }
   };

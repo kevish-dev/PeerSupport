@@ -18,7 +18,7 @@ import { countApiResponses, startMentorOnboardingMetrics } from "./observability
 import { recordExperienceError } from "./observability/userExperienceMetrics.js";
 import { recordWebNavigation, recordWebVital } from "./observability/posthogPerformance.js";
 import { publicReplayConfig } from "./observability/posthogCapture.js";
-import { recordBrowserException } from "./observability/posthogErrorTracking.js";
+import { recordBrowserException, recordJourneyAction } from "./observability/posthogErrorTracking.js";
 
 export const app = express();
 const httpServer = createServer(app);
@@ -40,6 +40,7 @@ app.post("/api/telemetry/web-vitals", express.json({ limit: "1kb" }), recordWebV
 app.post("/api/telemetry/navigation", express.json({ type: "text/plain", limit: "1kb" }), recordWebNavigation);
 app.get("/api/telemetry/replay-config", publicReplayConfig);
 app.post("/api/telemetry/exceptions", express.json({ type: "text/plain", limit: "4kb" }), recordBrowserException);
+app.post("/api/telemetry/journey", express.json({ type: "text/plain", limit: "2kb" }), recordJourneyAction);
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(

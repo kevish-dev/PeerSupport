@@ -1,3 +1,5 @@
+import { reportJourneyAction } from "../components/observability/journeyTelemetry";
+
 let checkoutSdk;
 
 function loadCashfree() {
@@ -41,16 +43,21 @@ export function checkoutMobileNumber(value) {
 }
 
 export async function openCashfreeCheckout(order) {
-  if (!order?.bookingId) throw new Error("Checkout could not be started");
-  if (order.status === "PAID") {
-    window.location.assign("/mentee/payments/return?bookingId=" + encodeURIComponent(order.bookingId));
-    return;
+  try {
+    if (!order?.bookingId) throw new Error("Checkout could not be started");
+    if (order.status === "PAID") {
+      window.location.assign("/mentee/payments/return?bookingId=" + encodeURIComponent(order.bookingId));
+      return;
+    }
+    if (!order.paymentSessionId) throw new Error("Cashfree did not return a checkout session");
+    const Cashfree = await loadCashfree();
+    const result = await Cashfree({ mode: order.mode }).checkout({
+      paymentSessionId: order.paymentSessionId,
+      redirectTarget: "_self",
+    });
+    if (result?.error) throw new Error(result.error.message || "Cashfree could not open checkout");
+  } catch (error) {
+    reportJourneyAction("checkout_open", "provider_error");
+    throw error;
   }
-  if (!order.paymentSessionId) throw new Error("Cashfree did not return a checkout session");
-  const Cashfree = await loadCashfree();
-  const result = await Cashfree({ mode: order.mode }).checkout({
-    paymentSessionId: order.paymentSessionId,
-    redirectTarget: "_self",
-  });
-  if (result?.error) throw new Error(result.error.message || "Cashfree could not open checkout");
 }

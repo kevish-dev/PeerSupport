@@ -11,7 +11,7 @@ export default function ReplayPreferenceControl() {
 
   useEffect(() => {
     setBlocked(replayBlockedByBrowser());
-    setEnabled(readReplayPermission());
+    setEnabled(readReplayPermission("on_error"));
     setReady(true);
   }, []);
 
@@ -29,7 +29,7 @@ export default function ReplayPreferenceControl() {
           className="h-4 w-4 accent-indigo-700" aria-describedby="replay-explanation" />
         Allow optional session replay
       </label>
-      <p id="replay-explanation" className="mt-2">Share a masked recording of clicks, scrolling and layout on selected public pages with PostHog to help diagnose usability issues. You can switch this off at any time.</p>
+      <p id="replay-explanation" className="mt-2">Share masked recordings of selected public pages and brief recordings when errors occur on selected account screens. You can switch this off at any time.</p>
       {blocked && <p className="mt-2">Your browser’s privacy preference keeps replay off.</p>}
       {error && <p role="status" className="mt-2">Your browser blocked saving this preference.</p>}
     </div>

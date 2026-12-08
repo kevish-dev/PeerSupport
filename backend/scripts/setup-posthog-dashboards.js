@@ -82,6 +82,31 @@ export const dashboards = [
     ],
   },
   {
+    name: 'PeerSupport · Critical journeys',
+    description: 'User-facing failures and latency across onboarding, discovery, bookings, profile, payouts and live sessions.',
+    insights: [
+      insight('Friction by screen and action', 'Past 7 days. Shows errors and blocked actions, with a count of failures linked to a replay session.', table(`
+        SELECT properties.journey AS journey, properties.action AS action, properties.outcome AS outcome,
+               count() AS events, countIf(notEmpty(toString(coalesce(properties.$session_id, '')))) AS replay_session_links
+        FROM events WHERE event = 'platform_journey_action' AND timestamp >= now() - INTERVAL 7 DAY
+          AND properties.outcome != 'success'
+        GROUP BY journey, action, outcome ORDER BY events DESC LIMIT 60`)),
+      insight('Action latency by screen', 'Past 7 days. p50 and p95 are in milliseconds. Shows the number of observed actions next to each percentile.', table(`
+        SELECT properties.journey AS journey, properties.action AS action, count() AS samples,
+               round(quantile(0.5)(toFloat(properties.duration_ms)), 1) AS p50_ms,
+               round(quantile(0.95)(toFloat(properties.duration_ms)), 1) AS p95_ms
+        FROM events WHERE event = 'platform_journey_action' AND timestamp >= now() - INTERVAL 7 DAY
+          AND properties.outcome = 'success' AND properties.duration_ms IS NOT NULL
+        GROUP BY journey, action ORDER BY p95_ms DESC LIMIT 40`)),
+      insight('Booking, payout and meeting activity', 'Shows observed successful checkout creation, payment confirmations, payout requests, and meeting joins.', trend([
+        event('platform_journey_action', 'Checkout created', [property('action', ['booking_create']), property('outcome', ['success'])]),
+        event('platform_journey_action', 'Payment confirmation seen', [property('action', ['payment_confirmed']), property('outcome', ['success'])]),
+        event('platform_journey_action', 'Payout requested', [property('action', ['payout_request']), property('outcome', ['success'])]),
+        event('platform_journey_action', 'Meeting joined', [property('action', ['meeting_join']), property('outcome', ['success'])]),
+      ])),
+    ],
+  },
+  {
     name: 'PeerSupport · Platform performance',
     description: 'Page experience, slow API routes and errors that can be correlated with Grafana Loki.',
     insights: [

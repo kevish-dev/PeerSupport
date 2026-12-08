@@ -58,7 +58,7 @@ export default function PrivacyPolicyPage() {
             "Between mentees and mentors as needed to facilitate a booked session (e.g. your name and profile are visible to the mentor/mentee you're booked with).",
             "With service providers who process data on our behalf — including cloud hosting, file storage (Cloudinary), video conferencing (Agora), email/SMS delivery, and payment processing — under contractual confidentiality obligations.",
             "With Google, solely to generate Google Calendar invites and Meet links when scheduling mentor verification calls.",
-            "With PostHog, to measure website usage and performance and diagnose application errors using error categories and code locations. We exclude raw error messages, form answers, private URLs and payment details from exception reports. PostHog also processes masked recordings of selected public pages when you allow optional replay.",
+            "With PostHog, to measure website usage and performance and diagnose application errors using error categories and code locations. We exclude raw error messages, form answers, private URLs and payment details from exception reports. With your permission, PostHog also processes masked recordings on selected public pages and short recordings after errors on selected account screens.",
             "If required by law, regulation, legal process, or governmental request, or to protect the rights, property, or safety of PeerSupport, our users, or the public.",
             "In connection with a merger, acquisition, or sale of assets, subject to standard confidentiality arrangements.",
           ]}
