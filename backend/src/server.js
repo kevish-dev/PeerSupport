@@ -17,6 +17,7 @@ import { receiveCashfreeWebhook } from "./services/cashfree/worker.js";
 import { countApiResponses, startMentorOnboardingMetrics } from "./observability/mentorOnboardingMetrics.js";
 import { recordExperienceError } from "./observability/userExperienceMetrics.js";
 import { recordWebNavigation, recordWebVital } from "./observability/posthogPerformance.js";
+import { publicReplayConfig } from "./observability/posthogCapture.js";
 
 export const app = express();
 const httpServer = createServer(app);
@@ -36,6 +37,7 @@ app.post("/api/payments/cashfree/webhook", webhookBody, receiveCashfreeWebhook("
 app.post("/api/payouts/cashfree/webhook", webhookBody, receiveCashfreeWebhook("payout"));
 app.post("/api/telemetry/web-vitals", express.json({ limit: "1kb" }), recordWebVital);
 app.post("/api/telemetry/navigation", express.json({ type: "text/plain", limit: "1kb" }), recordWebNavigation);
+app.get("/api/telemetry/replay-config", publicReplayConfig);
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(

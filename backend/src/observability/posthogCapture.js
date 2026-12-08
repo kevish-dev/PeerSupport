@@ -6,6 +6,13 @@ export function postHogConfig() {
   return token && hosts.has(host) ? { token, host } : null;
 }
 
+export function publicReplayConfig(_req, res) {
+  res.set('Cache-Control', 'no-store');
+  const settings = postHogConfig();
+  if (!settings || !/^phc_[a-zA-Z0-9_-]+$/.test(settings.token)) return res.sendStatus(404);
+  return res.json({ projectToken: settings.token, apiHost: settings.host });
+}
+
 export async function sendPostHogBatch({ token, host }, events) {
   const response = await fetch(`${host}/batch/`, {
     method: 'POST',

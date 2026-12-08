@@ -61,7 +61,7 @@ export function observeSystemApiRequest(req, res, metricsEnabled) {
   if (!metricsEnabled && !postHog) return;
   const path = req.path.replace(/\/+$/, '').toLowerCase() || '/';
   if (req.method === 'HEAD' || path === '/health' || path === '/ready') return;
-  if (path === '/telemetry/web-vitals' || path === '/telemetry/navigation'
+  if (path === '/telemetry/web-vitals' || path === '/telemetry/navigation' || path === '/telemetry/replay-config'
     || /^\/(?:mentor|mentee)-profile\/(?:diagnostics|onboarding-events)$/.test(path)) return;
   const started = performance.now();
   const method = restMethods.has(req.method) ? req.method : 'OTHER';

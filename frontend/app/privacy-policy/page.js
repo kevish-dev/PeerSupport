@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { pageMetadata, SUPPORT_EMAIL, SUPPORT_MAILTO } from "../../lib/seo";
 import PublicShell from "../../components/public/PublicShell";
 import { LegalSection, LegalList, LastUpdated } from "../../components/public/LegalDoc";
@@ -11,7 +12,7 @@ export const metadata = pageMetadata({
 export default function PrivacyPolicyPage() {
   return (
     <PublicShell title="Privacy Policy" description="How we collect, use, and protect your information.">
-      <LastUpdated date="20 September 2026" />
+      <LastUpdated date="8 December 2026" />
 
       <LegalSection first title="1. Who we are">
         <p>
@@ -57,10 +58,12 @@ export default function PrivacyPolicyPage() {
             "Between mentees and mentors as needed to facilitate a booked session (e.g. your name and profile are visible to the mentor/mentee you're booked with).",
             "With service providers who process data on our behalf — including cloud hosting, file storage (Cloudinary), video conferencing (Agora), email/SMS delivery, and payment processing — under contractual confidentiality obligations.",
             "With Google, solely to generate Google Calendar invites and Meet links when scheduling mentor verification calls.",
+            "With PostHog, to measure website usage and performance and diagnose onboarding issues using limited event data. PostHog also processes masked recordings of selected public pages when you allow optional replay.",
             "If required by law, regulation, legal process, or governmental request, or to protect the rights, property, or safety of PeerSupport, our users, or the public.",
             "In connection with a merger, acquisition, or sale of assets, subject to standard confidentiality arrangements.",
           ]}
         />
+        <p>Manage optional recordings in your <Link href="/cookie-policy#replay-preference" className="font-semibold text-indigo-700 hover:underline">session replay preferences</Link>.</p>
       </LegalSection>
 
       <LegalSection title="5. Data retention">

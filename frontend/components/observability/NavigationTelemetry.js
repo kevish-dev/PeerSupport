@@ -38,7 +38,7 @@ export default function NavigationTelemetry({ pathname }) {
   const session = useRef(null);
 
   useEffect(() => {
-    if (!pathname || window.location.origin !== SITE_URL || !window.crypto?.randomUUID
+    if (process.env.NODE_ENV !== "production" || !pathname || window.location.origin !== SITE_URL || !window.crypto?.randomUUID
       || navigator.globalPrivacyControl || navigator.doNotTrack === "1") return;
 
     const path = publicPath(pathname);

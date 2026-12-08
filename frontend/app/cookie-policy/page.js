@@ -1,6 +1,7 @@
 import { pageMetadata, SUPPORT_EMAIL, SUPPORT_MAILTO } from "../../lib/seo";
 import PublicShell from "../../components/public/PublicShell";
 import { LegalSection, LegalList, LastUpdated } from "../../components/public/LegalDoc";
+import ReplayPreference from "../../components/observability/ReplayPreferenceControl";
 
 export const metadata = pageMetadata({
   path: "/cookie-policy",
@@ -11,7 +12,7 @@ export const metadata = pageMetadata({
 export default function CookiePolicyPage() {
   return (
     <PublicShell title="Cookie Policy" description="How we use cookies and similar storage technologies.">
-      <LastUpdated date="20 September 2026" />
+      <LastUpdated date="8 December 2026" />
 
       <LegalSection first title="1. What cookies are">
         <p>
@@ -27,6 +28,8 @@ export default function CookiePolicyPage() {
             "Essential/authentication: we use a secure, HTTP-only session cookie to keep you signed in and to authenticate your requests. Without it, you would need to log in again on every page.",
             "Preferences and drafts: while completing your mentor or mentee onboarding form, your in-progress answers are saved to your browser's local storage so you don't lose your progress if you navigate away or refresh the page. This data stays on your device and clears automatically once you submit the form.",
             "Sign-in with Google: if you choose to sign up or log in with Google, Google may set its own cookies as part of that authentication flow, governed by Google's own privacy practices.",
+            "Public-site analytics: PeerSupport counts page views, scroll depth and visit duration on public pages. The visit identifier is held in memory and does not use an analytics cookie.",
+            "Optional session replay: your browser saves your replay preference locally. With your permission, PostHog receives a masked record of interaction with selected public pages. Replay excludes sign-in, onboarding, account, booking, payment and meeting pages.",
           ]}
         />
         <p>We do not currently use third-party advertising or cross-site tracking cookies.</p>
@@ -39,6 +42,7 @@ export default function CookiePolicyPage() {
           from using logged-in features of PeerSupport (such as bookings and your dashboard), though
           you can still browse the public parts of the site.
         </p>
+        {process.env.NEXT_PUBLIC_POSTHOG_SESSION_REPLAY !== "false" && <ReplayPreference />}
       </LegalSection>
 
       <LegalSection title="4. Changes to this policy">
