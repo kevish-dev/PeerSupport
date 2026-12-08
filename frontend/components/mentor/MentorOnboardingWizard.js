@@ -192,7 +192,6 @@ export default function MentorOnboardingWizard({
 
     expertiseTags: existingProfile?.expertiseTags || [],
     bio: existingProfile?.bio || "",
-    searchProfileEnabled: true,
 
     mentoringQ1: existingProfile?.mentoringQA?.q1 || "",
     mentoringQ2: existingProfile?.mentoringQA?.q2 || "",
@@ -449,7 +448,6 @@ export default function MentorOnboardingWizard({
     payload.append("bio", formData.bio);
     payload.append("expertiseTags", JSON.stringify(formData.expertiseTags));
     payload.append("linkedInUrl", formData.linkedInUrl || "");
-    if (!existingProfile) payload.append("searchProfileEnabled", String(formData.searchProfileEnabled));
     payload.append(
       "education",
       JSON.stringify({
@@ -1161,22 +1159,6 @@ export default function MentorOnboardingWizard({
             </div>
           )}
         </div>
-
-        {currentStep === 4 && !existingProfile && (
-          <label className="mt-5 flex items-start gap-3 rounded-xl border border-gray-200 bg-white p-4 text-sm">
-            <input
-              type="checkbox"
-              checked={formData.searchProfileEnabled}
-              disabled={isSubmitting}
-              onChange={(event) => setFormData((current) => ({ ...current, searchProfileEnabled: event.target.checked }))}
-              className="mt-1 h-4 w-4 shrink-0 accent-[#5061E4]"
-            />
-            <span>
-              <span className="block font-semibold text-gray-900">Publish my mentor profile for search after approval</span>
-              <span className="mt-1 block text-gray-600">Your public profile can show your name, photo, bio, education, expertise and active sessions. You can change this under Search profile.</span>
-            </span>
-          </label>
-        )}
 
         {/* ── Footer Navigation Buttons (Flexible & Responsive) ── */}
         <div className="mt-6 sm:mt-8 flex items-center justify-between gap-3 pt-4 sm:pt-5 border-t border-gray-100">

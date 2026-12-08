@@ -16,8 +16,6 @@ import {
   Book,
 } from "lucide-react";
 import { useState, useEffect } from "react";
-import Link from "next/link";
-import { mentorProfilePath } from "../../../lib/seo";
 import { useRouter } from "next/navigation";
 import useAuthStore from "../../../store/useAuthStore";
 import { mentorProfileApi, resolveUploadUrl } from "../../../lib/api";
@@ -74,7 +72,6 @@ export default function MentorProfilePage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isEditing, setIsEditing] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [savingVisibility, setSavingVisibility] = useState(false);
 
   const [form, setForm] = useState({
     fullName: "",
@@ -185,18 +182,6 @@ export default function MentorProfilePage() {
       toast.error(e.message || "Save failed.");
     } finally {
       setSaving(false);
-    }
-  };
-
-  const updateSearchVisibility = async (enabled) => {
-    setSavingVisibility(true);
-    try {
-      const { data } = await mentorProfileApi.setSearchProfileVisibility(enabled);
-      setProfile((current) => ({ ...current, searchProfileEnabled: data.searchProfileEnabled }));
-    } catch (error) {
-      toast.error(error.message || "Could not update search visibility");
-    } finally {
-      setSavingVisibility(false);
     }
   };
 
@@ -447,24 +432,6 @@ export default function MentorProfilePage() {
               <p className="font-black">{profile?.approvalStatus === "REJECTED" ? "Your application needs changes" : "Your mentor application is under review"}</p>
               <p className="mt-1">{profile?.adminReviewNotes || (profile?.approvalStatus === "REJECTED" ? "Update the requested details and save your profile to resubmit." : "You’ll be able to configure services after approval.")}</p>
             </div>
-          )}
-
-          {profile && (
-            <section className="rounded-[28px] border-2 border-black bg-white p-6 sm:p-8">
-              <h2 className="text-xl font-black text-black">Search profile</h2>
-              <label className="mt-3 flex items-start gap-3 text-sm">
-                <input type="checkbox" checked={Boolean(profile.searchProfileEnabled)} disabled={savingVisibility}
-                  onChange={(event) => updateSearchVisibility(event.target.checked)} className="mt-0.5 h-4 w-4 accent-[#5061E4]" />
-                <span>
-                  <span className="block font-semibold text-gray-900">Publish my mentor profile for search</span>
-                  <span className="mt-1 block text-gray-600">After approval, people and search engines can see your name, photo, bio, education, expertise and active sessions.</span>
-                </span>
-              </label>
-              {profile.searchProfileEnabled && profile.approvalStatus === "APPROVED" && profile.isVerified && (
-                <Link className="mt-3 inline-block text-sm font-semibold text-[#5061E4] hover:underline"
-                  href={mentorProfilePath(profile.id)} target="_blank" rel="noreferrer">View public profile</Link>
-              )}
-            </section>
           )}
 
           {/* Basic Information Card */}
