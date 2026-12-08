@@ -55,3 +55,20 @@ export function paymentSummary(payment) {
   if (payment.refundProcessing) return "Refund in progress";
   return paymentStatuses[payment.status] || payment.status;
 }
+
+export function bookingPaymentDetails(payment) {
+  if (!payment) return null;
+  const status = payment.status || payment.paymentStatus;
+  const amountMinor = payment.amountMinor ?? Math.round(payment.amount * 100);
+  const paidMinor = payment.paidMinor ?? (["SUCCESS", "PARTIALLY_REFUNDED", "REFUNDED"].includes(status) ? amountMinor : 0);
+  const legacyTotal = payment.refundedAmount ?? (status === "REFUNDED" ? payment.amount : 0);
+  const refundedMinor = Math.min(paidMinor, Math.max(0, payment.refundedMinor ?? Math.round(legacyTotal * 100)));
+  return {
+    ...payment, status, amountMinor, paidMinor, refundedMinor,
+    remainingMinor: payment.remainingMinor ?? paidMinor - refundedMinor,
+    providerOrderId: payment.providerOrderId || payment.razorpayOrderId,
+    providerPaymentId: payment.providerPaymentId || payment.razorpayPaymentId,
+    legacyRefundId: payment.legacyRefundId || payment.razorpayRefundId,
+    legacyRefundReason: payment.legacyRefundReason || (payment.provider === "RAZORPAY" ? payment.refundReason : null),
+  };
+}

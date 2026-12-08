@@ -7,16 +7,15 @@ import { adminApi } from "../../../lib/api";
 import { SearchInput } from "../../../components/admin/devclub/search-input";
 import BookingDialog from "../../../components/admin/bookings/BookingDialog";
 import { StatusBadge } from "../../../components/admin/bookings/BookingInfo";
-import { bookingDate, bookingDay, bookingStatus, bookingStatuses, bookingTime, border, field, formatMoney, muted, paymentSummary, secondary } from "../../../components/admin/bookings/bookingDisplay";
+import { bookingDate, bookingDay, bookingPaymentDetails, bookingStatus, bookingStatuses, bookingTime, border, field, formatMoney, muted, paymentSummary, secondary } from "../../../components/admin/bookings/bookingDisplay";
 
 const defaultFilters = { search: "", status: "", from: "", to: "", page: 1 };
 const pageSize = 20;
 
 function BookingCard({ booking, onOpen }) {
-  const payment = booking.payment;
+  const payment = bookingPaymentDetails(booking.payment);
   const partial = payment?.status === "PARTIALLY_REFUNDED";
   const showAmount = !payment?.refundProcessing && (partial || payment?.status === "SUCCESS");
-  const stillPaid = partial ? Math.max(0, payment.amountMinor - (payment.refundedMinor ?? Math.round((payment.refundedAmount ?? 0) * 100))) : payment?.amountMinor;
 
   return (
     <li className="min-w-0">
@@ -44,7 +43,7 @@ function BookingCard({ booking, onOpen }) {
           <span className={`flex flex-wrap gap-x-1.5 gap-y-0.5 ${muted}`}>
             <span>{paymentSummary(payment)}</span>
             {showAmount && (
-              <span className="font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">{formatMoney(stillPaid, payment.currency)}{partial ? " still paid" : ""}</span>
+              <span className="font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">{formatMoney(payment.remainingMinor, payment.currency)}{partial ? " still paid" : ""}</span>
             )}
           </span>
           <ChevronRight size={16} aria-hidden="true" className="shrink-0 text-zinc-400 transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" />

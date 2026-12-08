@@ -8,7 +8,7 @@ import useRefundStatusRefresh from "../../../hooks/useRefundStatusRefresh";
 import { useMaintenanceStore } from "../../../store/useMaintenanceStore";
 import BookingActions from "./BookingActions";
 import BookingInfo, { StatusBadge } from "./BookingInfo";
-import { bookingStatus, border, dateTime, muted, secondary } from "./bookingDisplay";
+import { bookingPaymentDetails, bookingStatus, border, dateTime, muted, secondary } from "./bookingDisplay";
 import styles from "./bookingDialog.module.css";
 
 const tabs = ["info", "actions"];
@@ -37,7 +37,10 @@ export default function BookingDialog({ booking, open, onChanged, onRestoreFocus
     }
     try {
       const { data } = await adminApi.getBookingDetail(booking.id, { signal: controller.signal });
-      if (!controller.signal.aborted) { setDetail(data); setError(""); }
+      if (!controller.signal.aborted) {
+        setDetail({ ...data, payment: bookingPaymentDetails(data.payment) });
+        setError("");
+      }
     } catch (err) {
       if (!controller.signal.aborted && !background) setError(err.message || "Could not load booking details.");
     } finally {
@@ -127,7 +130,7 @@ export default function BookingDialog({ booking, open, onChanged, onRestoreFocus
               {detail && <BookingInfo booking={detail} />}
             </div>
             <div role="tabpanel" id={`${id}-actions`} aria-labelledby={`${id}-actions-tab`} hidden={tab !== "actions"} className={tab === "actions" ? styles.tabContent : ""}>
-              {detail && (
+              {detail?.actions && (
                 <BookingActions
                   booking={detail}
                   blocked={maintenance ? "Booking actions are paused during maintenance." : checking ? "Checking the latest booking status…" : error ? "Refresh the booking before taking action." : ""}
@@ -135,6 +138,7 @@ export default function BookingDialog({ booking, open, onChanged, onRestoreFocus
                   onCompleted={actionCompleted}
                 />
               )}
+              {detail && !detail.actions && <p className={`text-sm ${muted}`}>Booking action availability could not be loaded. Refresh the booking to check again.</p>}
             </div>
           </div>
         </Dialog.Content>
