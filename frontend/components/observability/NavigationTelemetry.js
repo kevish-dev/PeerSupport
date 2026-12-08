@@ -24,14 +24,35 @@ function startSession(now) {
   return { id, startedAt: now, lastActiveAt: now };
 }
 
-function report(properties) {
-  void fetch(`${API_BASE_URL}/telemetry/navigation`, {
+function sendNavigation(properties) {
+  return fetch(`${API_BASE_URL}/telemetry/navigation`, {
     method: "POST",
     credentials: "omit",
     keepalive: true,
     referrerPolicy: "no-referrer",
     body: JSON.stringify(properties),
+  });
+}
+
+function report(properties, context) {
+  void sendNavigation({ ...properties, ...context }).then((response) => {
+    // Frontend and API releases can overlap while the older validator is still serving requests.
+    if (response.status === 400 && context) return sendNavigation(properties);
   }).catch(() => {});
+}
+
+function entryReferrerDomain() {
+  try {
+    const referrer = new URL(document.referrer);
+    const siteHost = window.location.hostname;
+    if (["https:", "http:"].includes(referrer.protocol)
+      && /\.[a-z][a-z0-9-]*$/i.test(referrer.hostname)
+      && referrer.hostname !== siteHost && !referrer.hostname.endsWith(`.${siteHost}`)) {
+      return referrer.hostname;
+    }
+  } catch {
+    // Direct visits and unavailable referrers do not have a source domain.
+  }
 }
 
 export default function NavigationTelemetry({ pathname }) {
@@ -73,7 +94,10 @@ export default function NavigationTelemetry({ pathname }) {
       const fields = { path, sessionId: session.current.id, pageviewId: window.crypto.randomUUID() };
       visit = { fields, startedAt: performance.now(), scrollDepth: 0, contentSeen: 0 };
       measureScroll();
-      report({ event: "$pageview", ...fields });
+      report({ event: "$pageview", ...fields }, {
+        device: window.matchMedia("(max-width: 767px)").matches ? "Mobile" : "Desktop",
+        referrerDomain: entryReferrerDomain(),
+      });
     }
 
     function endVisit() {

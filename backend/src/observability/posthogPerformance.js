@@ -71,7 +71,12 @@ const navigationFields = {
   pageviewId: z.uuidv4(),
 };
 const navigationSignal = z.discriminatedUnion('event', [
-  z.strictObject({ ...navigationFields, event: z.literal('$pageview') }),
+  z.strictObject({
+    ...navigationFields,
+    event: z.literal('$pageview'),
+    device: z.enum(['Mobile', 'Desktop']).optional(),
+    referrerDomain: z.hostname().max(253).regex(/\.[a-z][a-z0-9-]*$/i).optional(),
+  }),
   z.strictObject({
     ...navigationFields, event: z.literal('$pageleave'),
     durationSeconds: z.number().min(0).max(86_400),
@@ -122,6 +127,14 @@ export const recordWebNavigation = browserTelemetry(navigationSignal, 180, (sign
   };
   if (frontend.protocol === 'https:' && apiHost === `api.${frontend.hostname}`) {
     properties.$lib_custom_api_host = `https://${apiHost}`;
+  }
+  if (signal.event === '$pageview') {
+    if (signal.device) properties.$device_type = signal.device;
+    const domain = signal.referrerDomain?.toLowerCase();
+    if (domain && domain !== frontend.hostname && !domain.endsWith(`.${frontend.hostname}`)) {
+      properties.$referring_domain = domain;
+      properties.$referrer = `https://${domain}/`;
+    }
   }
   if (signal.event === '$pageleave') {
     properties.$prev_pageview_id = signal.pageviewId;

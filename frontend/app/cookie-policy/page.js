@@ -28,7 +28,7 @@ export default function CookiePolicyPage() {
             "Essential/authentication: we use a secure, HTTP-only session cookie to keep you signed in and to authenticate your requests. Without it, you would need to log in again on every page.",
             "Preferences and drafts: while completing your mentor or mentee onboarding form, your in-progress answers are saved to your browser's local storage so you don't lose your progress if you navigate away or refresh the page. This data stays on your device and clears automatically once you submit the form.",
             "Sign-in with Google: if you choose to sign up or log in with Google, Google may set its own cookies as part of that authentication flow, governed by Google's own privacy practices.",
-            "Public-site analytics: PeerSupport counts page views, scroll depth and visit duration on public pages. The visit identifier is held in memory and does not use an analytics cookie.",
+            "Public-site analytics: PeerSupport measures page views, scroll depth and visit duration on public pages. It uses a broad device category and the referring site’s domain when available. The visit identifier is held in memory and does not use an analytics cookie.",
             "Optional session replay: your browser saves your replay preference locally. With your permission, PostHog receives a masked record of interaction with selected public pages. Replay excludes sign-in, onboarding, account, booking, payment and meeting pages.",
           ]}
         />
