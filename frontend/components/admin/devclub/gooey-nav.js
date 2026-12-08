@@ -100,7 +100,7 @@ function Segment({ gap, span, hasSeam, leftFill, rightFill, reduced, radii, spri
             marginLeft.set(gap);
     }, [gap, marginLeft, reduced]);
     const d = useTransform(marginLeft, (g) => neckPath(g, span));
-    return (<motion.li data-slot="gooey-nav-segment" className={cn("relative list-none", className)} style={{ ...style, marginLeft }} initial={false} animate={radii} transition={reduced ? { duration: 0 } : { type: "spring", ...springConfig }}>
+    return (<motion.li data-slot="gooey-nav-segment" className={cn("relative shrink-0 list-none", className)} style={{ ...style, marginLeft }} initial={false} animate={radii} transition={reduced ? { duration: 0 } : { type: "spring", ...springConfig }}>
       {hasSeam && (<svg aria-hidden="true" width={span} viewBox={`0 0 ${span} ${NECK_H}`} preserveAspectRatio="none" className="pointer-events-none absolute top-0 right-full h-full overflow-visible">
           <defs>
             <linearGradient id={gradientId} x1="0" x2="1" y1="0" y2="0">
@@ -122,7 +122,7 @@ function NavLabel({ label, href, icon, isActive, size, activeLabelColor, onSelec
         tabIndex,
         "data-slot": "gooey-nav-item",
         "data-active": isActive,
-        className: cn("relative z-10 flex cursor-pointer items-center justify-center whitespace-nowrap font-medium outline-none transition-all duration-300 ease-out select-none active:scale-95 focus-visible:ring-1 focus-visible:ring-zinc-400 dark:focus-visible:ring-white/30", SIZES[size].label, isActive
+        className: cn("relative z-10 flex cursor-pointer items-center justify-center whitespace-nowrap font-medium outline-none transition-all duration-300 ease-out select-none active:scale-95 focus-visible:ring-1 focus-visible:ring-zinc-400 dark:focus-visible:ring-white/30", SIZES[size].label, icon && label && "flex-col gap-1 px-2.5 sm:flex-row sm:gap-2 sm:px-3.5", isActive
             ? "opacity-100"
             : "text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white opacity-80 hover:opacity-100"),
         style: isActive ? { color: activeLabelColor } : undefined,
@@ -130,7 +130,7 @@ function NavLabel({ label, href, icon, isActive, size, activeLabelColor, onSelec
     };
     const content = (<>
       {icon && <span className="shrink-0">{icon}</span>}
-      {label && <span className={icon ? "sr-only" : undefined}>{label}</span>}
+      {label && <span>{label}</span>}
     </>);
     return href ? (<Link href={href} {...props}>
       {content}
@@ -229,7 +229,7 @@ export function GooeyNav({ items, value, defaultValue = 0, onChange, size = "md"
             behavior: reduced ? "auto" : "smooth",
         });
     }, [active, reduced]);
-    return (<nav ref={navRef} data-slot="gooey-nav" className={cn("inline-block min-w-0 max-w-full select-none -my-6 overflow-x-auto py-6 [scrollbar-width:none]", className)} {...props}>
+    return (<nav ref={navRef} data-slot="gooey-nav" className={cn("inline-block min-w-0 max-w-full select-none -my-6 overflow-x-auto overscroll-x-contain py-6 [scrollbar-width:none]", className)} {...props}>
       <ul onKeyDown={handleKeyDown} className="flex items-center m-0 p-0 list-none">
         {items.map((item, i) => {
             const navItem = toItem(item);
