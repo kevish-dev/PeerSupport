@@ -18,6 +18,7 @@ import { countApiResponses, startMentorOnboardingMetrics } from "./observability
 import { recordExperienceError } from "./observability/userExperienceMetrics.js";
 import { recordWebNavigation, recordWebVital } from "./observability/posthogPerformance.js";
 import { publicReplayConfig } from "./observability/posthogCapture.js";
+import { recordBrowserException } from "./observability/posthogErrorTracking.js";
 
 export const app = express();
 const httpServer = createServer(app);
@@ -38,6 +39,7 @@ app.post("/api/payouts/cashfree/webhook", webhookBody, receiveCashfreeWebhook("p
 app.post("/api/telemetry/web-vitals", express.json({ limit: "1kb" }), recordWebVital);
 app.post("/api/telemetry/navigation", express.json({ type: "text/plain", limit: "1kb" }), recordWebNavigation);
 app.get("/api/telemetry/replay-config", publicReplayConfig);
+app.post("/api/telemetry/exceptions", express.json({ type: "text/plain", limit: "4kb" }), recordBrowserException);
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(

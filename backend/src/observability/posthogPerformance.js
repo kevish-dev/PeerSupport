@@ -45,8 +45,12 @@ export function performanceDeliveryCounts() {
   return { queued: samples.length + failures.length, delivered, dropped };
 }
 
+export const browserSurface = z.enum([
+  'landing', 'discovery', 'article', 'auth', 'onboarding', 'mentor', 'mentee', 'checkout', 'meeting', 'admin', 'other',
+]);
+
 const vitalSignal = z.strictObject({
-  surface: z.enum(['landing', 'discovery', 'article', 'auth', 'onboarding', 'mentor', 'mentee', 'checkout', 'meeting', 'admin', 'other']),
+  surface: browserSurface,
   device: z.enum(['mobile', 'desktop']),
   metric: z.enum(['LCP', 'INP', 'CLS', 'FCP', 'TTFB']),
   value: z.number().min(0).max(300_000),
@@ -85,7 +89,7 @@ const navigationSignal = z.discriminatedUnion('event', [
   }),
 ]);
 
-function browserTelemetry(schema, eventsPerMinute, record) {
+export function browserTelemetry(schema, eventsPerMinute, record) {
   let windowStart = 0;
   let received = 0;
   return (req, res) => {

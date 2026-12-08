@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { metric } from './prometheusText.js';
 import { queueApiError, startSystemErrorLogDelivery, systemErrorLogCounts } from './systemErrorLogs.js';
 import { isPostHogPerformanceEnabled, performanceDeliveryCounts, queuePerformanceEvent } from './posthogPerformance.js';
+import { queueApiException } from './posthogErrorTracking.js';
 
 const restMethods = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']);
 const routeGroups = new Set([
@@ -62,6 +63,7 @@ export function observeSystemApiRequest(req, res, metricsEnabled) {
   const path = req.path.replace(/\/+$/, '').toLowerCase() || '/';
   if (req.method === 'HEAD' || path === '/health' || path === '/ready') return;
   if (path === '/telemetry/web-vitals' || path === '/telemetry/navigation' || path === '/telemetry/replay-config'
+    || path === '/telemetry/exceptions'
     || /^\/(?:mentor|mentee)-profile\/(?:diagnostics|onboarding-events)$/.test(path)) return;
   const started = performance.now();
   const method = restMethods.has(req.method) ? req.method : 'OTHER';
@@ -76,6 +78,9 @@ export function observeSystemApiRequest(req, res, metricsEnabled) {
     if (postHog && (status >= 500 || Math.random() < 0.1)) {
       const role = req.user?.role;
       const audience = role === 'MENTOR' || role === 'MENTEE' ? role.toLowerCase() : role ? 'staff' : 'public';
+      if (status >= 500 && category !== 'maintenance') {
+        queueApiException(res, { method, route, status, audience, category, request_id: requestId });
+      }
       queuePerformanceEvent('platform_api_request', {
         method, route, status, audience, duration_ms: Math.round(durationSeconds * 1000),
         sample_rate: status >= 500 ? 1 : 0.1,

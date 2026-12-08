@@ -2,6 +2,7 @@ import { performance } from 'node:perf_hooks';
 import { z } from 'zod';
 import { metric } from './prometheusText.js';
 import { isPostHogPerformanceEnabled, queuePerformanceEvent } from './posthogPerformance.js';
+import { rememberApiException } from './posthogErrorTracking.js';
 
 const mentorAreas = [
   'account', 'profile', 'profile_uploads', 'dashboard', 'analytics', 'mentee_records', 'services',
@@ -127,6 +128,7 @@ const experiences = new Map([
 ]);
 
 export function recordExperienceError(res, error) {
+  rememberApiException(res, error);
   if (databaseErrors.has(error?.name)) res.locals.experienceErrorType = 'database_error';
   else if (error?.name === 'MulterError' && error.code === 'LIMIT_FILE_SIZE') res.locals.experienceErrorType = 'payload_too_large';
   else if (error?.type === 'entity.parse.failed') res.locals.experienceErrorType = 'invalid_request';
