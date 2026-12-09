@@ -28,7 +28,7 @@ export default function GuideArticle({ guide, answer, related, children }) {
         mainEntityOfPage: absoluteUrl(guide.path),
         inLanguage: "en-IN",
       }} />
-      <article className="space-y-8 leading-7 text-gray-700">
+      <article data-replay-public-copy="" className="space-y-8 leading-7 text-gray-700">
         <header className="space-y-3">
           <h1 className="text-3xl font-extrabold tracking-tight text-gray-900 sm:text-4xl">{guide.title}</h1>
           <p>{answer}</p>

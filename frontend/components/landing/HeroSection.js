@@ -95,7 +95,7 @@ export default function HeroSection() {
       style={{ backgroundColor: BRAND_BG }}
     >
       {/* ── HEADER ───────────────────────────────────────── */}
-      <header
+      <header data-replay-public-copy=""
         className="relative z-50 w-full border-b border-black px-4 py-3.5 sm:px-6 lg:px-10"
         style={{ backgroundColor: BRAND_BG }}
       >
@@ -129,7 +129,7 @@ export default function HeroSection() {
           </nav>
 
           {/* Desktop Auth */}
-          <div className="hidden md:flex shrink-0 items-center justify-end gap-3">
+          <div data-replay-private="" className="hidden md:flex shrink-0 items-center justify-end gap-3">
             <HeaderAuthButton />
           </div>
 
@@ -162,7 +162,7 @@ export default function HeroSection() {
                 </Link>
               ))}
             </nav>
-            <div className="pt-3" onClick={() => setMobileMenuOpen(false)}>
+            <div data-replay-private="" className="pt-3" onClick={() => setMobileMenuOpen(false)}>
               <HeaderAuthButton />
             </div>
           </div>
@@ -173,7 +173,7 @@ export default function HeroSection() {
       <div className="mx-auto flex w-full flex-1 items-center px-4 py-10 sm:px-6 sm:py-14 lg:px-30">
         <div className="grid w-full items-center gap-10 lg:grid-cols-2 lg:gap-6">
           {/* Left — copy */}
-          <div className="flex flex-col items-start">
+          <div data-replay-public-copy="" className="flex flex-col items-start">
             {/* Badge */}
             <HighlightPill
               text="MBA Mentorship Platform"

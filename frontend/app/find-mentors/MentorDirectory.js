@@ -350,7 +350,7 @@ export default function MentorDirectory({ initialResults, initialSearch, initial
 
       {/* ── Hero ── */}
       <section className="bg-[#4F46E5] py-10 sm:py-14 text-center text-white px-4">
-        <h1 className="text-2xl xs:text-3xl sm:text-4xl md:text-5xl font-black tracking-tight break-words">
+        <h1 data-replay-public-copy="" className="text-2xl xs:text-3xl sm:text-4xl md:text-5xl font-black tracking-tight break-words">
           Find Your Perfect Mentor 🎯
         </h1>
         <p className="mt-2 sm:mt-3 text-xs xs:text-sm sm:text-base font-medium text-indigo-200">

@@ -68,7 +68,7 @@ function ServiceCard({ service }) {
 
 export default function CuratedServicesSection() {
   return (
-    <section id="services" className="relative w-full scroll-mt-24 overflow-hidden bg-white">
+    <section data-replay-public-copy="" id="services" className="relative w-full scroll-mt-24 overflow-hidden bg-white">
       <div className="relative px-4 py-12 sm:px-6 sm:py-20 lg:px-10">
         {/* Decorative diamond — top right */}
         <div

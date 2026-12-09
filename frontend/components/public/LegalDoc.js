@@ -1,6 +1,6 @@
 export function LegalSection({ title, children, first = false }) {
   return (
-    <section className={first ? "" : "mt-8 sm:mt-10"}>
+    <section data-replay-public-copy="" className={first ? "" : "mt-8 sm:mt-10"}>
       {title && (
         <h2 className="text-base sm:text-lg font-bold text-gray-900">{title}</h2>
       )}

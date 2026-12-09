@@ -4,6 +4,7 @@ import { useLayoutEffect, useRef } from "react";
 import { API_BASE_URL } from "../../lib/apiBaseUrl";
 import { SITE_URL } from "../../lib/seo";
 import { classifyJourney } from "./journeyCoverage.mjs";
+import { maskReplayText } from "./maskReplayText.mjs";
 import { configureJourneyReplay } from "./journeyTelemetry";
 import JourneyReplayConsent from "./JourneyReplayConsent";
 import { readReplayPermission, REPLAY_PREFERENCE_EVENT, REPLAY_PREFERENCE_KEY } from "./replayPreference";
@@ -17,10 +18,11 @@ function currentJourney(role) {
   return classifyJourney(pathname, role);
 }
 
-function recordingOptions(privatePage, safeUrl) {
+function recordingOptions(privatePage, safeUrl, mayShowPublicCopy) {
   return {
     maskAllInputs: true,
     maskTextSelector: "*",
+    maskTextFn: privatePage ? null : (text, element) => maskReplayText(text, mayShowPublicCopy() ? element : undefined),
     blockSelector: "form, iframe, video, audio, canvas, object, embed, [contenteditable], [data-replay-private]"
       + (privatePage ? ", img, picture, svg, table" : ""),
     ...(privatePage ? { maskAllElementAttributes: true } : {
@@ -87,7 +89,7 @@ export default function JourneySessionReplay({ pathname, role }) {
 
     const eligible = () => {
       const journey = window.location.pathname === pathname && currentJourney(role);
-      return journey?.replay && readReplayPermission(journey.replay) ? journey : null;
+      return journey?.replay && readReplayPermission() ? journey : null;
     };
 
     const stop = () => {
@@ -144,7 +146,8 @@ export default function JourneySessionReplay({ pathname, role }) {
         const safeUrl = new URL(journey.replayPath, SITE_URL).href;
         recorder.current.set_config({
           get_current_url: () => safeUrl,
-          session_recording: recordingOptions(journey.replay === "on_error" || journey.strictMasking, safeUrl),
+          session_recording: recordingOptions(journey.replay === "on_error" || journey.strictMasking,
+            safeUrl, () => Boolean(eligible())),
         });
         configured = true;
         if (journey.replay === "public") start(false);

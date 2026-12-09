@@ -31,7 +31,7 @@ const steps = [
 
 export default function ProblemsSolutionsSection() {
   return (
-    <section id="how-it-works" aria-labelledby="preparation-heading" className="scroll-mt-24 bg-[#FDF5F3] px-4 py-12 sm:px-6 sm:py-20">
+    <section data-replay-public-copy="" id="how-it-works" aria-labelledby="preparation-heading" className="scroll-mt-24 bg-[#FDF5F3] px-4 py-12 sm:px-6 sm:py-20">
       <div className="mx-auto max-w-6xl">
         <h2 id="preparation-heading" className="text-center text-3xl font-extrabold tracking-tight text-[#0d0d0f] sm:text-4xl">
           Prepare for CAT and MBA admissions

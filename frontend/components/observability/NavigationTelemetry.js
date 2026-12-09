@@ -55,6 +55,12 @@ function entryReferrerDomain() {
   }
 }
 
+function currentUtmSource() {
+  const [source, duplicate] = new URLSearchParams(window.location.search).getAll("utm_source");
+  const label = source?.trim().toLowerCase();
+  if (duplicate === undefined && label && /^[a-z0-9][a-z0-9._-]{0,63}$/.test(label)) return label;
+}
+
 export default function NavigationTelemetry({ pathname }) {
   const session = useRef(null);
 
@@ -97,6 +103,7 @@ export default function NavigationTelemetry({ pathname }) {
       report({ event: "$pageview", ...fields }, {
         device: window.matchMedia("(max-width: 767px)").matches ? "Mobile" : "Desktop",
         referrerDomain: entryReferrerDomain(),
+        utmSource: currentUtmSource(),
       });
     }
 

@@ -1,6 +1,6 @@
 const publicPages = new Set([
   "/", "/about", "/cat-mentorship", "/mba-mock-interviews", "/find-mentors", "/faq",
-  "/resources", "/cat-mock-analysis", "/student-stories",
+  "/resources", "/cat-mock-analysis", "/student-stories", "/privacy-policy", "/terms-of-service", "/refund-policy",
 ]);
 
 const mentorPages = new Map([

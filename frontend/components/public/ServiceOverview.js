@@ -31,18 +31,18 @@ export default async function ServiceOverview({ path, title, description, topic,
         })) }),
       }} />
       <div className="space-y-8">
-        <Link href={directory} className="inline-flex rounded-lg bg-[#5061E4] px-5 py-2.5 font-semibold text-white hover:bg-[#4453cc]">
+        <Link data-replay-public-copy="" href={directory} className="inline-flex rounded-lg bg-[#5061E4] px-5 py-2.5 font-semibold text-white hover:bg-[#4453cc]">
           {topic === "interviews" ? "Find mock interview mentors" : "Find CAT mentors"}
         </Link>
         {sections.map(({ heading, body, bullets }) => (
-          <section key={heading}>
+          <section data-replay-public-copy="" key={heading}>
             <h2 className="text-xl font-bold text-gray-900">{heading}</h2>
             {body && <p className="mt-3 leading-7 text-gray-700">{body}</p>}
             {bullets && <ul className="mt-3 list-disc space-y-2 pl-5 leading-7 text-gray-700">{bullets.map((item) => <li key={item}>{item}</li>)}</ul>}
           </section>
         ))}
         <section>
-          <h2 className="text-xl font-bold text-gray-900">Session prices and duration</h2>
+          <h2 data-replay-public-copy="" className="text-xl font-bold text-gray-900">Session prices and duration</h2>
           <p className="mt-3 leading-7 text-gray-700">Mentors set their own rates and session lengths. Check their profile for the current price and choose a slot before paying.</p>
           {offers.length > 0 ? (
             <ul className="mt-4 grid gap-3 sm:grid-cols-2">
@@ -61,7 +61,7 @@ export default async function ServiceOverview({ path, title, description, topic,
             <Link href={directory} className="font-semibold text-indigo-700 hover:underline">Browse the mentor directory.</Link>
           </p>}
         </section>
-        <section aria-labelledby="session-questions">
+        <section data-replay-public-copy="" aria-labelledby="session-questions">
           <h2 id="session-questions" className="text-xl font-bold text-gray-900">Frequently asked questions</h2>
           <dl className="mt-3 space-y-4">
             {questions.map(([question, answer]) => (
@@ -77,7 +77,7 @@ export default async function ServiceOverview({ path, title, description, topic,
             <Link href="/refund-policy" className="font-semibold text-indigo-700 hover:underline">Read the refund policy</Link>
           </p>
         </section>
-        <aside className="rounded-xl bg-indigo-50 p-5" aria-label="Related resources">
+        <aside data-replay-public-copy="" className="rounded-xl bg-indigo-50 p-5" aria-label="Related resources">
           <ul className="space-y-2">
             {related.map(({ label, href }) => (
               <li key={href}><Link href={href} className="font-semibold text-indigo-700 hover:underline">{label}</Link></li>

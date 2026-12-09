@@ -66,7 +66,7 @@ export default function FooterSection() {
         className="h-1.5 w-full bg-linear-to-r from-[#F59E0B] via-[#FFB800] to-[#5061E4]"
         aria-hidden
       />
-      <footer className="bg-[#2d2d2d] text-white">
+      <footer data-replay-public-copy="" className="bg-[#2d2d2d] text-white">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 pt-12 sm:pt-16 pb-10 sm:pb-12 lg:px-10">
           <div className="grid gap-10 sm:gap-12 lg:grid-cols-2 lg:gap-16 xl:gap-24">
             <div>

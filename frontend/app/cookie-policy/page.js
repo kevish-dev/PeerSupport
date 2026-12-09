@@ -29,7 +29,7 @@ export default function CookiePolicyPage() {
             "Preferences and drafts: while completing your mentor or mentee onboarding form, your in-progress answers are saved to your browser's local storage so you don't lose your progress if you navigate away or refresh the page. This data stays on your device and clears automatically once you submit the form.",
             "Sign-in with Google: if you choose to sign up or log in with Google, Google may set its own cookies as part of that authentication flow, governed by Google's own privacy practices.",
             "Public-site analytics: PeerSupport measures page views, scroll depth and visit duration on public pages. It uses a broad device category and the referring site’s domain when available. The visit identifier is held in memory and does not use an analytics cookie.",
-            "Optional session replay: your browser saves your replay preference locally. With your permission, PostHog receives masked recordings on selected public pages and short recordings after errors on selected onboarding and account screens. Sign-in, payment returns and live meetings use event diagnostics. You can withdraw replay permission in your browser settings below.",
+            "Optional session replay: your browser saves your replay preference locally. With your permission, PostHog receives recordings with readable site content on selected public pages and short, masked recordings after errors on selected onboarding and account screens. Form entries stay hidden. Sign-in, payment returns and live meetings use event diagnostics. You can withdraw replay permission below.",
           ]}
         />
         <p>We do not currently use third-party advertising or cross-site tracking cookies.</p>

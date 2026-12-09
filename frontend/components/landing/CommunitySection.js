@@ -117,7 +117,7 @@ export default function CommunitySection() {
       <BackgroundDecor />
 
       <div className="relative mx-auto grid max-w-6xl gap-8 sm:gap-12 lg:grid-cols-2 lg:items-center lg:gap-16">
-        <div className="max-w-xl lg:max-w-none min-w-0">
+        <div data-replay-public-copy="" className="max-w-xl lg:max-w-none min-w-0">
           <HighlightPill text="Peer Support Community" variant="secondary" icon={<Users size={16} />} />
 
           <h2 className="mt-4 sm:mt-6 text-2xl xs:text-3xl sm:text-4xl lg:text-[2.65rem] font-extrabold leading-[1.2] tracking-[-0.03em] text-white break-words">

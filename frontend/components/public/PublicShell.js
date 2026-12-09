@@ -23,7 +23,7 @@ export default function PublicShell({ children, title, description, wide = false
 
   return (
     <div className="flex min-h-screen flex-col bg-white">
-      <header className="sticky top-0 z-40 border-b border-gray-100 bg-white/85 backdrop-blur-md">
+      <header data-replay-public-copy="" className="sticky top-0 z-40 border-b border-gray-100 bg-white/85 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
           <Link href="/" className="text-base font-extrabold tracking-tight text-gray-900">
             Peer<span className="text-[#5061E4]">Support</span>
@@ -88,7 +88,7 @@ export default function PublicShell({ children, title, description, wide = false
 
       <main className="flex-1">
         {(title || description) && (
-          <div className="border-b border-gray-100">
+          <div data-replay-public-copy="" className="border-b border-gray-100">
             <div
               className={cx(
                 "mx-auto px-4 py-10 sm:px-6 sm:py-14",
@@ -114,7 +114,7 @@ export default function PublicShell({ children, title, description, wide = false
         </div>
       </main>
 
-      <footer className="border-t border-gray-100 bg-gray-50/60">
+      <footer data-replay-public-copy="" className="border-t border-gray-100 bg-gray-50/60">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-4 py-6 text-xs text-gray-500 sm:flex-row sm:px-6">
           <span>© {new Date().getFullYear()} PeerSupport. All rights reserved.</span>
           <div className="flex flex-wrap justify-center gap-x-4 gap-y-2">

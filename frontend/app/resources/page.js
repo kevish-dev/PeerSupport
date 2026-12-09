@@ -23,7 +23,7 @@ export default async function ResourcesPage() {
   return (
     <PublicShell wide title="CAT and MBA Preparation Resources"
       description="Study guidance, interview practice and admissions resources for MBA applicants.">
-      <section aria-labelledby="featured-guides" className="mb-10">
+      <section data-replay-public-copy="" aria-labelledby="featured-guides" className="mb-10">
         <h2 id="featured-guides" className="text-xl font-bold text-gray-900">Preparation guides</h2>
         <ul className="mt-4 grid gap-4 sm:grid-cols-2">
           {[...Object.values(editorialGuides), ...publishedCollections].map(({ path, title, description }) => (

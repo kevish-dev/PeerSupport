@@ -10,7 +10,7 @@ export const metadata = pageMetadata({ path: "/about", title, description });
 export default function AboutPage() {
   return (
     <PublicShell title={title} description={description}>
-      <div className="space-y-7 leading-7 text-gray-700">
+      <div data-replay-public-copy="" className="space-y-7 leading-7 text-gray-700">
         <section>
           <h2 className="text-xl font-bold text-gray-900">What PeerSupport offers</h2>
           <ul className="mt-3 list-disc space-y-2 pl-5">
