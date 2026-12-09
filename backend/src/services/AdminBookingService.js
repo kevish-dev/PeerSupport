@@ -144,7 +144,7 @@ class AdminBookingService {
             payoutAllocations: {
               where: { payout: { status: { in: ['REQUESTED', 'APPROVED', 'PROCESSING'] } } },
               take: 1,
-              select: { id: true },
+              select: { payoutId: true },
             },
           },
         },

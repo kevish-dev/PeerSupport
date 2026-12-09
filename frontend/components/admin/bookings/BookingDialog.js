@@ -42,7 +42,9 @@ export default function BookingDialog({ booking, open, onChanged, onRestoreFocus
         setError("");
       }
     } catch (err) {
-      if (!controller.signal.aborted && !background) setError(err.message || "Could not load booking details.");
+      if (!controller.signal.aborted && !background) {
+        setError(err.status === 404 ? "This booking could not be found." : "Could not load booking details. Please try again.");
+      }
     } finally {
       if (!controller.signal.aborted) setChecking(false);
     }

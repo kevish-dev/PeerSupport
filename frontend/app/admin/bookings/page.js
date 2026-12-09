@@ -5,11 +5,12 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { ArrowRight, CalendarDays, ChevronLeft, ChevronRight, Clock3 } from "lucide-react";
 import { adminApi } from "../../../lib/api";
 import { SearchInput } from "../../../components/admin/devclub/search-input";
+import DashboardDateFilter, { dateKey } from "../../../components/admin/DashboardDateFilter";
 import BookingDialog from "../../../components/admin/bookings/BookingDialog";
 import { StatusBadge } from "../../../components/admin/bookings/BookingInfo";
 import { bookingDate, bookingDay, bookingPaymentDetails, bookingStatus, bookingStatuses, bookingTime, border, field, formatMoney, muted, paymentSummary, secondary } from "../../../components/admin/bookings/bookingDisplay";
 
-const defaultFilters = { search: "", status: "", from: "", to: "", page: 1 };
+const defaultFilters = { search: "", status: "", range: null, page: 1 };
 const pageSize = 20;
 
 function BookingCard({ booking, onOpen }) {
@@ -62,7 +63,6 @@ export default function AdminBookingsPage() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const trigger = useRef(null);
   const heading = useRef(null);
-  const invalidDates = filters.from && filters.to && filters.from > filters.to;
 
   function setFilter(key, value) {
     setFilters((current) => current[key] === value ? current : { ...current, [key]: value, page: 1 });
@@ -74,12 +74,12 @@ export default function AdminBookingsPage() {
   }, [search]);
 
   useEffect(() => {
-    if (invalidDates) return;
     const controller = new AbortController();
+    const { range } = filters;
     adminApi.listBookings({
       page: filters.page, limit: pageSize, status: filters.status, search: filters.search, sort: "schedule",
-      from: filters.from ? `${filters.from}T00:00:00+05:30` : undefined,
-      to: filters.to ? `${filters.to}T23:59:59.999+05:30` : undefined,
+      from: range ? `${dateKey(range.start)}T00:00:00+05:30` : undefined,
+      to: range ? `${dateKey(range.end)}T23:59:59.999+05:30` : undefined,
       signal: controller.signal,
     }).then(({ data }) => {
       if (controller.signal.aborted) return;
@@ -93,11 +93,11 @@ export default function AdminBookingsPage() {
       if (!controller.signal.aborted) setResult({ filters, revision, error: error.message || "Could not load bookings." });
     });
     return () => controller.abort();
-  }, [filters, invalidDates, revision]);
+  }, [filters, revision]);
 
   const active = result?.filters === filters ? result : null;
   const pagination = active?.data?.pagination;
-  const loading = !invalidDates && active?.revision !== revision;
+  const loading = active?.revision !== revision;
   const groups = new Map();
   for (const booking of active?.data?.bookings ?? []) {
     const day = bookingDay.format(new Date(booking.startTime));
@@ -122,8 +122,8 @@ export default function AdminBookingsPage() {
           <h1 ref={heading} tabIndex={-1} className="text-3xl font-semibold tracking-tight sm:text-4xl">Bookings</h1>
           <p className={`text-xs ${muted}`}>{pagination ? `${pagination.total.toLocaleString("en-IN")} ${pagination.total === 1 ? "booking" : "bookings"} · IST` : "Times shown in IST"}</p>
         </header>
-        <section aria-label="Booking filters" className="grid grid-cols-2 items-end gap-3 sm:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))]">
-          <div className="col-span-2 sm:col-span-1">
+        <section aria-label="Booking filters" className="grid items-end gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1.25fr)]">
+          <div className="min-w-0">
             <SearchInput
               label="Search bookings" placeholder="Search booking ID, mentor or mentee" value={search}
               onChange={setSearch} onSubmit={(value) => setFilter("search", value.trim())}
@@ -131,30 +131,25 @@ export default function AdminBookingsPage() {
               busy={loading && Boolean(filters.search)}
             />
           </div>
-          <label className="col-span-2 min-w-0 sm:col-span-1">
+          <label className="min-w-0">
             <span className="mb-1 block text-xs font-medium">Booking status</span>
             <select aria-label="Booking status" className={field} value={filters.status} onChange={(event) => setFilter("status", event.target.value)}>
               <option value="">All statuses</option>
               {Object.entries(bookingStatuses).map(([status, label]) => <option key={status} value={status}>{label}</option>)}
             </select>
           </label>
-          <label className="min-w-0">
-            <span className="mb-1 block text-xs font-medium">Sessions from</span>
-            <input aria-label="Sessions from" type="date" className={field} value={filters.from} max={filters.to || undefined} onChange={(event) => setFilter("from", event.target.value)} />
-          </label>
-          <label className="min-w-0">
-            <span className="mb-1 block text-xs font-medium">Sessions to</span>
-            <input aria-label="Sessions to" type="date" className={field} value={filters.to} min={filters.from || undefined} onChange={(event) => setFilter("to", event.target.value)} />
-          </label>
+          <div className="min-w-0">
+            <span className="mb-1 block text-xs font-medium">Session dates</span>
+            <DashboardDateFilter range={filters.range} onChange={(range) => setFilter("range", range)} compact allowFutureDates emptyLabel="All dates" />
+          </div>
         </section>
-        {(search || filters.status || filters.from || filters.to) && (
+        {(search || filters.status || filters.range) && (
           <button type="button" className="rounded text-xs font-semibold text-indigo-700 hover:underline focus-visible:outline-2 focus-visible:outline-indigo-500 dark:text-indigo-300" onClick={() => { setSearch(""); setFilters(defaultFilters); }}>
             Clear filters
           </button>
         )}
 
         <section aria-label="Booking schedule" aria-busy={loading} className="space-y-6">
-          {invalidDates && <p role="alert" className="text-sm text-rose-700 dark:text-rose-300">The end date must be on or after the start date.</p>}
           {loading && !pagination && <p role="status" className={`text-sm ${muted}`}>Loading bookings…</p>}
           {active?.error && (
             <div role="alert" className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4 ${border}`}>

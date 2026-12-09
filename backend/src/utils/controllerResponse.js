@@ -17,14 +17,20 @@ export const getErrorMessage = (error, fallback = 'Internal server error') => {
 
 export const sendControllerError = (res, error, options = {}) => {
   recordExperienceError(res, error);
+  const status = getErrorStatusCode(error);
   const {
     fallback,
     extras = () => ({}),
+    exposeServerError = true,
   } = options;
+  const hideMessage = !exposeServerError && status >= 500;
+  if (hideMessage) {
+    console.error('[Controller] Request failed', { requestId: res.getHeader('X-Request-Id'), error });
+  }
 
-  return res.status(getErrorStatusCode(error)).json({
+  return res.status(status).json({
     success: false,
-    message: getErrorMessage(error, fallback),
+    message: hideMessage ? fallback ?? 'Internal server error' : getErrorMessage(error, fallback),
     ...extras(error),
   });
 };

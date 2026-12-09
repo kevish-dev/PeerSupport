@@ -31,13 +31,13 @@ export function rollingRange(days) {
 const presets = quickRanges.filter(({ days }) => days !== null)
   .map(({ label, days }) => ({ label, range: () => rollingRange(days) }));
 
-export default function DashboardDateFilter({ range, onChange }) {
+export default function DashboardDateFilter({ range, onChange, compact = false, allowFutureDates = false, emptyLabel = "Lifetime" }) {
   const [open, setOpen] = useState(false);
   const root = useRef(null);
   const trigger = useRef(null);
   const panel = useRef(null);
   const panelId = useId();
-  const rangeLabel = range ? displayDate.formatRange(range.start, range.end) : "Lifetime";
+  const rangeLabel = range ? displayDate.formatRange(range.start, range.end) : emptyLabel;
   const close = () => {
     setOpen(false);
     trigger.current?.focus();
@@ -55,7 +55,7 @@ export default function DashboardDateFilter({ range, onChange }) {
 
   return (
     <div ref={root} className="relative flex flex-wrap items-center gap-2">
-      <div role="group" aria-label="Quick date ranges" className="flex flex-wrap items-center rounded-lg border border-zinc-200 bg-white p-0.5 dark:border-zinc-800 dark:bg-zinc-900">
+      {!compact && <div role="group" aria-label="Quick date ranges" className="flex flex-wrap items-center rounded-lg border border-zinc-200 bg-white p-0.5 dark:border-zinc-800 dark:bg-zinc-900">
         {quickRanges.map(({ label, days }) => {
           const preset = days === null ? null : rollingRange(days);
           const active = range && preset
@@ -73,7 +73,7 @@ export default function DashboardDateFilter({ range, onChange }) {
             </button>
           );
         })}
-      </div>
+      </div>}
       <button
         ref={trigger}
         type="button"
@@ -82,11 +82,11 @@ export default function DashboardDateFilter({ range, onChange }) {
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
         onClick={() => setOpen(!open)}
-        className={`${buttonClass} gap-2 border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900`}
+        className={`${buttonClass} gap-2 border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900 ${compact ? "min-h-10 w-full justify-start text-sm" : ""}`}
       >
-        <CalendarDays size={15} aria-hidden="true" />
-        <span>{rangeLabel}</span>
-        <ChevronDown size={13} aria-hidden="true" />
+        <CalendarDays size={15} className="shrink-0" aria-hidden="true" />
+        <span className="truncate">{rangeLabel}</span>
+        <ChevronDown size={13} className={compact ? "ml-auto shrink-0" : undefined} aria-hidden="true" />
       </button>
       {open && (
         <div
@@ -95,7 +95,7 @@ export default function DashboardDateFilter({ range, onChange }) {
           role="dialog"
           aria-label="Choose a date range"
           tabIndex={-1}
-          className="absolute left-0 top-full z-30 mt-2 max-h-[65dvh] w-[min(26rem,calc(100vw-2rem))] overflow-y-auto rounded-2xl outline-none sm:right-0 sm:left-auto"
+          className="absolute left-0 top-full z-[55] mt-2 max-h-[65dvh] w-[min(26rem,calc(100vw-2rem))] overflow-y-auto rounded-2xl outline-none sm:right-0 sm:left-auto"
           onKeyDown={(event) => {
             if (event.key === "Escape") { event.stopPropagation(); close(); }
           }}
@@ -103,7 +103,7 @@ export default function DashboardDateFilter({ range, onChange }) {
           <DateRangePicker
             value={range}
             presets={presets}
-            maxDate={todayInIndia()}
+            maxDate={allowFutureDates ? undefined : todayInIndia()}
             months={1}
             locale="en-IN"
             weekStartsOn={1}
@@ -111,6 +111,11 @@ export default function DashboardDateFilter({ range, onChange }) {
             onApply={(next) => { onChange(next); close(); }}
             onCancel={close}
           />
+          {compact && range && (
+            <button type="button" className={`${buttonClass} mt-2 w-full border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900`} onClick={() => { onChange(null); close(); }}>
+              Clear date range
+            </button>
+          )}
         </div>
       )}
     </div>

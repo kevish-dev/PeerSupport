@@ -102,7 +102,10 @@ class AdminController {
   }
 
   getBookingDetail(req, res) {
-    return respondJson(res, { action: () => adminBookingService.getBookingDetail(req.params.bookingId) });
+    return respondJson(res, {
+      action: () => adminBookingService.getBookingDetail(req.params.bookingId),
+      error: { fallback: 'Could not load booking details. Please try again.', exposeServerError: false },
+    });
   }
 
   overrideBookingStatus(req, res) {
