@@ -119,17 +119,5 @@ export function generateSessionIcs({
 
   lines.push('END:VEVENT', 'END:VCALENDAR');
 
-  return lines.map(foldLine).join('\r\n');
-}
-
-/**
- * Wrap an invite as a Nodemailer attachment.
- * `method=REQUEST` is what makes Gmail/Outlook show Accept/Decline buttons.
- */
-export function icsAttachment(icsContent, filename = 'session.ics', method = 'REQUEST') {
-  return {
-    filename,
-    content: icsContent,
-    contentType: `text/calendar; charset=utf-8; method=${method}`,
-  };
+  return lines.map(foldLine).join('\r\n') + '\r\n';
 }

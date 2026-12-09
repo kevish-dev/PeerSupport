@@ -5,6 +5,7 @@ import {
   mentorRejectedEmail,
   bookingConfirmedMenteeEmail,
   newBookingMentorEmail,
+  bookingRescheduledEmail,
   bookingCancelledEmail,
   sessionCompletedMenteeEmail,
   sessionCompletedMentorEmail,
@@ -14,7 +15,29 @@ import {
   refundUpdateEmail,
 } from '../emails/templates.js';
 import { generateInvoiceBuffer } from '../utils/invoiceGenerator.js';
-import { generateSessionIcs, icsAttachment } from '../utils/icsGenerator.js';
+import { generateSessionIcs } from '../utils/icsGenerator.js';
+
+function bookingCalendarEvent({
+  bookingId, inviteBookingId = bookingId, sequence = 0,
+  serviceName, startTime, endTime, meetingLink, recipientName, recipientEmail, counterpartName,
+}) {
+  const counterpart = counterpartName || 'your session partner';
+  const location = meetingLink && new URL(meetingLink, process.env.FRONTEND_URL || 'http://localhost:3000').href;
+  return {
+    method: 'REQUEST',
+    filename: 'peersupport-session.ics',
+    content: generateSessionIcs({
+      uid: `booking-${inviteBookingId}@peersupport`,
+      sequence,
+      startTime,
+      endTime,
+      title: `${serviceName || 'Mentoring Session'} with ${counterpart}`,
+      description: `PeerSupport mentoring session with ${counterpart}.\nBooking ID: ${bookingId}`,
+      location,
+      attendees: [{ name: recipientName, email: recipientEmail }],
+    }),
+  };
+}
 
 class EmailService {
   async _send(event, participants, db) {
@@ -79,19 +102,12 @@ class EmailService {
       bookingId,
     });
 
-    const invite = generateSessionIcs({
-      uid: `booking-${bookingId}@peersupport`,
-      startTime,
-      endTime,
-      title: `${serviceName || 'Mentoring Session'} with ${mentorName || 'your mentor'}`,
-      description: `PeerSupport mentoring session with ${mentorName || 'your mentor'}.\nBooking ID: ${bookingId}`,
-      location: meetingLink,
-      attendees: [{ name: menteeName, email: menteeEmail }],
-    });
-
     return this._send('BOOKING_CONFIRMED', [[menteeEmail, {
       ...template,
-      attachments: [icsAttachment(invite, 'peersupport-session.ics')],
+      icalEvent: bookingCalendarEvent({
+        bookingId, startTime, endTime, serviceName, meetingLink,
+        recipientName: menteeName, recipientEmail: menteeEmail, counterpartName: mentorName || 'your mentor',
+      }),
     }]], db);
   }
 
@@ -123,20 +139,33 @@ class EmailService {
       bookingId,
     });
 
-    const invite = generateSessionIcs({
-      uid: `booking-${bookingId}@peersupport`,
-      startTime,
-      endTime,
-      title: `${serviceName || 'Mentoring Session'} with ${menteeName || 'your mentee'}`,
-      description: `PeerSupport mentoring session with ${menteeName || 'your mentee'}.\nBooking ID: ${bookingId}`,
-      location: meetingLink,
-      attendees: [{ name: mentorName, email: mentorEmail }],
-    });
-
     return this._send('NEW_BOOKING_MENTOR', [[mentorEmail, {
       ...template,
-      attachments: [icsAttachment(invite, 'peersupport-session.ics')],
+      icalEvent: bookingCalendarEvent({
+        bookingId, startTime, endTime, serviceName, meetingLink,
+        recipientName: mentorName, recipientEmail: mentorEmail, counterpartName: menteeName || 'your mentee',
+      }),
     }]], db);
+  }
+
+  async sendBookingRescheduledEmails({ mentee, mentor, ...session }, db) {
+    const participants = [
+      { recipient: mentee, counterpart: mentor, role: 'MENTEE' },
+      { recipient: mentor, counterpart: mentee, role: 'MENTOR' },
+    ];
+    return this._send('BOOKING_RESCHEDULED', participants.map(({ recipient, counterpart, role }) => {
+      const details = {
+        ...session,
+        recipientName: recipient.name,
+        recipientEmail: recipient.email,
+        recipientRole: role,
+        counterpartName: counterpart.name,
+      };
+      return [recipient.email, {
+        ...bookingRescheduledEmail(details),
+        icalEvent: bookingCalendarEvent(details),
+      }];
+    }), db);
   }
 
   // ─── Booking Cancelled ──────────────────────────────────────────────────

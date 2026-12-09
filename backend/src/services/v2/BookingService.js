@@ -19,6 +19,7 @@ import { istToUtc, utcToIst, utcToIstDateString } from '../../utils/timezoneUtil
 import { emitSlotUpdate } from '../../config/socket.js';
 import { beginCashfreeCheckout } from '../cashfree/checkout.js';
 import cancellationService from '../CancellationService.js';
+import emailService from '../EmailService.js';
 import { assertCheckoutAvailable } from '../MaintenanceService.js';
 import slotQueryService from './SlotQueryService.js';
 
@@ -27,6 +28,26 @@ const createServiceError = (statusCode, message) => {
   error.statusCode = statusCode;
   return error;
 };
+
+async function getCalendarRevision(tx, booking) {
+  if (!booking.parentBookingId) return { inviteBookingId: booking.id, sequence: 1 };
+
+  const history = await tx.$queryRaw`
+    WITH RECURSIVE history AS (
+      SELECT id, "parentBookingId", "createdAt", 0 AS depth
+      FROM "Booking" WHERE id = ${booking.id}
+      UNION ALL
+      SELECT parent.id, parent."parentBookingId", parent."createdAt", history.depth + 1
+      FROM "Booking" parent JOIN history ON parent.id = history."parentBookingId"
+    )
+    SELECT id, "createdAt", depth FROM history ORDER BY depth
+  `;
+  // Legacy unpaid bookings could move before payment. Their first invite used
+  // the booking ID that was active when payment was confirmed.
+  const paidAt = booking.payment?.paidAt;
+  const original = (paidAt && history.find(({ createdAt }) => createdAt <= paidAt)) || history.at(-1);
+  return { inviteBookingId: original.id, sequence: original.depth + 1 };
+}
 
 const bookingInclude = {
   mentee: {
@@ -188,10 +209,12 @@ class BookingServiceV2 {
     const existing = await prisma.booking.findUnique({
       where: { id: validId },
       include: {
-        mentorProfile: { select: { userId: true } },
+        mentee: { select: { name: true, email: true } },
+        mentorProfile: { select: { userId: true, user: { select: { name: true, email: true } } } },
         mentorService: {
           select: {
             id: true,
+            title: true,
             durationMinutes: true,
             bufferMinutes: true,
             price: true,
@@ -303,11 +326,26 @@ class BookingServiceV2 {
         });
       }
 
-      // 4. Update child meeting link
+      const meetingLink = `/meeting/${child.id}`;
       await tx.booking.update({
         where: { id: child.id },
-        data: { meetingLink: `/meeting/${child.id}` },
+        data: { meetingLink },
       });
+
+      if (child.status === 'CONFIRMED') {
+        const calendarRevision = await getCalendarRevision(tx, existing);
+        await emailService.sendBookingRescheduledEmails({
+          ...calendarRevision,
+          bookingId: child.id,
+          mentee: existing.mentee,
+          mentor: existing.mentorProfile.user,
+          serviceName: existing.mentorService.title,
+          previousStartTime: existing.startTime,
+          startTime: child.startTime,
+          endTime: child.endTime,
+          meetingLink,
+        }, tx);
+      }
 
       return child;
     }, { isolationLevel: 'Serializable' }).catch((error) => {

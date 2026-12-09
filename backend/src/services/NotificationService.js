@@ -9,6 +9,7 @@ const EVENTS = {
   MENTOR_REJECTED: { label: 'Mentor rejected', participantsRequired: true },
   BOOKING_CONFIRMED: { label: 'Booking confirmed' },
   NEW_BOOKING_MENTOR: { label: 'New booking for mentor' },
+  BOOKING_RESCHEDULED: { label: 'Booking rescheduled', participantsRequired: true },
   BOOKING_CANCELLED: { label: 'Booking cancelled' },
   SESSION_REMINDER: { label: 'Session reminder' },
   SESSION_COMPLETED: { label: 'Session completed' },
@@ -58,6 +59,7 @@ const encodeMessage = (message) => ({
   subject: message.subject,
   ...(message.text && { text: message.text }),
   ...(message.html && { html: message.html }),
+  ...(message.icalEvent && { icalEvent: message.icalEvent }),
   ...(message.attachments?.length && {
     attachments: message.attachments.map(({ content, ...attachment }) => ({
       ...attachment,

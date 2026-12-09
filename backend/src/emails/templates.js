@@ -69,21 +69,6 @@ function sessionPath(role) {
   return role === 'MENTOR' ? '/mentor/bookings' : '/mentee/sessions';
 }
 
-function calendarUrl({ mentorName, serviceName, startTime, endTime, bookingId }) {
-  const start = validDate(startTime);
-  const end = validDate(endTime);
-  if (!start || !end) return null;
-  const toGoogleDate = (date) => date.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
-  const details = `PeerSupport booking ${bookingId || ''}`.trim();
-  const params = new URLSearchParams({
-    action: 'TEMPLATE',
-    text: `${serviceName || 'Mentoring session'} with ${mentorName || 'PeerSupport'}`,
-    dates: `${toGoogleDate(start)}/${toGoogleDate(end)}`,
-    details,
-  });
-  return `https://calendar.google.com/calendar/render?${params.toString()}`;
-}
-
 function row(label, value, last = false) {
   return `
     <tr>
@@ -229,7 +214,6 @@ export function mentorRejectedEmail({ name, reason }) {
 export function bookingConfirmedMenteeEmail({ menteeName, mentorName, serviceName, startTime, endTime, amount, bookingId }) {
   const mentor = safeText(mentorName, 'your mentor');
   const service = safeText(serviceName, 'Mentoring session');
-  const calendar = calendarUrl({ mentorName, serviceName, startTime, endTime, bookingId });
   const body = message({
     eyebrow: 'Booking confirmed', heading: 'Your session is scheduled',
     intro: `Hi <strong>${safeText(menteeName, 'there')}</strong> — your session with <strong>${mentor}</strong> is confirmed. We’ll have the meeting room ready shortly before it begins.`,
@@ -239,7 +223,6 @@ export function bookingConfirmedMenteeEmail({ menteeName, mentorName, serviceNam
       row('Amount paid', escapeHtml(formatCurrency(amount))), row('Status', status('Confirmed'), true),
     ])}
     ${button(sessionPath('MENTEE'), 'View session')}
-    ${calendar ? button(calendar, 'Add to calendar', true) : ''}
     <p style="margin:14px 0 0;font:400 12px/18px Arial,sans-serif;color:#a1a1aa;">Booking ID: ${safeText(bookingId)}</p>`,
   });
   return {
@@ -251,7 +234,6 @@ export function bookingConfirmedMenteeEmail({ menteeName, mentorName, serviceNam
 
 export function newBookingMentorEmail({ mentorName, menteeName, menteeEmail, serviceName, startTime, endTime, amount, purposeOfCall, bookingId }) {
   const mentee = safeText(menteeName, 'A mentee');
-  const calendar = calendarUrl({ mentorName, serviceName, startTime, endTime, bookingId });
   const body = message({
     eyebrow: 'New booking', heading: 'A new session is on your calendar',
     intro: `Hi <strong>${safeText(mentorName, 'there')}</strong> — <strong>${mentee}</strong> has booked a session with you.`,
@@ -263,13 +245,31 @@ export function newBookingMentorEmail({ mentorName, menteeName, menteeEmail, ser
       row('Status', status('Confirmed'), true),
     ])}
     ${button(sessionPath('MENTOR'), 'Review booking')}
-    ${calendar ? button(calendar, 'Add to calendar', true) : ''}
     <p style="margin:14px 0 0;font:400 12px/18px Arial,sans-serif;color:#a1a1aa;">Booking ID: ${safeText(bookingId)}</p>`,
   });
   return {
     subject: `New booking: ${String(menteeName || 'a mentee').trim()} on ${formatDateIST(startTime)}`,
     html: layout({ title: 'New booking', preheader: 'A new mentoring session has been booked.', content: body }),
     text: `${menteeName || 'A mentee'} booked ${serviceName || 'a mentoring session'} for ${formatDateIST(startTime)}, ${formatTimeIST(startTime)} IST. Review it: ${safeUrl(sessionPath('MENTOR'))}`,
+  };
+}
+
+export function bookingRescheduledEmail({ recipientName, recipientRole, counterpartName, serviceName, previousStartTime, startTime, endTime }) {
+  const previous = `${formatDateIST(previousStartTime)}, ${formatTimeIST(previousStartTime)} IST`;
+  const current = `${formatDateIST(startTime)}, ${formatTimeIST(startTime)} – ${formatTimeIST(endTime)} IST`;
+  const session = serviceName || 'Mentoring session';
+  const body = message({
+    eyebrow: 'Booking rescheduled', heading: 'Your session time has changed',
+    intro: `Hi <strong>${safeText(recipientName, 'there')}</strong> — your session with <strong>${safeText(counterpartName, 'your session partner')}</strong> has been rescheduled.`,
+    children: `${detailCard([
+      row('Session', escapeHtml(session)), row('Previous time', escapeHtml(previous)), row('New time', escapeHtml(current), true),
+    ])}
+    ${button(sessionPath(recipientRole), 'View rescheduled session')}`,
+  });
+  return {
+    subject: `Rescheduled: ${session} on ${formatDateIST(startTime)}`,
+    html: layout({ title: 'Booking rescheduled', preheader: `New session time: ${current}`, content: body }),
+    text: `Your PeerSupport session moved from ${previous} to ${current}. View it: ${safeUrl(sessionPath(recipientRole))}`,
   };
 }
 
