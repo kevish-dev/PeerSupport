@@ -11,7 +11,7 @@
   animation: reveal-booking 145ms ease-in reverse both;
 }
 .tabContent {
-  animation: reveal-content 160ms ease-out both;
+  animation: reveal-content 160ms ease-out;
 }
 @keyframes reveal-overlay {
   from { opacity: 0; }

@@ -668,6 +668,13 @@ export const adminApi = {
   getRevenueSummary({ signal } = {}) {
     return apiRequest('/admin/payments/summary', { signal, cache: 'no-store' });
   },
+  getFinanceCandles({ kind, from, to, period, signal }) {
+    const params = new URLSearchParams({ kind });
+    if (from) params.set('from', from);
+    if (to) params.set('to', to);
+    if (period) params.set('period', period);
+    return apiRequest(`/admin/payments/candles?${params}`, { signal, cache: 'no-store' });
+  },
   adminRefund(paymentId, data = {}) {
     return apiRequest(`/admin/payments/${paymentId}/refund`, { method: 'POST', body: data });
   },

@@ -81,6 +81,7 @@ router.patch('/bookings/:bookingId/cancel',
 // ─── Payments ─────────────────────────────────────────────────────────────────
 router.get('/payments', adminController.listPayments);
 router.get('/payments/summary', adminController.getRevenueSummary);
+router.get('/payments/candles', adminController.getFinanceCandles);
 router.post('/payments/:paymentId/refund',
   auditStaffAction('PAYMENT_REFUND_REQUESTED', 'Payment', { idParam: 'paymentId', resultFields: ['refundId', 'refundAmount', 'status', 'isFullRefund'] }), adminController.adminRefund);
 

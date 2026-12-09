@@ -10,6 +10,8 @@ import { useMaintenanceStore } from "../../../store/useMaintenanceStore";
 import { border, field, muted, primary, secondary } from "../bookings/bookingDisplay";
 import styles from "../bookings/bookingDialog.module.css";
 import FinanceList from "./FinanceList";
+import FinanceCandles from "./FinanceCandles";
+import DashboardDateFilter, { dateKey, rollingRange } from "../DashboardDateFilter";
 import { money } from "./financeDisplay";
 
 const tabs = [
@@ -104,11 +106,14 @@ export default function FinanceWorkspace() {
   const isSuperAdmin = useAuthStore((state) => state.user?.role === "SUPER_ADMIN");
   const [summary, setSummary] = useState(null);
   const [summaryError, setSummaryError] = useState("");
+  const [chartRange, setChartRange] = useState(() => rollingRange(30));
+  const [chartRevision, setChartRevision] = useState(0);
   const request = useRef(null);
   const tablist = useRef(null);
   const id = useId();
 
   const refreshSummary = useCallback(async () => {
+    setChartRevision((value) => value + 1);
     request.current?.abort();
     const controller = new AbortController();
     request.current = controller;
@@ -159,6 +164,21 @@ export default function FinanceWorkspace() {
           hidden={tab !== key} className={`space-y-4 ${tab === key ? styles.tabContent : ""}`}
         >
           <FinanceStats data={summary} payouts={key === "payouts"} reload={refreshSummary} error={summaryError} />
+          {tab === key && (
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-sm font-semibold">Finance analytics</h2>
+                <DashboardDateFilter range={chartRange} onChange={setChartRange} />
+              </div>
+              <FinanceCandles
+                kind={key}
+                from={chartRange ? dateKey(chartRange.start) : undefined}
+                to={chartRange ? dateKey(chartRange.end) : undefined}
+                period={chartRange ? undefined : "lifetime"}
+                revision={chartRevision}
+              />
+            </div>
+          )}
           <FinanceList kind={key} active={tab === key} onSummaryChanged={refreshSummary} />
           {key === "payouts" && isSuperAdmin && <BeneficiaryLink />}
         </div>

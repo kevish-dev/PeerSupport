@@ -85,7 +85,7 @@ export default function BookingDialog({ booking, open, onChanged, onRestoreFocus
           onCloseAutoFocus={(event) => { event.preventDefault(); onRestoreFocus(); }}
           onEscapeKeyDown={preventDismiss}
           onInteractOutside={preventDismiss}
-          className={`pointer-events-auto flex max-h-[calc(100dvh-0.75rem)] w-full max-w-3xl flex-col overflow-hidden rounded-t-2xl border bg-white text-zinc-950 shadow-2xl outline-none dark:bg-zinc-900 dark:text-zinc-100 sm:max-h-[calc(100dvh-2.5rem)] sm:rounded-2xl ${border} ${styles.panel}`}
+          className={`pointer-events-auto flex max-h-[calc(100dvh-0.75rem)] w-full max-w-4xl flex-col overflow-hidden rounded-t-2xl border bg-white text-zinc-950 shadow-2xl outline-none dark:bg-zinc-900 dark:text-zinc-100 sm:max-h-[calc(100dvh-2.5rem)] sm:rounded-2xl ${border} ${styles.panel}`}
         >
           <header className={`flex shrink-0 items-start gap-2 border-b px-4 py-4 sm:px-6 ${border}`}>
             <div className="min-w-0 flex-1">

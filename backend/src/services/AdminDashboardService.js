@@ -11,7 +11,7 @@ function parseDate(value) {
   return Number.isFinite(+date) && dateInIndia.format(date) === value ? date : null;
 }
 
-function dashboardWindow(from, to, period) {
+export function dashboardWindow(from, to, period) {
   const today = dateInIndia.format(new Date());
   if (period === 'lifetime' && from === undefined && to === undefined) {
     return { current: { lt: new Date(+parseDate(today) + DAY_MS) }, previous: null };

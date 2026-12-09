@@ -7,6 +7,7 @@ import { adminApi, resolveUploadUrl } from "../../../lib/api";
 import { useMaintenanceStore } from "../../../store/useMaintenanceStore";
 import DashboardDateFilter, { dateKey, rollingRange } from "../../../components/admin/DashboardDateFilter";
 import { AccessRequest } from "../../../components/admin/devclub/access-request";
+import FinanceCandles from "../../../components/admin/finance/FinanceCandles";
 
 const currency = new Intl.NumberFormat("en-IN", {
   style: "currency",
@@ -133,6 +134,8 @@ export default function AdminDashboardPage() {
           </div>
         ))}
       </section>
+
+      <FinanceCandles from={from} to={to} period={period} revision={revision} />
 
       {loading && <p role="status" className={`text-sm ${muted}`}>Loading dashboard…</p>}
       {!loading && result.error && (

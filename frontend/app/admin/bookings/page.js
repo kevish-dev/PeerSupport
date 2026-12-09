@@ -140,7 +140,7 @@ export default function AdminBookingsPage() {
           </label>
           <div className="min-w-0">
             <span className="mb-1 block text-xs font-medium">Session dates</span>
-            <DashboardDateFilter range={filters.range} onChange={(range) => setFilter("range", range)} compact allowFutureDates emptyLabel="All dates" />
+            <DashboardDateFilter range={filters.range} onChange={(range) => setFilter("range", range)} compact allowFutureDates />
           </div>
         </section>
         {(search || filters.status || filters.range) && (

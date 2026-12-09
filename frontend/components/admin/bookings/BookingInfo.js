@@ -1,6 +1,6 @@
 "use client";
 
-import { ExternalLink, FileText } from "lucide-react";
+import { CalendarDays, CreditCard, ExternalLink, FileText, History, MessageSquare } from "lucide-react";
 import { resolveUploadUrl } from "../../../lib/api";
 import { isRefundActive, refundProgressLabel } from "../../../lib/refundStatus";
 import { bookingStatuses, border, dateTime, formatMoney, muted, paymentStatuses } from "./bookingDisplay";
@@ -19,10 +19,13 @@ export function StatusBadge({ status, children }) {
   return <span className={`inline-flex w-fit max-w-full rounded-md px-2 py-1 text-xs font-medium ${tones[status] ?? "bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"}`}>{children}</span>;
 }
 
-function DetailSection({ title, children }) {
+function DetailSection({ title, icon: Icon, children }) {
   return (
-    <section className={`space-y-3 border-t pt-4 ${border}`}>
-      <h3 className="text-base font-semibold tracking-tight">{title}</h3>
+    <section aria-label={title} className={`min-w-0 space-y-3 ${Icon ? "rounded-xl border bg-zinc-50/60 p-4 dark:bg-zinc-950/25" : "border-t pt-4"} ${border}`}>
+      <h3 className="flex items-center gap-2 text-base font-semibold tracking-tight">
+        {Icon && <Icon size={16} className="shrink-0 text-indigo-600 dark:text-indigo-300" aria-hidden="true" />}
+        {title}
+      </h3>
       {children}
     </section>
   );
@@ -70,14 +73,14 @@ function TextBlocks({ fields }) {
   ));
 }
 
-export function RefundHistory({ payment }) {
+export function RefundHistory({ payment, icon }) {
   const refunds = payment.refunds ?? [];
   const pendingMinor = refunds.reduce((total, refund) => total + (isRefundActive(refund) ? refund.amountMinor : 0), 0);
   const usedPercent = payment.paidMinor ? (payment.refundedMinor / payment.paidMinor) * 100 : 0;
   const legacy = payment.provider === "RAZORPAY" && payment.refundedMinor > 0;
   const money = (value) => formatMoney(value, payment.currency);
   return (
-    <DetailSection title="Payment and refunds">
+    <DetailSection title="Payment and refunds" icon={icon}>
       <div className="flex flex-wrap items-center gap-2">
         <StatusBadge status={payment.status}>{paymentStatuses[payment.status] || payment.status}</StatusBadge>
         <span className={`text-xs ${muted}`}>{payment.provider === "CASHFREE" ? "Cashfree" : "Razorpay"}{payment.providerMode ? ` · ${payment.providerMode}` : ""}</span>
@@ -175,36 +178,34 @@ export default function BookingInfo({ booking }) {
   const shared = booking.sharedDocuments ?? [];
   const duration = Math.round((new Date(booking.endTime) - new Date(booking.startTime)) / 60_000);
   return (
-    <div className="space-y-5">
-      <div className="grid gap-5 sm:grid-cols-2">
-        <Participant
-          role="Mentee" name={booking.mentee?.name} email={submittedEmail} phone={booking.menteePhone}
-          href={booking.menteeProfileAvailable ? `/mentees/${encodeURIComponent(booking.mentee.id)}` : ""}
-          linkLabel="View mentee profile"
-        />
-        <Participant
-          role="Mentor" name={booking.mentor?.name} email={booking.mentor?.email}
-          href={booking.mentorProfilePublic ? `/mentors/${encodeURIComponent(booking.mentor.id)}` : ""}
-          linkLabel="View public mentor profile"
-        />
-      </div>
+    <div className="grid gap-3 md:grid-cols-2">
+      <DetailSection title="Session and participants" icon={CalendarDays}>
+        <div className="grid gap-x-4 gap-y-3 sm:grid-cols-2">
+          <Participant
+            role="Mentee" name={booking.mentee?.name} email={submittedEmail} phone={booking.menteePhone}
+            href={booking.menteeProfileAvailable ? `/mentees/${encodeURIComponent(booking.mentee.id)}` : ""}
+            linkLabel="View mentee profile"
+          />
+          <Participant
+            role="Mentor" name={booking.mentor?.name} email={booking.mentor?.email}
+            href={booking.mentorProfilePublic ? `/mentors/${encodeURIComponent(booking.mentor.id)}` : ""}
+            linkLabel="View public mentor profile"
+          />
+        </div>
 
-      <DetailSection title="Session details">
-        <Facts fields={[
-          ["Starts", dateTime(booking.startTime)],
-          ["Ends", dateTime(booking.endTime)],
-          ["Duration", duration > 0 ? `${duration} min` : null],
-          ["Booked on", dateTime(booking.createdAt)],
-          ["Last updated", booking.updatedAt ? dateTime(booking.updatedAt) : null],
-          ["Meeting", booking.meetingLink && /^https?:\/\//i.test(booking.meetingLink) ? <ProfileLink href={booking.meetingLink}>Open meeting link</ProfileLink> : null],
-        ]} />
-        <TextBlocks fields={[
-          ["Cancellation reason", booking.cancelledReason],
-          ["Admin notes", booking.notes],
-        ]} />
+        <div className={`border-t pt-3 ${border}`}>
+          <Facts fields={[
+            ["Starts", dateTime(booking.startTime)],
+            ["Ends", dateTime(booking.endTime)],
+            ["Duration", duration > 0 ? `${duration} min` : null],
+            ["Booked on", dateTime(booking.createdAt)],
+            ["Last updated", booking.updatedAt ? dateTime(booking.updatedAt) : null],
+            ["Meeting", booking.meetingLink && /^https?:\/\//i.test(booking.meetingLink) ? <ProfileLink href={booking.meetingLink}>Open meeting link</ProfileLink> : null],
+          ]} />
+        </div>
       </DetailSection>
 
-      <DetailSection title="What the mentor sees">
+      <DetailSection title="What the mentor sees" icon={MessageSquare}>
         <TextBlocks fields={[
           ["Purpose of the session", booking.purposeOfCall],
           ["Discussion topic", booking.discussionTopic !== booking.purposeOfCall ? booking.discussionTopic : null],
@@ -239,32 +240,37 @@ export default function BookingInfo({ booking }) {
         )}
       </DetailSection>
 
-      {booking.payment ? <RefundHistory payment={booking.payment} /> : (
-        <DetailSection title="Payment and refunds"><p className={`text-sm ${muted}`}>No payment was recorded for this booking.</p></DetailSection>
+      {booking.payment ? <RefundHistory payment={booking.payment} icon={CreditCard} /> : (
+        <DetailSection title="Payment and refunds" icon={CreditCard}><p className={`text-sm ${muted}`}>No payment was recorded for this booking.</p></DetailSection>
       )}
 
-      {(attendance || related.length > 0 || booking.feedback || booking.review) && (
-        <DetailSection title="Session history">
-          {attendance && <Facts fields={[
-            ["Mentor joined", dateTime(attendance.mentorJoinedAt, "No join recorded")],
-            ["Mentee joined", dateTime(attendance.menteeJoinedAt, "No join recorded")],
-            ["Mentor attended", `${Math.floor(attendance.mentorDurationSecs / 60)} min`],
-            ["Mentee attended", `${Math.floor(attendance.menteeDurationSecs / 60)} min`],
-          ]} />}
-          {related.length > 0 && (
-            <ul className={`space-y-2 text-sm ${muted}`} aria-label="Related bookings">
-              {related.map((entry) => <li key={entry.id}>{entry.label} · {dateTime(entry.startTime)} · {bookingStatuses[entry.status] || entry.status}</li>)}
-            </ul>
-          )}
-          {booking.feedback && <TextBlocks fields={[
-            ["Mentor feedback · Strengths", booking.feedback.strengths],
-            ["Mentor feedback · Areas to improve", booking.feedback.weaknesses],
-            ["Mentor feedback · Recommendations", booking.feedback.recommendations],
-          ]} />}
-          {booking.review && <TextBlocks fields={[[`Mentee review · ${booking.review.rating}/5`, booking.review.review || "Rating only."]]} />}
-        </DetailSection>
-      )}
-      <TechnicalReferences booking={booking} />
+      <DetailSection title="Session history" icon={History}>
+        {!attendance && !related.length && !booking.feedback && !booking.review && !booking.cancelledReason && !booking.notes && (
+          <p className={`text-sm ${muted}`}>No session history recorded yet.</p>
+        )}
+        <TextBlocks fields={[
+          ["Cancellation reason", booking.cancelledReason],
+          ["Admin notes", booking.notes],
+        ]} />
+        {attendance && <Facts fields={[
+          ["Mentor joined", dateTime(attendance.mentorJoinedAt, "No join recorded")],
+          ["Mentee joined", dateTime(attendance.menteeJoinedAt, "No join recorded")],
+          ["Mentor attended", `${Math.floor(attendance.mentorDurationSecs / 60)} min`],
+          ["Mentee attended", `${Math.floor(attendance.menteeDurationSecs / 60)} min`],
+        ]} />}
+        {related.length > 0 && (
+          <ul className={`space-y-2 text-sm ${muted}`} aria-label="Related bookings">
+            {related.map((entry) => <li key={entry.id}>{entry.label} · {dateTime(entry.startTime)} · {bookingStatuses[entry.status] || entry.status}</li>)}
+          </ul>
+        )}
+        {booking.feedback && <TextBlocks fields={[
+          ["Mentor feedback · Strengths", booking.feedback.strengths],
+          ["Mentor feedback · Areas to improve", booking.feedback.weaknesses],
+          ["Mentor feedback · Recommendations", booking.feedback.recommendations],
+        ]} />}
+        {booking.review && <TextBlocks fields={[[`Mentee review · ${booking.review.rating}/5`, booking.review.review || "Rating only."]]} />}
+        <TechnicalReferences booking={booking} />
+      </DetailSection>
     </div>
   );
 }

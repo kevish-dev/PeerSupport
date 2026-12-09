@@ -28,16 +28,17 @@ export function rollingRange(days) {
   return { start: addDays(end, 1 - days), end };
 }
 
-const presets = quickRanges.filter(({ days }) => days !== null)
-  .map(({ label, days }) => ({ label, range: () => rollingRange(days) }));
+const [today, week, month, quarter, lifetime] = quickRanges;
+const presets = [today, lifetime, week, month, quarter]
+  .map(({ label, days }) => ({ label, range: () => days === null ? null : rollingRange(days) }));
 
-export default function DashboardDateFilter({ range, onChange, compact = false, allowFutureDates = false, emptyLabel = "Lifetime" }) {
+export default function DashboardDateFilter({ range, onChange, compact = false, allowFutureDates = false }) {
   const [open, setOpen] = useState(false);
   const root = useRef(null);
   const trigger = useRef(null);
   const panel = useRef(null);
   const panelId = useId();
-  const rangeLabel = range ? displayDate.formatRange(range.start, range.end) : emptyLabel;
+  const rangeLabel = range ? displayDate.formatRange(range.start, range.end) : "Lifetime";
   const close = () => {
     setOpen(false);
     trigger.current?.focus();
@@ -103,6 +104,7 @@ export default function DashboardDateFilter({ range, onChange, compact = false, 
           <DateRangePicker
             value={range}
             presets={presets}
+            placeholder="Lifetime"
             maxDate={allowFutureDates ? undefined : todayInIndia()}
             months={1}
             locale="en-IN"
@@ -111,11 +113,6 @@ export default function DashboardDateFilter({ range, onChange, compact = false, 
             onApply={(next) => { onChange(next); close(); }}
             onCancel={close}
           />
-          {compact && range && (
-            <button type="button" className={`${buttonClass} mt-2 w-full border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900`} onClick={() => { onChange(null); close(); }}>
-              Clear date range
-            </button>
-          )}
         </div>
       )}
     </div>

@@ -12,6 +12,8 @@ import { prisma } from '../config/database.js';
 import { cashfreeEnabled } from '../config/cashfree.js';
 import { razorpayInstance } from '../config/razorpay.js';
 import { calculateMentorEarning } from '../utils/financialCalculator.js';
+import { Prisma } from '@prisma/client';
+import { dashboardWindow } from './AdminDashboardService.js';
 
 const createServiceError = (statusCode, message) => {
   const error = new Error(message);
@@ -20,6 +22,55 @@ const createServiceError = (statusCode, message) => {
 };
 
 class AdminPaymentService {
+  async getFinanceCandles({ from, to, period, kind = 'payments' } = {}) {
+    if (!['payments', 'payouts'].includes(kind)) throw createServiceError(400, 'Choose payments or payouts.');
+    const { current } = dashboardWindow(from, to, period);
+    const days = current.gte ? (+current.lt - +current.gte) / 86_400_000 : Infinity;
+    const interval = days <= 90 ? 'day' : days <= 365 ? 'week' : 'month';
+    const payments = kind === 'payments';
+    const dateFilter = (column) => Prisma.sql`
+      ${column} < ${current.lt}
+      ${current.gte ? Prisma.sql`AND ${column} >= ${current.gte}` : Prisma.empty}
+    `;
+    const candles = await prisma.$queryRaw`
+      WITH events AS (
+        SELECT id, 0 AS event_type, "paidAt" AS happened_at,
+          COALESCE("amountMinor", ROUND(amount::numeric * 100)) AS delta
+        FROM "Payment"
+        WHERE ${payments} AND currency = 'INR'
+          AND "paymentStatus" IN ('SUCCESS', 'PARTIALLY_REFUNDED', 'REFUNDED')
+          AND ${dateFilter(Prisma.sql`"paidAt"`)}
+        UNION ALL
+        SELECT r.id, 1, r."updatedAt", -r."amountMinor"::numeric
+        FROM "PaymentRefund" r
+        JOIN "Payment" p ON p.id = r."paymentId"
+        WHERE ${payments} AND r.status = 'SUCCEEDED' AND p.currency = 'INR'
+          AND ${dateFilter(Prisma.sql`r."updatedAt"`)}
+        UNION ALL
+        SELECT id, 2, "processedAt", ROUND("netAmount"::numeric * 100)
+        FROM "Payout"
+        WHERE ${!payments} AND status = 'COMPLETED'
+          AND ${dateFilter(Prisma.sql`"processedAt"`)}
+      ), balances AS (
+        SELECT *, date_trunc(${interval}::text, happened_at + interval '5 hours 30 minutes') AS bucket,
+          SUM(delta) OVER (ORDER BY happened_at, event_type, id ROWS UNBOUNDED PRECEDING) AS balance
+        FROM events
+      ), periods AS (
+        SELECT bucket, balance, balance - delta AS before,
+          ROW_NUMBER() OVER (PARTITION BY bucket ORDER BY happened_at, event_type, id) AS first_event,
+          ROW_NUMBER() OVER (PARTITION BY bucket ORDER BY happened_at DESC, event_type DESC, id DESC) AS last_event
+        FROM balances
+      )
+      SELECT TO_CHAR(bucket, 'YYYY-MM-DD') AS date,
+        (MAX(before) FILTER (WHERE first_event = 1) / 100)::float8 AS open,
+        (MAX(GREATEST(before, balance)) / 100)::float8 AS high,
+        (MIN(LEAST(before, balance)) / 100)::float8 AS low,
+        (MAX(balance) FILTER (WHERE last_event = 1) / 100)::float8 AS close
+      FROM periods GROUP BY bucket ORDER BY bucket
+    `;
+    return { candles, interval };
+  }
+
   /**
    * List all payments with pagination and filters.
    */

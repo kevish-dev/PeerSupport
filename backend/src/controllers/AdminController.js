@@ -138,6 +138,13 @@ class AdminController {
     return respondJson(res, { action: () => adminPaymentService.getRevenueSummary() });
   }
 
+  getFinanceCandles(req, res) {
+    return respondJson(res, {
+      action: () => adminPaymentService.getFinanceCandles(req.query),
+      error: { fallback: 'Could not load finance activity.', exposeServerError: false },
+    });
+  }
+
   adminRefund(req, res) {
     return respondJson(res, {
       action: () => adminPaymentService.adminRefund(req.params.paymentId, req.body),

@@ -366,8 +366,12 @@ export function DateRangePicker({ value, defaultValue, onChange, onApply, onCanc
     const count = compact ? 1 : 2;
     const visible = useMemo(() => Array.from({ length: count }, (_, index) => addMonths(view, index)), [count, view]);
     const shown = anchor ? ordered(anchor, hover ?? anchor) : draft;
+    const canApply = Boolean(shown) || presets.some((preset) => preset.range(today) === null);
     const activePreset = hydrated && !anchor
-        ? presets.findIndex((preset) => sameRange(preset.range(today), draft))
+        ? presets.findIndex((preset) => {
+            const range = preset.range(today);
+            return range === null ? draft === null : sameRange(range, draft);
+        })
         : -1;
     const days = shown ? dayDiff(shown.end, shown.start) + 1 : 0;
     const shownDirection = useDirection(shown);
@@ -407,15 +411,15 @@ export function DateRangePicker({ value, defaultValue, onChange, onApply, onCanc
         setDraft(range);
         setAnchor(null);
         setHover(null);
-        setFocusKey(keyOf(range.start));
-        reveal(range);
+        setFocusKey(range ? keyOf(range.start) : "");
+        if (range) reveal(range);
         if (value === undefined)
             setInner(range);
         onChange?.(range);
     };
     const handleApply = () => {
         const next = anchor ? { start: anchor, end: anchor } : draft;
-        if (!next)
+        if (!canApply)
             return;
         if (value === undefined)
             setInner(next);
@@ -549,9 +553,9 @@ export function DateRangePicker({ value, defaultValue, onChange, onApply, onCanc
           <motion.button type="button" whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.95 }} transition={{ type: "spring", stiffness: 450, damping: 25 }} onClick={handleCancel} className="px-4 py-2 text-[13.5px] font-medium text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white transition-colors cursor-pointer rounded-full hover:bg-zinc-100 dark:hover:bg-white/6">
             Cancel
           </motion.button>
-          <motion.button type="button" whileHover={{ scale: !shown ? 1 : 1.03 }} whileTap={{ scale: !shown ? 1 : 0.95 }} transition={{ type: "spring", stiffness: 450, damping: 25 }} onClick={handleApply} disabled={!shown} className={cn("relative flex items-center justify-center min-w-21 px-5 py-2 text-[13.5px] font-semibold rounded-full cursor-pointer transition-all duration-200 select-none shadow-sm", isApplied
+          <motion.button type="button" whileHover={{ scale: canApply ? 1.03 : 1 }} whileTap={{ scale: canApply ? 0.95 : 1 }} transition={{ type: "spring", stiffness: 450, damping: 25 }} onClick={handleApply} disabled={!canApply} className={cn("relative flex items-center justify-center min-w-21 px-5 py-2 text-[13.5px] font-semibold rounded-full cursor-pointer transition-all duration-200 select-none shadow-sm", isApplied
             ? "bg-emerald-600 text-white shadow-emerald-500/25 dark:bg-emerald-500 dark:text-white"
-            : "bg-zinc-950 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100 dark:shadow-[0_2px_12px_rgba(255,255,255,0.2)]", !shown && "opacity-40 pointer-events-none")}>
+            : "bg-zinc-950 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100 dark:shadow-[0_2px_12px_rgba(255,255,255,0.2)]", !canApply && "opacity-40 pointer-events-none")}>
             <AnimatePresence mode="wait" initial={false}>
               {isApplied ? (<motion.span key="applied" initial={{ opacity: 0, scale: 0.7 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.7 }} transition={{ duration: 0.15 }} className="inline-flex items-center gap-1.5">
                   <Check size={14} strokeWidth={2.5}/>
