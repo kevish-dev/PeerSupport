@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowDown, ArrowRight, ArrowUpRight, Menu } from "lucide-react";
 import HeaderAuthButton from "../components/auth/HeaderAuthButton";
 import JourneyCards from "../components/home/JourneyCards";
+import MentorShowcase from "../components/home/MentorShowcase";
 import { JsonLd, organizationJsonLd, pageMetadata, SITE_DESCRIPTION, websiteJsonLd } from "../lib/seo";
 import styles from "./home.module.css";
 
@@ -132,6 +133,8 @@ export default function HomePage() {
             </div>
           </div>
         </section>
+
+        <MentorShowcase />
 
         <nav className={styles.rail} aria-label="Mentorship and resources" data-replay-public-copy="">
           <ul id="services">
