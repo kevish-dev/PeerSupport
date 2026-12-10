@@ -36,7 +36,7 @@
   isolation: isolate;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  align-items: end;
+  align-items: center;
   column-gap: clamp(1.5rem, 3vw, 4rem);
   min-height: max(37rem, calc(100svh - var(--nav-height)));
   padding: 3rem var(--gutter) clamp(3.5rem, 4.6vw, 4.75rem);
@@ -256,7 +256,6 @@
 }
 
 .visual {
-  align-self: center;
   justify-self: center;
   width: 100%;
   max-width: 43rem;

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowDown, ArrowRight, ArrowUpRight, Menu } from "lucide-react";
 import HeaderAuthButton from "../components/auth/HeaderAuthButton";
+import JourneyCards from "../components/home/JourneyCards";
 import { JsonLd, organizationJsonLd, pageMetadata, SITE_DESCRIPTION, websiteJsonLd } from "../lib/seo";
 import styles from "./home.module.css";
 
@@ -101,7 +102,9 @@ export default function HomePage() {
           </a>
         </section>
 
-        <nav id="how-it-works" className={styles.rail} aria-label="Mentorship and resources" data-replay-public-copy="">
+        <JourneyCards />
+
+        <nav className={styles.rail} aria-label="Mentorship and resources" data-replay-public-copy="">
           <ul id="services">
             {topics.map(({ label, href }) => (
               <li key={href}>
