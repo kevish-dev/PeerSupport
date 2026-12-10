@@ -4,6 +4,7 @@ import { Fragment, useRef } from "react";
 import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
+import HeadingReveal from "./HeadingReveal";
 import styles from "./JourneyCards.module.css";
 
 gsap.registerPlugin(useGSAP, ScrollTrigger);
@@ -73,7 +74,7 @@ export default function JourneyCards() {
             <div data-journey-marker aria-hidden="true" />
             <article className={styles.card}>
               <div className={styles.panel} data-journey-panel>
-                <h3>{title}</h3>
+                <h3><HeadingReveal>{title}</HeadingReveal></h3>
                 <div className={styles.details}>
                   <div>
                     <p className={styles.label}>Your question</p>

@@ -186,7 +186,7 @@
   color: var(--ink);
 }
 
-.copy h1 span { display: block; }
+.copy h1 > span { display: block; }
 
 .headingSubtitle {
   margin-top: 0.55rem;
@@ -393,7 +393,7 @@
   letter-spacing: -0.065em;
 }
 
-.mentorSelection h2 span, .mentorSelection h3 span { display: block; }
+.mentorSelection h2 > span, .mentorSelection h3 > span { display: block; }
 
 .mentorSelectionSubtitle {
   margin-top: clamp(0.75rem, 0.9vw, 1.25rem);

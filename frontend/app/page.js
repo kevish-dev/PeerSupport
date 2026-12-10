@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { ArrowDown, ArrowRight, ArrowUpRight, Menu } from "lucide-react";
 import HeaderAuthButton from "../components/auth/HeaderAuthButton";
+import CollegeStrip from "../components/home/CollegeStrip";
+import HeadingReveal from "../components/home/HeadingReveal";
 import JourneyCards from "../components/home/JourneyCards";
 import MentorShowcase from "../components/home/MentorShowcase";
 import { JsonLd, organizationJsonLd, pageMetadata, SITE_DESCRIPTION, websiteJsonLd } from "../lib/seo";
@@ -65,7 +67,7 @@ export default function HomePage() {
         <section id="about" aria-labelledby="home-heading" className={styles.hero}>
           <div className={styles.copy} data-replay-public-copy="">
             <h1 id="home-heading">
-              <span>Informed MBA Decisions</span>{" "}
+              <span><HeadingReveal immediate>Informed MBA Decisions</HeadingReveal></span>{" "}
               <span className={styles.headingSubtitle}>Through First-hand B-School Experience</span>
             </h1>
             <div className={styles.intro}>
@@ -108,10 +110,9 @@ export default function HomePage() {
         <section className={styles.mentorSelection} aria-labelledby="mentor-selection-heading" data-replay-public-copy="">
           <div className={styles.mentorSelectionInner}>
             <header className={styles.mentorSelectionHeader}>
-              <p className={styles.mentorSelectionLabel}>Mentor selection</p>
               <h2 id="mentor-selection-heading">
-                <span>Mentors chosen for</span>{" "}
-                <span>Real MBA guidance</span>
+                <span><HeadingReveal>Mentors chosen for</HeadingReveal></span>{" "}
+                <span><HeadingReveal delay={90}>Real MBA guidance</HeadingReveal></span>
               </h2>
               <p className={styles.mentorSelectionSubtitle}>For the decisions that shape your MBA journey</p>
             </header>
@@ -135,6 +136,8 @@ export default function HomePage() {
         </section>
 
         <MentorShowcase />
+
+        <CollegeStrip />
 
         <nav className={styles.rail} aria-label="Mentorship and resources" data-replay-public-copy="">
           <ul id="services">
