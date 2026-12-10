@@ -19,37 +19,33 @@ const topics = [
 
 const mentorSignup = "/auth?mode=register&role=MENTOR";
 
-const gallery = [
-  { image: "photo-1500648767791-00dcc994a43e", caption: "CAT preparation", href: "/cat-mentorship" },
-  { image: "photo-1534528741775-53994a69da69", caption: "Study plans", href: "/resources/cat-study-plan" },
-  { image: "photo-1506794778202-cbf6066831db", caption: "Mock interviews", href: "/mba-mock-interviews" },
-  { image: "photo-1531123897727-8f129e1688ce", caption: "MBA resources", href: "/resources" },
-  { image: "photo-1507003211169-0a1dd7228f2d", caption: "Mock analysis", href: "/cat-mock-analysis" },
-  { image: "photo-1524504388940-b1c1722653e1", caption: "Explore mentors", href: "/find-mentors" },
-];
-
-function HeroGallery() {
+function MentorshipConversation() {
   return (
-    <div className={styles.gallery} aria-label="Explore PeerSupport">
-      {gallery.map(({ image, caption, href }, index) => {
-        return (
-          <Link key={image} href={href} className={styles.tile}>
-            <img
-              src={`https://images.unsplash.com/${image}?auto=format&fit=crop&w=640&q=78`}
-              alt=""
-              width={640}
-              height={800}
-              loading={index % 2 === 0 ? "eager" : "lazy"}
-              fetchPriority={index === 2 ? "high" : undefined}
-              referrerPolicy="no-referrer"
-            />
-            <span className={styles.caption} data-replay-public-copy="">
-              {caption}<ArrowUpRight size={13} aria-hidden="true" />
-            </span>
-          </Link>
-        );
-      })}
-    </div>
+    <figure className={styles.conversation} data-replay-public-copy="">
+      <figcaption>Example mentorship conversation</figcaption>
+      <ol className={styles.exchange}>
+        <li className={styles.question}>
+          <div className={styles.portrait} aria-hidden="true">
+            <span className={styles.shoulders} />
+            <span className={styles.face} />
+          </div>
+          <div className={styles.bubble}>
+            <p className={styles.speaker}>IIM Calcutta aspirant</p>
+            <p>What’s Joka culture like? How did you find your people in the first few weeks?</p>
+          </div>
+        </li>
+        <li className={styles.answer}>
+          <div className={styles.portrait} aria-hidden="true">
+            <span className={styles.shoulders} />
+            <span className={styles.face} />
+          </div>
+          <div className={styles.bubble}>
+            <p className={styles.speaker}>IIM Calcutta · Second-year student</p>
+            <p>I got to know people through my study group and by trying a club I was curious about. Give yourself a few weeks to settle in. You don’t have to join everything at once.</p>
+          </div>
+        </li>
+      </ol>
+    </figure>
   );
 }
 
@@ -79,7 +75,6 @@ export default function HomePage() {
               <HeaderAuthButton className={styles.control} />
             </div>
           </header>
-          <HeroGallery />
           <div className={styles.copy} data-replay-public-copy="">
             <h1 id="home-heading">
               <span className={styles.kicker}>Meet</span>{" "}
@@ -98,6 +93,7 @@ export default function HomePage() {
               </div>
             </div>
           </div>
+          <MentorshipConversation />
           <a href="#how-it-works" className={styles.scroll} data-replay-public-copy="">
             Explore <ArrowDown size={16} aria-hidden="true" />
           </a>
