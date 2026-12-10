@@ -12,6 +12,7 @@ const sampleStories = [
     sessionType: "CAT_MOCK_ANALYSIS",
     authorName: "Aarav S.",
     authorRole: "CAT aspirant",
+    authorImageUrl: "/testimonial-samples/aarav.webp",
     quote: "We went through my last two mocks and found I was losing time on questions I could have skipped. I left with a plan for the next mock and knew what to look for when I reviewed it.",
     rating: 5,
   },
@@ -20,6 +21,7 @@ const sampleStories = [
     sessionType: "MBA_MOCK_INTERVIEW",
     authorName: "Nisha K.",
     authorRole: "MBA applicant",
+    authorImageUrl: "/testimonial-samples/nisha.webp",
     quote: "My mentor helped me turn a vague answer about why I wanted an MBA into a story about a project I had actually led.",
     rating: 5,
   },
@@ -28,6 +30,7 @@ const sampleStories = [
     sessionType: "BSCHOOL_SELECTION",
     authorName: "Riya M.",
     authorRole: "B-school applicant",
+    authorImageUrl: "/testimonial-samples/riya.webp",
     quote: "Hearing what a normal week on campus looked like helped me compare two schools I had only thought about in terms of rankings.",
     rating: 4,
   },
@@ -43,37 +46,42 @@ export default async function TestimonialStories() {
 
   return (
     <section className={styles.section} aria-labelledby="testimonials-heading">
-      <header className={styles.header} data-replay-public-copy="">
-        <h2 id="testimonials-heading"><HeadingReveal>What MBA aspirants say</HeadingReveal></h2>
-        <Link className={styles.directory} href="/find-mentors">
-          Find a mentor <ArrowUpRight size={16} aria-hidden="true" />
-        </Link>
-      </header>
-
-      <TestimonialStoryList>
+      <TestimonialStoryList
+        header={(
+          <header className={styles.header} data-replay-public-copy="">
+            <h2 id="testimonials-heading"><HeadingReveal>What MBA aspirants say</HeadingReveal></h2>
+            <Link className={styles.directory} href="/find-mentors">
+              Find a mentor <ArrowUpRight size={16} aria-hidden="true" />
+            </Link>
+          </header>
+        )}
+        tabs={stories.map(({ authorName, sessionType }) => ({
+          authorName,
+          topic: testimonialTopics[sessionType].label,
+        }))}
+      >
         {stories.map((story) => {
           const topic = testimonialTopics[story.sessionType];
+          const photo = isPreview || story.authorImageUrl?.startsWith("https://") ? story.authorImageUrl : null;
           return (
-            <li className={styles.story} key={story.id}>
-              <Link className={styles.topic} href={topic.href} data-replay-public-copy="">
-                {topic.label} <ArrowUpRight size={13} aria-hidden="true" />
-              </Link>
-              <figure className={styles.figure} data-replay-private="">
+            <figure className={styles.ticket} key={story.id}>
+              <div className={styles.ticketBody} data-replay-private="">
+                <span className={styles.quoteMark} aria-hidden="true">“</span>
                 <blockquote className={styles.quote}>
                   <p>{story.quote}</p>
                 </blockquote>
-                <figcaption className={styles.caption}>
-                  {story.authorImageUrl?.startsWith("https://") && (
-                    <img
-                      src={story.authorImageUrl}
-                      alt=""
-                      width={36}
-                      height={36}
-                      loading="lazy"
-                      decoding="async"
-                      referrerPolicy="no-referrer"
-                    />
-                  )}
+              </div>
+              <figcaption className={styles.stub}>
+                <span className={styles.tear} aria-hidden="true" />
+                {photo && (
+                  <div className={styles.stubPhoto} aria-hidden="true" data-replay-private="">
+                    <img src={photo} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" />
+                  </div>
+                )}
+                <Link className={styles.topic} href={topic.href} data-replay-public-copy="">
+                  {topic.label} <ArrowUpRight size={15} aria-hidden="true" />
+                </Link>
+                <div className={styles.attribution} data-replay-private="">
                   <div className={styles.author}>
                     <strong>{story.authorName}</strong>
                     {story.authorRole && <span>{story.authorRole}</span>}
@@ -86,9 +94,9 @@ export default async function TestimonialStories() {
                       )}
                     </div>
                   )}
-                </figcaption>
-              </figure>
-            </li>
+                </div>
+              </figcaption>
+            </figure>
           );
         })}
       </TestimonialStoryList>
