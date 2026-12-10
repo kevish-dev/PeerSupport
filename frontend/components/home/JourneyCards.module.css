@@ -52,6 +52,7 @@
   font-weight: 900;
   line-height: 1.06;
   letter-spacing: -0.06em;
+  overflow-wrap: anywhere;
   text-transform: uppercase;
 }
 
@@ -105,4 +106,8 @@
 
 @media (max-width: 620px) {
   .details { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 400px) {
+  .panel h3 { font-size: clamp(1.8rem, 8.6vw, 2.15rem); }
 }

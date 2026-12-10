@@ -25,7 +25,7 @@
   margin: 0;
   color: var(--paper);
   font-family: var(--display);
-  font-size: clamp(2rem, 3.5vw, 4.4rem);
+  font-size: clamp(1.75rem, 3.5vw, 4.4rem);
   font-weight: 900;
   line-height: 1.03;
   letter-spacing: -0.065em;
@@ -91,7 +91,15 @@
   font-weight: 700;
 }
 
-.bio { font-size: 0.85rem; line-height: 1.45; }
+.bio {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
 
 .specialties {
   display: flex;
@@ -103,18 +111,24 @@
 }
 
 .specialties li {
+  max-width: 100%;
   padding: 0.16rem 0.34rem;
   border: 1px solid var(--rule);
+  overflow: hidden;
   font-size: 0.72rem;
   line-height: 1.25;
-}
-
-.experience {
-  margin-top: auto;
-  font-size: 0.77rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .cardFooter {
+  display: grid;
+  gap: 0.55rem;
+  margin-top: auto;
+  padding-top: 0.35rem;
+}
+
+.cardStats {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -124,7 +138,7 @@
   font-size: 0.72rem;
 }
 
-.cardFooter strong { margin-left: auto; }
+.cardStats strong { margin-left: auto; }
 
 .rating {
   display: inline-flex;

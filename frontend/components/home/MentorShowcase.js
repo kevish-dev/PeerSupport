@@ -17,7 +17,6 @@ const sampleMentors = [
     portrait: "/mentor-samples/ananya.webp",
     bio: "Helps aspirants shortlist B-schools and prepare for personal interviews.",
     specialties: ["College selection", "Mock interviews"],
-    workExperience: "Product strategy",
     rating: "4.9",
     totalSessions: 24,
     startingPrice: 399,
@@ -28,7 +27,6 @@ const sampleMentors = [
     portrait: "/mentor-samples/rohan.webp",
     bio: "Works with aspirants to build a CAT study plan and review their mock scores.",
     specialties: ["CAT preparation", "Mock analysis"],
-    workExperience: "Financial services",
     rating: "4.8",
     totalSessions: 18,
     startingPrice: 299,
@@ -39,7 +37,6 @@ const sampleMentors = [
     portrait: "/mentor-samples/meera.webp",
     bio: "Reviews application essays and helps candidates make their experience clear on a résumé.",
     specialties: ["SOP review", "Résumé review"],
-    workExperience: "Brand management",
     rating: "4.9",
     totalSessions: 16,
     startingPrice: 349,
@@ -50,7 +47,6 @@ const sampleMentors = [
     portrait: "/mentor-samples/arjun.webp",
     bio: "Practises interview answers with candidates and shares what campus life was like.",
     specialties: ["Interview preparation", "B-school life"],
-    workExperience: "Consulting",
     rating: "4.7",
     totalSessions: 12,
     startingPrice: 299,
@@ -127,7 +123,6 @@ export default function MentorShowcase() {
       <div className={styles.stage} ref={stage}>
         <header className={styles.heading} ref={heading}>
           <h2 id="our-mentors-heading">Our Mentors</h2>
-          <p>Sample profiles</p>
         </header>
 
         <ul className={styles.cards} ref={row}>
@@ -148,17 +143,18 @@ export default function MentorShowcase() {
                   <p className={styles.college}>{mentor.college}</p>
                 </div>
                 <p className={styles.bio}>{mentor.bio}</p>
-                <ul className={styles.specialties} aria-label="Areas of expertise">
-                  {mentor.specialties.map((specialty) => <li key={specialty}>{specialty}</li>)}
-                </ul>
-                <p className={styles.experience}>{mentor.workExperience}</p>
                 <div className={styles.cardFooter}>
-                  <span className={styles.rating}>
-                    <Star size={13} aria-hidden="true" />
-                    <span>{mentor.rating}<span className="sr-only"> out of 5</span></span>
-                  </span>
-                  <span>{mentor.totalSessions} sessions</span>
-                  <strong>From ₹{mentor.startingPrice}</strong>
+                  <ul className={styles.specialties} aria-label="Areas of expertise">
+                    {mentor.specialties.slice(0, 2).map((specialty) => <li key={specialty}>{specialty}</li>)}
+                  </ul>
+                  <div className={styles.cardStats}>
+                    <span className={styles.rating}>
+                      <Star size={13} aria-hidden="true" />
+                      <span>{mentor.rating}<span className="sr-only"> out of 5</span></span>
+                    </span>
+                    <span>{mentor.totalSessions} sessions</span>
+                    <strong>From ₹{mentor.startingPrice}</strong>
+                  </div>
                 </div>
               </div>
             </li>
