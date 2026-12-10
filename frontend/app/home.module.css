@@ -19,7 +19,10 @@
   --paper: #FAF5F0;
   --rule: color-mix(in srgb, var(--soft) 65%, var(--paper));
   --nav-height: 4.35rem;
-  --gutter: clamp(1rem, 1.45vw, 2.6rem);
+  --content-width: 90rem;
+  --gutter: max(clamp(1rem, 3vw, 3rem), calc((100% - var(--content-width)) / 2));
+  --section-space: clamp(2.5rem, 5vw, 5.5rem);
+  --section-gap: clamp(1.5rem, 3vw, 2.5rem);
   --display: "DrukWide", "Unbounded", "Arial Black", sans-serif;
   min-height: 100svh;
   background: var(--paper);
@@ -53,7 +56,7 @@
   align-items: center;
   column-gap: clamp(1.5rem, 3vw, 4rem);
   min-height: max(37rem, calc(100svh - var(--nav-height)));
-  padding: 3rem var(--gutter) clamp(3.5rem, 4.6vw, 4.75rem);
+  padding: var(--section-space) var(--gutter) max(4rem, var(--section-space));
   overflow: hidden;
   background: var(--paper);
   color: var(--ink);
@@ -187,7 +190,7 @@
   max-width: 100%;
   margin: 0 0 clamp(1.2rem, 1.8vw, 2.35rem);
   font-family: var(--display);
-  font-size: clamp(2.4rem, 4.35vw, 6.5rem);
+  font-size: clamp(2.4rem, 4.35vw, 4.65rem);
   font-weight: 900;
   line-height: 1.08;
   letter-spacing: -0.055em;
@@ -265,14 +268,14 @@
   position: absolute;
   z-index: 2;
   right: var(--gutter);
-  bottom: var(--gutter);
+  bottom: clamp(1rem, 2vw, 1.5rem);
   font-size: 0.85rem;
   text-transform: uppercase;
   letter-spacing: 0.07em;
 }
 
 .visual {
-  justify-self: center;
+  justify-self: end;
   width: 100%;
   max-width: 43rem;
 }
@@ -354,14 +357,9 @@
 }
 
 .mentorSelection {
-  padding: clamp(3.5rem, 6.8vw, 8rem) max(var(--gutter), 5.45vw) clamp(4rem, 9.6vw, 10rem);
+  padding: var(--section-space) var(--gutter);
   background: var(--paper);
   color: var(--ink);
-}
-
-.mentorSelectionInner {
-  max-width: 90rem;
-  margin-inline: auto;
 }
 
 .mentorSelectionHeader {
@@ -462,9 +460,7 @@
 
 .rail ul {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  max-width: 100rem;
-  margin-inline: auto;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
 .rail li + li { border-left: 1px solid var(--rule); }
@@ -518,7 +514,6 @@
     grid-template-columns: minmax(0, 1fr);
     row-gap: 2rem;
     min-height: max(34rem, calc(100svh - var(--nav-height)));
-    padding-bottom: 4rem;
   }
 
   .copy { width: min(100%, 34rem); }

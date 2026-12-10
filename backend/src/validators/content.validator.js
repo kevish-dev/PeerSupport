@@ -26,10 +26,16 @@ export const updateFaqSchema = faqSchema.partial();
 
 export const testimonialSchema = z.object({
   authorName: z.string().trim().min(2, 'Name is required').max(120),
-  authorRole: z.string().trim().max(160).optional(),
-  authorImageUrl: z.string().url('Image must be a valid URL').optional().or(z.literal('')),
+  authorRole: z.string().trim().max(160).nullish(),
+  authorImageUrl: z.string().url('Image must be a valid URL').nullish().or(z.literal('')),
   quote: z.string().trim().min(10, 'Quote is required').max(1000),
-  rating: z.number().int().min(1).max(5).optional(),
+  rating: z.number().int().min(1).max(5).nullish(),
+  sessionType: z.enum([
+    'CAT_PREPARATION', 'CAT_MOCK_ANALYSIS', 'MBA_MOCK_INTERVIEW',
+    'APPLICATION_REVIEW', 'BSCHOOL_SELECTION', 'CAMPUS_LIFE',
+  ]).nullish(),
+  bookingId: z.uuid().nullish(),
+  publicationConsent: z.boolean().optional(),
   isPublished: z.boolean().optional(),
   sortOrder: z.number().int().min(0).optional(),
 });

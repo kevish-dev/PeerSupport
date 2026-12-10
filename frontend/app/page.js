@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { ArrowDown, ArrowRight, ArrowUpRight, Menu } from "lucide-react";
 import HeaderAuthButton from "../components/auth/HeaderAuthButton";
@@ -5,6 +6,7 @@ import CollegeStrip from "../components/home/CollegeStrip";
 import HeadingReveal from "../components/home/HeadingReveal";
 import JourneyCards from "../components/home/JourneyCards";
 import MentorShowcase from "../components/home/MentorShowcase";
+import TestimonialStories from "../components/home/TestimonialStories";
 import { JsonLd, organizationJsonLd, pageMetadata, SITE_DESCRIPTION, websiteJsonLd } from "../lib/seo";
 import styles from "./home.module.css";
 
@@ -13,6 +15,8 @@ export const metadata = pageMetadata({
   title: "1-on-1 CAT Mentorship and MBA Mock Interviews",
   description: SITE_DESCRIPTION,
 });
+
+export const dynamic = "force-dynamic";
 
 const topics = [
   { label: "CAT preparation", href: "/cat-mentorship" },
@@ -108,28 +112,26 @@ export default function HomePage() {
         <JourneyCards />
 
         <section className={styles.mentorSelection} aria-labelledby="mentor-selection-heading" data-replay-public-copy="">
-          <div className={styles.mentorSelectionInner}>
-            <header className={styles.mentorSelectionHeader}>
-              <h2 id="mentor-selection-heading">
-                <span><HeadingReveal>Mentors chosen for</HeadingReveal></span>{" "}
-                <span><HeadingReveal delay={90}>Real MBA guidance</HeadingReveal></span>
-              </h2>
-              <p className={styles.mentorSelectionSubtitle}>For the decisions that shape your MBA journey</p>
-            </header>
-            <div className={styles.mentorSelectionDetails}>
-              <blockquote className={styles.mentorSelectionQuote}>
-                <span aria-hidden="true">“</span>
-                <p>PeerSupport connects you with mentors who have already navigated the choices you are making - from selecting the right B-School and preparing for exams to applications, interviews and campus life.</p>
-              </blockquote>
-              <div className={styles.mentorSelectionCriteria}>
-                <div>
-                  <h3><span>Relevant B-School</span>{" "}<span>Experience</span></h3>
-                  <p>Every mentor brings first-hand perspective from their own MBA journey. Their profile should make their B-School context, expertise and the guidance they can offer clear before a student books a session.</p>
-                </div>
-                <div>
-                  <h3><span>Practical MBA</span>{" "}<span>Knowledge</span></h3>
-                  <p>Mentors are selected for useful, stage-specific guidance: college shortlisting, CAT and other MBA exams, profile building, SOP and resume reviews, mock interviews, and understanding B-School life.</p>
-                </div>
+          <header className={styles.mentorSelectionHeader}>
+            <h2 id="mentor-selection-heading">
+              <span><HeadingReveal>Mentors chosen for</HeadingReveal></span>{" "}
+              <span><HeadingReveal delay={90}>Real MBA guidance</HeadingReveal></span>
+            </h2>
+            <p className={styles.mentorSelectionSubtitle}>For the decisions that shape your MBA journey</p>
+          </header>
+          <div className={styles.mentorSelectionDetails}>
+            <blockquote className={styles.mentorSelectionQuote}>
+              <span aria-hidden="true">“</span>
+              <p>PeerSupport connects you with mentors who have already navigated the choices you are making - from selecting the right B-School and preparing for exams to applications, interviews and campus life.</p>
+            </blockquote>
+            <div className={styles.mentorSelectionCriteria}>
+              <div>
+                <h3><span>Relevant B-School</span>{" "}<span>Experience</span></h3>
+                <p>Every mentor brings first-hand perspective from their own MBA journey. Their profile should make their B-School context, expertise and the guidance they can offer clear before a student books a session.</p>
+              </div>
+              <div>
+                <h3><span>Practical MBA</span>{" "}<span>Knowledge</span></h3>
+                <p>Mentors are selected for useful, stage-specific guidance: college shortlisting, CAT and other MBA exams, profile building, SOP and resume reviews, mock interviews, and understanding B-School life.</p>
               </div>
             </div>
           </div>
@@ -138,6 +140,10 @@ export default function HomePage() {
         <MentorShowcase />
 
         <CollegeStrip />
+
+        <Suspense fallback={null}>
+          <TestimonialStories />
+        </Suspense>
 
         <nav className={styles.rail} aria-label="Mentorship and resources" data-replay-public-copy="">
           <ul id="services">

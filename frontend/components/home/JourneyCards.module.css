@@ -1,12 +1,7 @@
 .journey {
-  padding: clamp(1rem, 3vw, 3rem) var(--gutter);
+  padding: var(--section-space) var(--gutter);
   background: color-mix(in srgb, var(--paper) 86%, var(--soft));
   border-block-start: 1px solid var(--rule);
-}
-
-.stack {
-  max-width: 90rem;
-  margin-inline: auto;
 }
 
 .card {

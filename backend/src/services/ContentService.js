@@ -24,6 +24,22 @@ const createServiceError = (statusCode, message) => {
   return error;
 };
 
+async function validateTestimonial(data, existing) {
+  const isPublished = data.isPublished ?? existing?.isPublished;
+  const consent = data.publicationConsent ?? existing?.publicationConsent;
+  const sessionType = data.sessionType === undefined ? existing?.sessionType : data.sessionType;
+  if (isPublished && (!consent || !sessionType)) {
+    throw createServiceError(400, 'Add a session type and confirm publication consent before publishing.');
+  }
+
+  if (data.bookingId && data.bookingId !== existing?.bookingId) {
+    const booking = await prisma.booking.findUnique({ where: { id: data.bookingId }, select: { status: true } });
+    if (booking?.status !== 'COMPLETED') {
+      throw createServiceError(400, 'Choose a completed booking to verify this session.');
+    }
+  }
+}
+
 /** URL-safe slug; a short suffix keeps same-titled posts from colliding. */
 const slugify = (title) => {
   const base = String(title)
@@ -222,20 +238,44 @@ class ContentService {
 
   // ─── Testimonials ────────────────────────────────────────────────────────
 
-  async listTestimonials({ includeUnpublished = false } = {}) {
-    return prisma.testimonial.findMany({
-      where: includeUnpublished ? {} : { isPublished: true },
-      orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }],
+  async listTestimonials({ includeUnpublished = false, limit } = {}) {
+    const orderBy = [{ sortOrder: 'asc' }, { createdAt: 'desc' }, { id: 'asc' }];
+    if (includeUnpublished) return prisma.testimonial.findMany({ orderBy });
+
+    const testimonials = await prisma.testimonial.findMany({
+      where: { isPublished: true, publicationConsent: true, sessionType: { not: null } },
+      orderBy,
+      take: limit,
+      select: {
+        id: true,
+        authorName: true,
+        authorRole: true,
+        authorImageUrl: true,
+        quote: true,
+        rating: true,
+        sessionType: true,
+        booking: { select: { status: true } },
+      },
     });
+
+    return testimonials.map(({ booking, ...item }) => ({
+      ...item,
+      verifiedSession: booking?.status === 'COMPLETED',
+    }));
   }
 
   async createTestimonial(data) {
+    await validateTestimonial(data);
     return prisma.testimonial.create({ data });
   }
 
   async updateTestimonial(id, data) {
-    const existing = await prisma.testimonial.findUnique({ where: { id }, select: { id: true } });
+    const existing = await prisma.testimonial.findUnique({
+      where: { id },
+      select: { isPublished: true, publicationConsent: true, sessionType: true, bookingId: true },
+    });
     if (!existing) throw createServiceError(404, 'Testimonial not found');
+    await validateTestimonial(data, existing);
     return prisma.testimonial.update({ where: { id }, data });
   }
 

@@ -437,6 +437,7 @@ model Booking {
   attendance SessionAttendance?
 
   sharedDocuments BookingSharedDocument[]
+  testimonials Testimonial[]
 
   @@index([menteeId])
   @@index([mentorProfileId])
@@ -956,16 +957,22 @@ model Testimonial {
   authorRole     String?
   authorImageUrl String?
 
-  quote  String
-  rating Int    @default(5)
+  quote       String
+  rating      Int?
+  sessionType String?
+  bookingId   String?
 
-  isPublished Boolean @default(true)
-  sortOrder   Int     @default(0)
+  publicationConsent Boolean @default(false)
+  isPublished         Boolean @default(false)
+  sortOrder           Int     @default(0)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  booking Booking? @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+
   @@index([isPublished, sortOrder])
+  @@index([bookingId])
 }
 
 // ============================================================

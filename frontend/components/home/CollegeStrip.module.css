@@ -1,21 +1,7 @@
 .strip {
-  padding-block: clamp(1.8rem, 4vw, 3.5rem);
+  padding: var(--section-space) var(--gutter);
   background: var(--paper);
   color: var(--ink);
-}
-
-.header {
-  padding-inline: max(var(--gutter), 5.45vw);
-  margin-bottom: 0.8rem;
-}
-
-.header h2 {
-  margin: 0;
-  color: var(--accent);
-  font-size: 0.8rem;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
 }
 
 .viewport:focus-visible {

@@ -119,11 +119,15 @@ class ContentController {
 
   // ─── Testimonials ────────────────────────────────────────────────────────
 
-  listTestimonials(_req, res) {
+  listTestimonials(req, res) {
+    res.set('Cache-Control', 'no-store');
     return respond(res, {
       message: 'Testimonials fetched',
-      action: () => contentService.listTestimonials(),
+      action: () => contentService.listTestimonials({
+        limit: z.coerce.number().int().min(1).max(100).optional().parse(req.query.limit),
+      }),
       data: (testimonials) => ({ testimonials }),
+      error: { exposeServerError: false },
     });
   }
 

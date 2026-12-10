@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { FileText, Plus, Pencil, Trash2, Quote, HelpCircle } from "lucide-react";
 import { toast } from "sonner";
 import { adminApi } from "../../../lib/api";
+import { testimonialTopics } from "../../../lib/testimonialTopics";
 import {
   Badge,
   Button,
@@ -502,7 +503,7 @@ function TestimonialsPanel() {
         <EmptyState
           icon={Quote}
           title="No testimonials yet"
-          description="Published testimonials appear on the homepage."
+          description="Add an approved quote to publish a testimonial on the homepage."
         />
       )}
 
@@ -513,8 +514,10 @@ function TestimonialsPanel() {
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <h3 className="text-sm font-bold text-gray-900">{item.authorName}</h3>
-                  {item.authorRole && <Badge tone="neutral">{item.authorRole}</Badge>}
-                  {!item.isPublished && <Badge tone="warning">hidden</Badge>}
+                  {item.sessionType && <Badge tone="neutral">{testimonialTopics[item.sessionType]?.label}</Badge>}
+                  {item.isPublished && item.publicationConsent && item.sessionType
+                    ? <Badge tone="success">Published</Badge>
+                    : <Badge tone="warning">Draft</Badge>}
                 </div>
                 <p className="mt-1 line-clamp-2 text-xs italic text-gray-500">“{item.quote}”</p>
               </div>
@@ -564,30 +567,42 @@ function TestimonialModal({ open, item, onClose, onSaved }) {
       authorRole: item?.authorRole ?? "",
       authorImageUrl: item?.authorImageUrl ?? "",
       quote: item?.quote ?? "",
-      rating: String(item?.rating ?? 5),
+      rating: item?.rating == null ? "" : String(item.rating),
+      sessionType: item?.sessionType ?? "",
+      bookingId: item?.bookingId ?? "",
+      publicationConsent: item?.publicationConsent ?? false,
       sortOrder: String(item?.sortOrder ?? 0),
-      isPublished: item?.isPublished ?? true,
+      isPublished: Boolean(item?.isPublished && item?.publicationConsent && item?.sessionType),
     });
   }, [open, item]);
 
-  const set = (key) => (e) =>
+  const set = (key) => (e) => {
+    const value = e.target.type === "checkbox" ? e.target.checked : e.target.value;
     setForm((prev) => ({
       ...prev,
-      [key]: e.target.type === "checkbox" ? e.target.checked : e.target.value,
+      [key]: value,
+      ...(key === "publicationConsent" && !value ? { isPublished: false } : {}),
     }));
+  };
 
   const handleSave = async () => {
     if (form.authorName.trim().length < 2) return toast.error("Author name is required");
     if (form.quote.trim().length < 10) return toast.error("Quote must be at least 10 characters");
+    if (form.isPublished && (!form.publicationConsent || !form.sessionType)) {
+      return toast.error("Add a session type and confirm publication consent before publishing.");
+    }
 
     setSaving(true);
     try {
       const payload = {
         authorName: form.authorName.trim(),
-        authorRole: form.authorRole.trim() || undefined,
-        authorImageUrl: form.authorImageUrl.trim() || undefined,
+        authorRole: form.authorRole.trim() || null,
+        authorImageUrl: form.authorImageUrl.trim() || null,
         quote: form.quote.trim(),
-        rating: Number(form.rating) || 5,
+        rating: form.rating ? Number(form.rating) : null,
+        sessionType: form.sessionType || null,
+        bookingId: form.bookingId.trim() || null,
+        publicationConsent: form.publicationConsent,
         sortOrder: Number(form.sortOrder) || 0,
         isPublished: form.isPublished,
       };
@@ -625,7 +640,7 @@ function TestimonialModal({ open, item, onClose, onSaved }) {
     >
       <div className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Author name" required>
+          <Field label="Public display name" hint="Use the name or initials the author approved." required>
             <Input value={form.authorName ?? ""} onChange={set("authorName")} maxLength={120} />
           </Field>
           <Field label="Role" hint="e.g. IIM-A '26">
@@ -633,7 +648,7 @@ function TestimonialModal({ open, item, onClose, onSaved }) {
           </Field>
         </div>
 
-        <Field label="Quote" required>
+        <Field label="Quote" hint="Use the author’s own words about what changed after the session." required>
           <Textarea value={form.quote ?? ""} onChange={set("quote")} rows={4} maxLength={1000} />
         </Field>
 
@@ -641,8 +656,9 @@ function TestimonialModal({ open, item, onClose, onSaved }) {
           <Field label="Photo URL">
             <Input value={form.authorImageUrl ?? ""} onChange={set("authorImageUrl")} placeholder="https://…" />
           </Field>
-          <Field label="Rating">
-            <Select value={form.rating ?? "5"} onChange={set("rating")}>
+          <Field label="Rating" hint="Use the score the author gave.">
+            <Select value={form.rating ?? ""} onChange={set("rating")}>
+              <option value="">No rating</option>
               {[5, 4, 3, 2, 1].map((r) => (
                 <option key={r} value={r}>
                   {r} star{r === 1 ? "" : "s"}
@@ -655,7 +671,30 @@ function TestimonialModal({ open, item, onClose, onSaved }) {
           </Field>
         </div>
 
-        <Checkbox checked={form.isPublished ?? true} onChange={set("isPublished")} label="Published" />
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Session type">
+            <Select value={form.sessionType ?? ""} onChange={set("sessionType")}>
+              <option value="">Select a session type</option>
+              {Object.entries(testimonialTopics).map(([value, { label }]) => (
+                <option key={value} value={value}>{label}</option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Booking ID" hint="A completed booking adds the Verified session label.">
+            <Input value={form.bookingId ?? ""} onChange={set("bookingId")} maxLength={36} />
+          </Field>
+        </div>
+
+        <Checkbox
+          checked={form.publicationConsent ?? false}
+          onChange={set("publicationConsent")}
+          label="The author approved the quote and details shown here"
+        />
+        <Checkbox
+          checked={form.isPublished ?? false}
+          onChange={set("isPublished")}
+          label="Publish on the homepage"
+        />
       </div>
     </Modal>
   );

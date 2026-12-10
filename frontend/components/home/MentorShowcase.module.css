@@ -8,9 +8,9 @@
   display: grid;
   justify-items: center;
   align-content: center;
-  gap: clamp(1.4rem, 3vw, 2.5rem);
+  gap: var(--section-gap);
   min-height: min(100svh, 53rem);
-  padding: clamp(3.75rem, 7vw, 6rem) max(var(--gutter), 5.45vw);
+  padding: var(--section-space) var(--gutter);
   overflow: hidden;
 }
 
@@ -47,7 +47,6 @@
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: clamp(0.7rem, 1.6vw, 1.5rem);
   width: 100%;
-  max-width: 80rem;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -167,7 +166,7 @@
 @media (min-width: 980px) and (min-height: 720px) and (prefers-reduced-motion: no-preference) {
   .stage {
     min-height: 100svh;
-    padding-block: clamp(2rem, 5vh, 3.75rem);
+    padding-block: min(var(--section-space), 5svh);
   }
 
   .directory svg { transition: translate 200ms ease; }

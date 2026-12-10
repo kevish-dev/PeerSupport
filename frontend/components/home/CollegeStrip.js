@@ -105,10 +105,7 @@ export default function CollegeStrip() {
   }, { scope: viewport });
 
   return (
-    <section className={styles.strip} aria-labelledby="college-strip-heading" data-replay-public-copy="">
-      <header className={styles.header}>
-        <h2 id="college-strip-heading">B-schools</h2>
-      </header>
+    <section className={styles.strip} aria-label="B-schools" data-replay-public-copy="">
       <div
         className={styles.viewport}
         ref={viewport}

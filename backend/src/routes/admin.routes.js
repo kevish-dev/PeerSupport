@@ -137,9 +137,9 @@ router.delete('/content/faqs/:id',
 
 router.get('/content/testimonials', contentController.listAllTestimonials);
 router.post('/content/testimonials',
-  auditStaffAction('TESTIMONIAL_CREATED', 'Testimonial', { resultKey: 'testimonial', resultFields: ['isPublished'] }), contentController.createTestimonial);
+  auditStaffAction('TESTIMONIAL_CREATED', 'Testimonial', { resultKey: 'testimonial', resultFields: ['isPublished', 'publicationConsent', 'sessionType'] }), contentController.createTestimonial);
 router.patch('/content/testimonials/:id',
-  auditStaffAction('TESTIMONIAL_UPDATED', 'Testimonial', { idParam: 'id', resultKey: 'testimonial', resultFields: ['isPublished'], changedFields: ['quote', 'authorName', 'authorRole', 'authorImageUrl', 'rating', 'sortOrder', 'isPublished'] }), contentController.updateTestimonial);
+  auditStaffAction('TESTIMONIAL_UPDATED', 'Testimonial', { idParam: 'id', resultKey: 'testimonial', resultFields: ['isPublished', 'publicationConsent', 'sessionType'], changedFields: ['quote', 'authorName', 'authorRole', 'authorImageUrl', 'rating', 'sortOrder', 'isPublished', 'publicationConsent', 'sessionType', 'bookingId'] }), contentController.updateTestimonial);
 router.delete('/content/testimonials/:id',
   auditStaffAction('TESTIMONIAL_DELETED', 'Testimonial', { idParam: 'id' }), contentController.deleteTestimonial);
 

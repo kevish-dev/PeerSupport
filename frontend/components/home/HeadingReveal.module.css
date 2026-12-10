@@ -9,7 +9,7 @@
     @keyframes heading-wipe {
       from, to {
         /* The first layer covers each line while the second paints its original text color. */
-        background-image: linear-gradient(var(--soft), var(--soft)), linear-gradient(currentColor, currentColor);
+        background-image: linear-gradient(var(--accent), var(--accent)), linear-gradient(currentColor, currentColor);
         background-position: left center;
         background-repeat: no-repeat;
         -webkit-background-clip: border-box, text;
