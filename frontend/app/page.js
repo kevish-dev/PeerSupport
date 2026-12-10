@@ -75,25 +75,26 @@ export default function HomePage() {
               <HeaderAuthButton className={styles.control} />
             </div>
           </header>
-          <div className={styles.copy} data-replay-public-copy="">
-            <h1 id="home-heading">
-              <span className={styles.kicker}>Meet</span>{" "}
-              <span>Your</span>{" "}
-              <span>Mentor.</span>
-            </h1>
-            <div className={styles.intro}>
-              <p className={styles.callout}>One-to-one CAT and MBA mentorship</p>
-              <div>
-                <p className={styles.description}>
-                  Get guidance on CAT preparation, mock analysis, and MBA interviews from mentors who know the process.
-                </p>
-                <Link className={styles.primary} href="/find-mentors">
-                  Find a mentor <ArrowRight size={16} aria-hidden="true" />
-                </Link>
+          <div className={styles.heroContent}>
+            <div className={styles.copy} data-replay-public-copy="">
+              <h1 id="home-heading">
+                <span>Informed MBA Decisions</span>{" "}
+                <span className={styles.headingSubtitle}>Through First-hand B-School Experience</span>
+              </h1>
+              <div className={styles.intro}>
+                <p className={styles.callout}>One-to-one CAT and MBA mentorship</p>
+                <div>
+                  <p className={styles.description}>
+                    Get guidance on CAT preparation, mock analysis, and MBA interviews from mentors who know the process.
+                  </p>
+                  <Link className={styles.primary} href="/find-mentors">
+                    Find a mentor <ArrowRight size={16} aria-hidden="true" />
+                  </Link>
+                </div>
               </div>
             </div>
+            <MentorshipConversation />
           </div>
-          <MentorshipConversation />
           <a href="#how-it-works" className={styles.scroll} data-replay-public-copy="">
             Explore <ArrowDown size={16} aria-hidden="true" />
           </a>

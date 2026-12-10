@@ -33,11 +33,9 @@
   position: relative;
   isolation: isolate;
   display: grid;
-  grid-template-columns: minmax(0, 0.92fr) minmax(0, 1fr);
-  align-items: end;
-  gap: clamp(1.5rem, 5vw, 5.5rem);
+  grid-template-rows: minmax(5.5rem, 1fr) minmax(min-content, 3fr);
   min-height: max(42rem, 100svh);
-  padding: 7rem var(--gutter) clamp(2rem, 3.9vw, 4.5rem);
+  padding-inline: var(--gutter);
   overflow: hidden;
   background:
     radial-gradient(ellipse at 12% 73%, #180908 0%, #250a08 15%, #842b10 29%, transparent 48%),
@@ -134,6 +132,15 @@
 .nav a + a { border-top: 1px solid var(--rule); }
 .nav a:hover, .footer a:hover { text-decoration: underline; text-underline-offset: 0.24em; }
 
+.heroContent {
+  grid-row: 2;
+  display: grid;
+  grid-template-columns: minmax(0, 0.92fr) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(1.5rem, 5vw, 5.5rem);
+  padding-bottom: clamp(3.5rem, 4.6vw, 5rem);
+}
+
 .copy {
   position: relative;
   z-index: 2;
@@ -142,22 +149,23 @@
 }
 
 .copy h1 {
-  width: fit-content;
   margin: 0 0 clamp(1.2rem, 1.8vw, 2.35rem);
   font-family: var(--display);
-  font-size: clamp(3rem, 6.55vw, 11rem);
+  font-size: clamp(2.4rem, 4.35vw, 6.5rem);
   font-weight: 900;
-  line-height: 1.04;
-  letter-spacing: -0.075em;
-  text-transform: uppercase;
+  line-height: 1.08;
+  letter-spacing: -0.055em;
 }
 
 .copy h1 span { display: block; }
 
-.kicker {
-  margin-bottom: 0.55em;
-  font-size: 0.30em;
-  letter-spacing: -0.045em;
+.headingSubtitle {
+  margin-top: 0.55rem;
+  font-family: "Space Grotesk", "Segoe UI", sans-serif;
+  font-size: 0.49em;
+  font-weight: 400;
+  line-height: 1.25;
+  letter-spacing: -0.025em;
 }
 
 .intro {
@@ -395,10 +403,13 @@
 
 @media (max-width: 800px) {
   .hero {
+    min-height: 100svh;
+  }
+
+  .heroContent {
     grid-template-columns: minmax(0, 1fr);
     gap: 1.6rem;
-    min-height: 100svh;
-    padding: 5.5rem var(--gutter) 4.15rem;
+    padding-bottom: 4.15rem;
   }
 
   .hero::after {
@@ -406,7 +417,7 @@
   }
 
   .copy { width: min(100%, 34rem); }
-  .copy h1 { font-size: clamp(3rem, 11vw, 6rem); }
+  .copy h1 { font-size: clamp(2.25rem, 7.5vw, 4rem); }
   .intro { max-width: 30rem; }
 
   .conversation { justify-self: start; }
