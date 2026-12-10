@@ -19,33 +19,54 @@ const topics = [
 
 const mentorSignup = "/auth?mode=register&role=MENTOR";
 
-function MentorshipConversation() {
+const portraitColumns = [
+  [
+    { image: "photo-1500648767791-00dcc994a43e", caption: "CAT preparation", href: "/cat-mentorship" },
+    { image: "photo-1534528741775-53994a69da69", caption: "Study plans", href: "/resources/cat-study-plan" },
+  ],
+  [
+    { image: "photo-1506794778202-cbf6066831db", caption: "Mock interviews", href: "/mba-mock-interviews" },
+    { image: "photo-1531123897727-8f129e1688ce", caption: "MBA resources", href: "/resources" },
+  ],
+  [
+    { image: "photo-1507003211169-0a1dd7228f2d", caption: "Mock analysis", href: "/cat-mock-analysis" },
+    { image: "photo-1524504388940-b1c1722653e1", caption: "Explore mentors", href: "/find-mentors" },
+  ],
+];
+
+function HeroGallery() {
   return (
-    <figure className={styles.conversation} data-replay-public-copy="">
-      <figcaption>Example mentorship conversation</figcaption>
-      <ol className={styles.exchange}>
-        <li className={styles.question}>
-          <div className={styles.portrait} aria-hidden="true">
-            <span className={styles.shoulders} />
-            <span className={styles.face} />
+    <div className={styles.gallery} aria-label="Explore PeerSupport">
+      {portraitColumns.map((portraits, columnIndex) => (
+        <div className={styles.galleryColumn} key={portraits[0].image}>
+          <div className={styles.portraitTrack}>
+            {["original", "loop"].map((cycle) => {
+              const isLoop = cycle === "loop";
+              return (
+                <div className={styles.portraitPair} aria-hidden={isLoop || undefined} key={cycle}>
+                  {portraits.map(({ image, caption, href }, index) => (
+                    <Link key={image} href={href} className={styles.tile} tabIndex={isLoop ? -1 : undefined}>
+                      <img
+                        src={`https://images.unsplash.com/${image}?auto=format&fit=crop&w=640&q=78`}
+                        alt=""
+                        width={640}
+                        height={800}
+                        loading={isLoop || index > 0 ? "lazy" : "eager"}
+                        fetchPriority={!isLoop && columnIndex === 1 && index === 0 ? "high" : undefined}
+                        referrerPolicy="no-referrer"
+                      />
+                      <span className={styles.caption} data-replay-public-copy="">
+                        {caption}<ArrowUpRight size={13} aria-hidden="true" />
+                      </span>
+                    </Link>
+                  ))}
+                </div>
+              );
+            })}
           </div>
-          <div className={styles.bubble}>
-            <p className={styles.speaker}>IIM Calcutta aspirant</p>
-            <p>What’s Joka culture like? How did you find your people in the first few weeks?</p>
-          </div>
-        </li>
-        <li className={styles.answer}>
-          <div className={styles.portrait} aria-hidden="true">
-            <span className={styles.shoulders} />
-            <span className={styles.face} />
-          </div>
-          <div className={styles.bubble}>
-            <p className={styles.speaker}>IIM Calcutta · Second-year student</p>
-            <p>I got to know people through my study group and by trying a club I was curious about. Give yourself a few weeks to settle in. You don’t have to join everything at once.</p>
-          </div>
-        </li>
-      </ol>
-    </figure>
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -75,25 +96,26 @@ export default function HomePage() {
               <HeaderAuthButton className={styles.control} />
             </div>
           </header>
-          <div className={styles.heroContent}>
-            <div className={styles.copy} data-replay-public-copy="">
-              <h1 id="home-heading">
-                <span>Informed MBA Decisions</span>{" "}
-                <span className={styles.headingSubtitle}>Through First-hand B-School Experience</span>
-              </h1>
-              <div className={styles.intro}>
-                <p className={styles.callout}>One-to-one CAT and MBA mentorship</p>
-                <div>
-                  <p className={styles.description}>
-                    Get guidance on CAT preparation, mock analysis, and MBA interviews from mentors who know the process.
-                  </p>
-                  <Link className={styles.primary} href="/find-mentors">
-                    Find a mentor <ArrowRight size={16} aria-hidden="true" />
-                  </Link>
-                </div>
+          <label className={styles.carouselControl} data-replay-public-copy="">
+            <input type="checkbox" /> Pause portraits
+          </label>
+          <HeroGallery />
+          <div className={styles.copy} data-replay-public-copy="">
+            <h1 id="home-heading">
+              <span>Informed MBA Decisions</span>{" "}
+              <span className={styles.headingSubtitle}>Through First-hand B-School Experience</span>
+            </h1>
+            <div className={styles.intro}>
+              <p className={styles.callout}>One-to-one CAT and MBA mentorship</p>
+              <div>
+                <p className={styles.description}>
+                  Get guidance on CAT preparation, mock analysis, and MBA interviews from mentors who know the process.
+                </p>
+                <Link className={styles.primary} href="/find-mentors">
+                  Find a mentor <ArrowRight size={16} aria-hidden="true" />
+                </Link>
               </div>
             </div>
-            <MentorshipConversation />
           </div>
           <a href="#how-it-works" className={styles.scroll} data-replay-public-copy="">
             Explore <ArrowDown size={16} aria-hidden="true" />
