@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, ArrowUpRight } from "lucide-react";
+import { ArrowDown, ArrowRight, ArrowUpRight } from "lucide-react";
 import HeaderAuthButton from "../components/auth/HeaderAuthButton";
 import { JsonLd, organizationJsonLd, pageMetadata, SITE_DESCRIPTION, websiteJsonLd } from "../lib/seo";
 import styles from "./home.module.css";
@@ -20,38 +20,33 @@ const topics = [
 const mentorSignup = "/auth?mode=register&role=MENTOR";
 
 const gallery = [
-  { image: "photo-1523050854058-8df90110c9f1", caption: "The MBA journey" },
-  { image: "photo-1455390582262-044cdead277a", caption: "Build a study plan", href: "/resources/cat-study-plan" },
-  { image: "photo-1517486808906-6ca8b3f04846", caption: "Find a mentor", href: "/find-mentors" },
-  { image: "photo-1521737711867-e3b97375f902", caption: "Practise your interview", href: "/mba-mock-interviews" },
-  { image: "photo-1507842217343-583bb7270b66", caption: "Explore the guides", href: "/resources" },
+  { image: "photo-1500648767791-00dcc994a43e", caption: "CAT preparation", href: "/cat-mentorship" },
+  { image: "photo-1534528741775-53994a69da69", caption: "Study plans", href: "/resources/cat-study-plan" },
+  { image: "photo-1506794778202-cbf6066831db", caption: "Mock interviews", href: "/mba-mock-interviews" },
+  { image: "photo-1531123897727-8f129e1688ce", caption: "MBA resources", href: "/resources" },
+  { image: "photo-1507003211169-0a1dd7228f2d", caption: "Mock analysis", href: "/cat-mock-analysis" },
+  { image: "photo-1524504388940-b1c1722653e1", caption: "Explore mentors", href: "/find-mentors" },
 ];
 
 function HeroGallery() {
   return (
     <div className={styles.gallery} aria-label="Explore PeerSupport">
       {gallery.map(({ image, caption, href }, index) => {
-        const photo = (
-          <>
+        return (
+          <Link key={image} href={href} className={styles.tile}>
             <img
               src={`https://images.unsplash.com/${image}?auto=format&fit=crop&w=640&q=78`}
               alt=""
               width={640}
               height={800}
-              loading={index < 2 ? "eager" : "lazy"}
-              fetchPriority={index === 0 ? "high" : undefined}
+              loading={index % 2 === 0 ? "eager" : "lazy"}
+              fetchPriority={index === 2 ? "high" : undefined}
               referrerPolicy="no-referrer"
             />
             <span className={styles.caption} data-replay-public-copy="">
-              {caption}{href && <ArrowUpRight size={14} aria-hidden="true" />}
+              {caption}<ArrowUpRight size={13} aria-hidden="true" />
             </span>
-          </>
-        );
-
-        return href ? (
-          <Link key={image} href={href} className={styles.tile}>{photo}</Link>
-        ) : (
-          <div key={image} className={styles.tile}>{photo}</div>
+          </Link>
         );
       })}
     </div>
@@ -65,40 +60,47 @@ export default function HomePage() {
       <JsonLd data={websiteJsonLd()} />
       <a href="#main-content" className={styles.skip}>Skip to content</a>
 
-      <header className={styles.header}>
-        <Link href="/" className={styles.wordmark} data-replay-public-copy="">
-          <span className={styles.mark} aria-hidden="true">P</span>
-          PeerSupport
-        </Link>
-        <nav aria-label="Main navigation" className={styles.nav} data-replay-public-copy="">
-          <Link href="/find-mentors">Explore mentors</Link>
-          <Link href="#how-it-works">Explore guidance</Link>
-          <Link href={mentorSignup}>For mentors</Link>
-        </nav>
-        <div data-replay-private="">
-          <HeaderAuthButton className={styles.account} />
-        </div>
-      </header>
-
       <main id="main-content" tabIndex={-1} className={styles.main}>
         <section id="about" aria-labelledby="home-heading" className={styles.hero}>
+          <header className={styles.header}>
+            <div className={styles.brand} data-replay-public-copy="">
+              <Link href="/" className={styles.wordmark} aria-label="PeerSupport home">PS</Link>
+              <details className={styles.menu}>
+                <summary className={styles.control}>Menu</summary>
+                <nav className={styles.nav} aria-label="Main navigation">
+                  <Link href="/find-mentors">Explore mentors</Link>
+                  <Link href="/cat-mentorship">CAT mentorship</Link>
+                  <Link href="/resources">MBA resources</Link>
+                  <Link href={mentorSignup}>Become a mentor</Link>
+                </nav>
+              </details>
+            </div>
+            <div data-replay-private="">
+              <HeaderAuthButton className={styles.control} />
+            </div>
+          </header>
+          <HeroGallery />
           <div className={styles.copy} data-replay-public-copy="">
-            <p className={styles.kicker}>One-to-one CAT and MBA mentorship</p>
             <h1 id="home-heading">
-              <span>Get ready</span>{" "}
-              <span>for your <em>MBA.</em></span>
+              <span className={styles.kicker}>Meet</span>{" "}
+              <span>Your</span>{" "}
+              <span>Mentor.</span>
             </h1>
-            <p className={styles.description}>
-              Get one-to-one help with CAT preparation, mock analysis, and MBA interviews from mentors who know the process.
-            </p>
-            <div className={styles.actions}>
-              <Link className={styles.primary} href="/find-mentors">
-                Find a mentor <ArrowRight size={17} aria-hidden="true" />
-              </Link>
-              <Link className={styles.secondary} href={mentorSignup}>Become a mentor</Link>
+            <div className={styles.intro}>
+              <p className={styles.callout}>One-to-one CAT and MBA mentorship</p>
+              <div>
+                <p className={styles.description}>
+                  Get guidance on CAT preparation, mock analysis, and MBA interviews from mentors who know the process.
+                </p>
+                <Link className={styles.primary} href="/find-mentors">
+                  Find a mentor <ArrowRight size={16} aria-hidden="true" />
+                </Link>
+              </div>
             </div>
           </div>
-          <HeroGallery />
+          <a href="#how-it-works" className={styles.scroll} data-replay-public-copy="">
+            Explore <ArrowDown size={16} aria-hidden="true" />
+          </a>
         </section>
 
         <nav id="how-it-works" className={styles.rail} aria-label="Mentorship and resources" data-replay-public-copy="">
