@@ -55,7 +55,8 @@ export default function PublicNavbar() {
           return (
             <Link key={href} href={href} aria-current={current ? "page" : undefined}
               data-active={active ? "" : undefined} onClick={closeMenu}>
-              {label}
+              <span>{label}</span>
+              <span className={styles.boldWidth} aria-hidden="true">{label}</span>
             </Link>
           );
         })}

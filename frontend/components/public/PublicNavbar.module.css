@@ -17,7 +17,7 @@
   align-items: center;
   gap: clamp(0.95rem, 1.65vw, 2.2rem);
   font-size: 0.88rem;
-  font-weight: 700;
+  font-weight: 500;
 }
 
 .nav a,
@@ -30,12 +30,19 @@
 }
 
 .nav a {
-  background: linear-gradient(var(--soft), var(--soft)) left bottom 0.4rem / 0 1px no-repeat;
+  display: inline-grid;
+}
+
+.nav a > span { grid-area: 1 / 1; }
+
+.boldWidth {
+  font-weight: 700;
+  visibility: hidden;
 }
 
 .nav a:is(:hover, :focus-visible, [data-active]) {
   color: var(--accent);
-  background-size: 100% 1px;
+  font-weight: 700;
 }
 
 .header :is(a, button):focus-visible {
@@ -88,7 +95,6 @@
   .nav a {
     justify-content: flex-start;
     padding-inline: 0.25rem;
-    background: none;
   }
 
   .nav a + a { border-top: 1px solid var(--rule); }
@@ -105,7 +111,7 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .nav a { transition: color 180ms ease, background-size 230ms ease; }
+  .nav a { transition: color 180ms ease; }
   .control { transition: background-color 180ms ease, translate 180ms ease; }
   .control:is(:hover, :focus-visible) { translate: 0 -2px; }
 }
