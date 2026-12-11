@@ -9,6 +9,7 @@ import MentorShowcase from "../components/home/MentorShowcase";
 import TestimonialStories from "../components/home/TestimonialStories";
 import { JsonLd, organizationJsonLd, pageMetadata, SITE_DESCRIPTION, websiteJsonLd } from "../lib/seo";
 import styles from "./home.module.css";
+import brand from "./landingTheme.module.css";
 
 export const metadata = pageMetadata({
   path: "/",
@@ -41,14 +42,14 @@ function NavigationLinks() {
 
 export default function HomePage() {
   return (
-    <div className={styles.home}>
+    <div className={`${brand.theme} ${styles.home}`}>
       <JsonLd data={organizationJsonLd()} />
       <JsonLd data={websiteJsonLd()} />
       <a href="#main-content" className={styles.skip}>Skip to content</a>
 
       <header className={styles.header}>
-        <Link href="/" className={styles.wordmark} data-replay-public-copy="">
-          <span className={styles.brandMark} aria-hidden="true">PS</span>
+        <Link href="/" className={brand.wordmark} data-replay-public-copy="">
+          <span className={brand.brandMark} aria-hidden="true">PS</span>
           PeerSupport
         </Link>
         <nav className={styles.desktopNav} aria-label="Main navigation" data-replay-public-copy="">

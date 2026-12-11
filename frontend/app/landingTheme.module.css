@@ -1,0 +1,49 @@
+@font-face {
+  font-family: "DrukWide";
+  src: local("DrukWide-Bold"), local("Druk Wide Bold"), local("DrukWide");
+  font-weight: 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Unbounded";
+  src: url("/fonts/unbounded-latin-900.woff2") format("woff2");
+  font-weight: 900;
+  font-display: swap;
+}
+
+.theme {
+  --ink: #3D1F46;
+  --accent: #87518B;
+  --soft: #C9A66B;
+  --paper: #FAF5F0;
+  --rule: color-mix(in srgb, var(--soft) 65%, var(--paper));
+  --nav-height: 4.35rem;
+  --content-width: 90rem;
+  --gutter: max(clamp(1rem, 3vw, 3rem), calc((100% - var(--content-width)) / 2));
+  --display: "DrukWide", "Unbounded", "Arial Black", sans-serif;
+}
+
+.wordmark {
+  display: inline-flex;
+  justify-self: start;
+  align-items: center;
+  gap: 0.55rem;
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  white-space: nowrap;
+}
+
+.brandMark {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  aspect-ratio: 1;
+  background: var(--ink);
+  color: var(--paper);
+  font-family: var(--display);
+  font-size: 0.8rem;
+  font-weight: 900;
+  letter-spacing: -0.08em;
+}
