@@ -1,10 +1,13 @@
+import workspace from "../shared/Workspace.module.css";
+import styles from "./Public.module.css";
+
 export function LegalSection({ title, children, first = false }) {
   return (
-    <section data-replay-public-copy="" className={first ? "" : "mt-8 sm:mt-10"}>
+    <section data-replay-public-copy="" className={styles.legalSection} data-first={first || undefined}>
       {title && (
-        <h2 className="text-base sm:text-lg font-bold text-gray-900">{title}</h2>
+        <h2 className={workspace.sectionTitle}>{title}</h2>
       )}
-      <div className="mt-2.5 space-y-3 text-sm leading-relaxed text-gray-600">
+      <div className={`mt-2 space-y-3 ${workspace.muted}`}>
         {children}
       </div>
     </section>
@@ -23,7 +26,7 @@ export function LegalList({ items }) {
 
 export function LastUpdated({ date }) {
   return (
-    <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">
+    <p className="text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">
       Last updated: {date}
     </p>
   );

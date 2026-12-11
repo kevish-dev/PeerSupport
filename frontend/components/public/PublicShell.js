@@ -1,8 +1,8 @@
-"use client";
-
 import Link from "next/link";
 import PublicNavbar from "./PublicNavbar";
-import { cx } from "../ui/kit";
+import brand from "../../app/landingTheme.module.css";
+import workspace from "../shared/Workspace.module.css";
+import styles from "./Public.module.css";
 
 const FOOTER_LINKS = [
   { href: "/find-mentors", label: "Find Mentors" },
@@ -10,54 +10,33 @@ const FOOTER_LINKS = [
   { href: "/mba-mock-interviews", label: "Mock Interviews" },
   { href: "/resources", label: "Resources" },
   { href: "/faq", label: "Help" },
+  { href: "/about", label: "About" },
 ];
 
-/**
- * Shared layout for public content pages.
- */
 export default function PublicShell({ children, title, description, wide = false }) {
+  const measure = wide ? workspace.page : `${workspace.page} ${styles.narrow}`;
+
   return (
-    <div className="flex min-h-screen flex-col bg-white">
+    <div className={`${brand.theme} ${workspace.palette} ${styles.shell}`}>
       <PublicNavbar />
-
-      <main className="flex-1">
+      <main>
         {(title || description) && (
-          <div data-replay-public-copy="" className="border-b border-gray-100">
-            <div
-              className={cx(
-                "mx-auto px-4 py-10 sm:px-6 sm:py-14",
-                wide ? "max-w-6xl" : "max-w-4xl"
-              )}
-            >
-              {title && (
-                <h1 className="text-2xl font-extrabold tracking-tight text-gray-900 sm:text-3xl">
-                  {title}
-                </h1>
-              )}
-              {description && (
-                <p className="mt-2 max-w-2xl text-sm leading-relaxed text-gray-500">
-                  {description}
-                </p>
-              )}
+          <header data-replay-public-copy="" className={styles.intro}>
+            <div className={measure}>
+              {title && <h1 className={workspace.title}>{title}</h1>}
+              {description && <p>{description}</p>}
             </div>
-          </div>
+          </header>
         )}
-
-        <div className={cx("mx-auto px-4 py-8 sm:px-6 sm:py-10", wide ? "max-w-6xl" : "max-w-4xl")}>
-          {children}
-        </div>
+        <div className={measure}>{children}</div>
       </main>
 
-      <footer data-replay-public-copy="" className="border-t border-gray-100 bg-gray-50/60">
-        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-4 py-6 text-xs text-gray-500 sm:flex-row sm:px-6">
+      <footer data-replay-public-copy="" className={styles.footer}>
+        <div className={workspace.page}>
           <span>© {new Date().getFullYear()} PeerSupport. All rights reserved.</span>
-          <div className="flex flex-wrap justify-center gap-x-4 gap-y-2">
-            {[...FOOTER_LINKS, { href: "/about", label: "About" }].map((link) => (
-              <Link key={link.href} href={link.href} className="transition-colors hover:text-gray-900">
-                {link.label}
-              </Link>
-            ))}
-          </div>
+          <nav aria-label="Footer">
+            {FOOTER_LINKS.map(({ href, label }) => <Link key={href} href={href}>{label}</Link>)}
+          </nav>
         </div>
       </footer>
     </div>

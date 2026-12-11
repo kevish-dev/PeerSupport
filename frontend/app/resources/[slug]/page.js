@@ -7,6 +7,9 @@ import { resolveUploadUrl } from "../../../lib/api";
 import { getPublicContent } from "../../../lib/publicContent";
 import { absoluteUrl, JsonLd, ORGANIZATION_ID, pageMetadata, resourcePath, summarize } from "../../../lib/seo";
 
+import workspace from "../../../components/shared/Workspace.module.css";
+import styles from "../../../components/public/Public.module.css";
+
 export const dynamic = "force-dynamic";
 
 async function fetchPost(slug) {
@@ -58,13 +61,13 @@ export default async function ArticlePage({ params }) {
       ]} />
 
       <article>
-        <header className="mb-8">
+        <header className={`${styles.editorialHeader} mb-5`}>
           {post.tags?.length > 0 && (
             <div className="mb-3 flex flex-wrap gap-1.5">
               {post.tags.map((tag) => (
                 <span
                   key={tag}
-                  className="rounded-md bg-[#EEF0FE] px-2 py-0.5 text-[11px] font-semibold text-[#5061E4]"
+                  className="bg-[var(--tint)] px-2 py-0.5 text-[11px] font-semibold text-[var(--accent)]"
                 >
                   {tag}
                 </span>
@@ -72,17 +75,17 @@ export default async function ArticlePage({ params }) {
             </div>
           )}
 
-          <h1 className="text-2xl font-extrabold leading-tight tracking-tight text-gray-900 sm:text-4xl">
+          <h1 className={workspace.title}>
             {post.title}
           </h1>
 
           {post.excerpt && (
-            <p className="mt-3 text-base leading-relaxed text-gray-500">{post.excerpt}</p>
+            <p className="mt-3 text-base leading-relaxed text-[var(--muted)]">{post.excerpt}</p>
           )}
 
-          <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-400">
+          <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--muted)]">
             {post.authorName && (
-              <span className="font-medium text-gray-600">{post.authorName}</span>
+              <span className="font-medium text-[var(--muted)]">{post.authorName}</span>
             )}
             {post.publishedAt && (
               <time dateTime={post.publishedAt}>
@@ -105,7 +108,7 @@ export default async function ArticlePage({ params }) {
             src={cover}
             decoding="async"
             alt=""
-            className="mb-8 w-full rounded-xl border border-gray-100 object-cover"
+            className="mb-8 w-full border border-[var(--rule)] object-cover"
           />
         )}
 
@@ -116,23 +119,23 @@ export default async function ArticlePage({ params }) {
             .split(/\n{2,}/)
             .filter((block) => block.trim())
             .map((block, i) => (
-              <p key={i} className="whitespace-pre-wrap text-[15px] leading-7 text-gray-700">
+              <p key={i} className="whitespace-pre-wrap text-[15px] leading-7 text-[var(--ink)]">
                 {block.trim()}
               </p>
             ))}
         </div>
       </article>
 
-      <p className="mt-8 text-sm"><Link href="/resources/iim-interview-preparation" className="font-semibold text-indigo-700 hover:underline">Read the IIM interview preparation guide</Link></p>
+      <p className="mt-8 text-sm"><Link href="/resources/iim-interview-preparation" className="font-semibold text-[var(--accent)] hover:underline">Read the IIM interview preparation guide</Link></p>
 
-      <div className="mt-12 rounded-xl border border-gray-200 bg-gray-50/60 p-6 text-center">
-        <p className="text-sm font-bold text-gray-900">Want feedback on your own profile?</p>
-        <p className="mt-1 text-xs text-gray-500">
+      <div className={`${styles.related} mt-7`}>
+        <p className="text-sm font-bold text-[var(--ink)]">Want feedback on your own profile?</p>
+        <p className="mt-1 text-xs text-[var(--muted)]">
           Compare available one-to-one mentoring or MBA mock interview sessions.
         </p>
         <Link
           href="/find-mentors"
-          className="mt-4 inline-flex rounded-lg bg-[#5061E4] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#4453cc]"
+          className={`${workspace.primary} mt-4`}
         >
           Find a mentor
         </Link>

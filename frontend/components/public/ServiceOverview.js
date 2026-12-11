@@ -4,6 +4,9 @@ import PublicShell from "./PublicShell";
 import { readPublicIndex } from "../../lib/publicContent";
 import { absoluteUrl, JsonLd, mentorProfilePath, ORGANIZATION_ID } from "../../lib/seo";
 
+import workspace from "../shared/Workspace.module.css";
+import styles from "./Public.module.css";
+
 const formatInr = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 });
 
 export default async function ServiceOverview({ path, title, description, topic, sections, questions, related }) {
@@ -30,57 +33,57 @@ export default async function ServiceOverview({ path, title, description, topic,
           priceCurrency: "INR",
         })) }),
       }} />
-      <div className="space-y-8">
-        <Link data-replay-public-copy="" href={directory} className="inline-flex rounded-lg bg-[#5061E4] px-5 py-2.5 font-semibold text-white hover:bg-[#4453cc]">
+      <div className={`${styles.editorial} space-y-7`}>
+        <Link data-replay-public-copy="" href={directory} className={workspace.primary}>
           {topic === "interviews" ? "Find mock interview mentors" : "Find CAT mentors"}
         </Link>
         {sections.map(({ heading, body, bullets }) => (
           <section data-replay-public-copy="" key={heading}>
-            <h2 className="text-xl font-bold text-gray-900">{heading}</h2>
-            {body && <p className="mt-3 leading-7 text-gray-700">{body}</p>}
-            {bullets && <ul className="mt-3 list-disc space-y-2 pl-5 leading-7 text-gray-700">{bullets.map((item) => <li key={item}>{item}</li>)}</ul>}
+            <h2 className="text-xl font-bold text-[var(--ink)]">{heading}</h2>
+            {body && <p className="mt-3 leading-7 text-[var(--ink)]">{body}</p>}
+            {bullets && <ul className="mt-3 list-disc space-y-2 pl-5 leading-7 text-[var(--ink)]">{bullets.map((item) => <li key={item}>{item}</li>)}</ul>}
           </section>
         ))}
         <section>
-          <h2 data-replay-public-copy="" className="text-xl font-bold text-gray-900">Session prices and duration</h2>
-          <p className="mt-3 leading-7 text-gray-700">Mentors set their own rates and session lengths. Check their profile for the current price and choose a slot before paying.</p>
+          <h2 data-replay-public-copy="" className="text-xl font-bold text-[var(--ink)]">Session prices and duration</h2>
+          <p className="mt-3 leading-7 text-[var(--ink)]">Mentors set their own rates and session lengths. Check their profile for the current price and choose a slot before paying.</p>
           {offers.length > 0 ? (
-            <ul className="mt-4 grid gap-3 sm:grid-cols-2">
+            <ul className={`${styles.cards} mt-4`}>
               {offers.map((offer) => (
-                <li key={offer.id} className="rounded-lg border border-gray-200 p-4">
-                  <Link href={mentorProfilePath(offer.mentorProfile.id)} className="font-semibold text-indigo-700 hover:underline">
+                <li key={offer.id} className={`${workspace.panel} ${workspace.panelPadding} ${workspace.stack}`}>
+                  <Link href={`${mentorProfilePath(offer.mentorProfile.id)}#sessions`} className="font-semibold text-[var(--accent)] hover:underline">
                     {offer.title || "Mentoring session"} with {offer.mentorProfile.user.name}
                   </Link>
-                  <p className="mt-1 text-sm text-gray-600">{offer.durationMinutes} minutes · {formatInr.format(offer.price)}</p>
-                    {offer.description && <p className="mt-2 line-clamp-3 text-sm leading-6 text-gray-700">{offer.description}</p>}
+                  <p className="mt-1 text-sm text-[var(--muted)]">{offer.durationMinutes} minutes · {formatInr.format(offer.price)}</p>
+                    {offer.description && <p className="mt-2 line-clamp-3 text-sm leading-6 text-[var(--ink)]">{offer.description}</p>}
                 </li>
               ))}
             </ul>
-          ) : <p className="mt-2 text-sm leading-6 text-gray-600">
+          ) : <p className="mt-2 text-sm leading-6 text-[var(--muted)]">
             {data ? "There are no public session listings for this topic right now." : "Session listings are temporarily unavailable."}{" "}
-            <Link href={directory} className="font-semibold text-indigo-700 hover:underline">Browse the mentor directory.</Link>
+            <Link href={directory} className="font-semibold text-[var(--accent)] hover:underline">Browse the mentor directory.</Link>
           </p>}
         </section>
         <section data-replay-public-copy="" aria-labelledby="session-questions">
-          <h2 id="session-questions" className="text-xl font-bold text-gray-900">Frequently asked questions</h2>
-          <dl className="mt-3 space-y-4">
+          <h2 id="session-questions" className="text-xl font-bold text-[var(--ink)]">Frequently asked questions</h2>
+          <div className={`${styles.faqList} mt-3`}>
             {questions.map(([question, answer]) => (
-              <div key={question}>
-                <dt className="font-semibold text-gray-900">{question}</dt>
-                <dd className="mt-1 leading-7 text-gray-700">{answer}</dd>
-              </div>
+              <details key={question}>
+                <summary>{question}</summary>
+                <div>{answer}</div>
+              </details>
             ))}
-          </dl>
+          </div>
           <p className="mt-4 text-sm">
-            <Link href="/faq" className="font-semibold text-indigo-700 hover:underline">See booking FAQs</Link>
+            <Link href="/faq" className="font-semibold text-[var(--accent)] hover:underline">See booking FAQs</Link>
             {" · "}
-            <Link href="/refund-policy" className="font-semibold text-indigo-700 hover:underline">Read the refund policy</Link>
+            <Link href="/refund-policy" className="font-semibold text-[var(--accent)] hover:underline">Read the refund policy</Link>
           </p>
         </section>
-        <aside data-replay-public-copy="" className="rounded-xl bg-indigo-50 p-5" aria-label="Related resources">
+        <aside data-replay-public-copy="" className={styles.related} aria-label="Related resources">
           <ul className="space-y-2">
             {related.map(({ label, href }) => (
-              <li key={href}><Link href={href} className="font-semibold text-indigo-700 hover:underline">{label}</Link></li>
+              <li key={href}><Link href={href} className="font-semibold text-[var(--accent)] hover:underline">{label}</Link></li>
             ))}
           </ul>
         </aside>

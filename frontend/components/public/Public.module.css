@@ -1,0 +1,89 @@
+.shell {
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
+  background: var(--paper);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.shell main { flex: 1; }
+.narrow { max-width: 61rem; }
+.intro { border-bottom: 1px solid var(--rule); background: var(--tint); }
+.intro p { max-width: 59ch; margin-top: 0.65rem; color: var(--muted); line-height: 1.65; }
+.footer { border-top: 1px solid var(--rule); }
+.footer > div { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.9rem 1.5rem; padding-block: 1.2rem; font-size: 0.85rem; }
+.footer nav { display: flex; flex-wrap: wrap; gap: 0.55rem 1rem; }
+.footer a:hover { color: var(--accent); text-decoration: underline; }
+.shell :is(a, button, input, select, textarea, summary):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.profileLead {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: clamp(0.9rem, 3vw, 2rem);
+  border-top: 3px solid var(--accent);
+  background: var(--tint);
+}
+.profileLead h1 { max-width: 100%; }
+.profileLead strong { color: var(--accent); }
+.profileLead .portrait {
+  display: grid;
+  width: clamp(4.5rem, 15vw, 8.5rem);
+  flex: 0 0 auto;
+  aspect-ratio: 1;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid var(--rule);
+  background: var(--surface);
+  color: var(--accent);
+  font-size: 2rem;
+  font-weight: 800;
+}
+.portrait img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.profileContent { display: grid; align-items: start; gap: 1rem; }
+.publicServices { min-width: 0; scroll-margin-top: 1rem; }
+.publicServices li { display: grid; align-content: start; gap: 0.6rem; padding-block: 1rem; border-top: 1px solid var(--rule); }
+.publicServices li:last-child { padding-bottom: 0; }
+.serviceTitle { font-weight: 800; font-size: 1rem; }
+.serviceMeta { display: flex; align-items: center; flex-wrap: wrap; gap: 0.45rem 0.9rem; color: var(--muted); font-size: 0.9rem; }
+.serviceMeta strong { color: var(--ink); font-size: 1.1rem; font-variant-numeric: tabular-nums; }
+.serviceMeta svg { flex-shrink: 0; }
+.blockText { white-space: pre-wrap; line-height: 1.65; }
+.profileList { display: grid; gap: 0.6rem; }
+.profileList li + li { border-top: 1px solid var(--rule); padding-top: 0.7rem; }
+.missing { min-height: min(60svh, 36rem); display: grid; align-content: center; }
+
+@media (min-width: 58rem) {
+  .profileContent { grid-template-columns: minmax(0, 1.6fr) minmax(19rem, 1fr); }
+  .profileLead { flex-wrap: nowrap; }
+}
+
+.editorialHeader { padding: clamp(1rem, 2.8vw, 1.6rem); border: 1px solid var(--rule); border-top: 3px solid var(--accent); background: var(--tint); }
+.editorialHeader p { max-width: 68ch; }
+.editorial > section + section { border-top: 1px solid var(--rule); padding-top: 1.1rem; }
+.related { padding: clamp(1rem, 2.5vw, 1.5rem); border: 1px solid var(--rule); border-inline-start: 3px solid var(--soft); background: var(--gold-tint); }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: 1rem; }
+.resourceCard { display: flex; min-width: 0; height: 100%; flex-direction: column; overflow: hidden; }
+.resourceCard img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
+.resourceCard:hover { border-color: var(--accent); }
+.toolForm input:not([type="checkbox"]), .searchInput {
+  min-width: 0;
+  min-height: 2.75rem;
+  border: 1px solid var(--rule);
+  background: var(--surface);
+  padding: 0.55rem 0.75rem;
+  color: var(--ink);
+  font-size: 1rem;
+}
+.faqList { display: grid; gap: 0.5rem; }
+.faqList details { border: 1px solid var(--rule); background: var(--surface); }
+.faqList details[open] { border-inline-start: 3px solid var(--accent); }
+.faqList summary { min-height: 2.75rem; padding: 0.75rem 1rem; cursor: pointer; font-weight: 750; }
+.faqList details > div { padding: 0 1rem 1rem; color: var(--muted); line-height: 1.6; }
+.legalSection { padding: 1.25rem 0; border-top: 1px solid var(--rule); }
+.legalSection[data-first] { border: 0; padding-top: 0; }
+.legalSection p, .legalSection li { font-size: 0.98rem; line-height: 1.65; }
+
+@media (max-width: 57.99rem) {
+  .profileContent > .publicServices { grid-row: 1; }
+}

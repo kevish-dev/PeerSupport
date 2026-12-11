@@ -8,6 +8,9 @@ import { absoluteUrl, JsonLd, ORGANIZATION_ID, pageMetadata } from "../../../lib
 const path = "/resources/iim-interview-preparation";
 const { updatedAt } = editorialGuides.interviewPreparation;
 const { title, excerpt, publishedAt } = interviewGuide;
+import workspace from "../../../components/shared/Workspace.module.css";
+import styles from "../../../components/public/Public.module.css";
+
 export const metadata = pageMetadata({ path, title, description: excerpt, type: "article", publishedTime: publishedAt, modifiedTime: updatedAt });
 
 const preparation = [
@@ -48,47 +51,47 @@ export default function IimInterviewGuide() {
         mainEntityOfPage: absoluteUrl(path),
         inLanguage: "en-IN",
       }} />
-      <article className="space-y-8 leading-7 text-gray-700">
-        <header className="space-y-3">
-          <h1 className="text-3xl font-extrabold tracking-tight text-gray-900 sm:text-4xl">{title}</h1>
+      <article className="space-y-8 leading-7 text-[var(--ink)]">
+        <header className={`${styles.editorialHeader} ${workspace.stack}`}>
+          <h1 className={workspace.title}>{title}</h1>
           <p>Prepare for an IIM personal interview by reviewing the evidence behind your application, practising why you want an MBA, and taking a timed mock that includes follow-up questions. Check the admissions instructions for each school before you rehearse the format.</p>
-          <p className="text-sm text-gray-600">By <Link href="/about" className="font-semibold text-indigo-700 hover:underline">PeerSupport</Link> · <time dateTime={publishedAt}>7 December 2026</time></p>
+          <p className="text-sm text-[var(--muted)]">By <Link href="/about" className="font-semibold text-[var(--accent)] hover:underline">PeerSupport</Link> · <time dateTime={publishedAt}>7 December 2026</time></p>
         </header>
         <section>
-          <h2 className="text-xl font-bold text-gray-900">Seven-day preparation plan</h2>
-          <ol className="mt-3 divide-y divide-gray-200">
+          <h2 className="text-xl font-bold text-[var(--ink)]">Seven-day preparation plan</h2>
+          <ol className="mt-3 divide-y divide-[var(--rule)]">
             {preparation.map(([day, heading, details]) => (
               <li key={day} className="py-3">
-                <h3 className="font-semibold text-gray-900">{day} · {heading}</h3>
+                <h3 className="font-semibold text-[var(--ink)]">{day} · {heading}</h3>
                 <p>{details}</p>
               </li>
             ))}
           </ol>
         </section>
         <section>
-          <h2 className="text-xl font-bold text-gray-900">Practice questions for an IIM personal interview</h2>
+          <h2 className="text-xl font-bold text-[var(--ink)]">Practice questions for an IIM personal interview</h2>
           <p className="mt-3">Use these examples to practise answering with evidence and handling a follow-up. Write prompts on a page and have a friend pick them in a different order each time.</p>
           <ul className="mt-3 list-disc space-y-2 pl-5">
             {questions.map((question) => <li key={question}>{question}</li>)}
           </ul>
         </section>
         <section>
-          <h2 className="text-xl font-bold text-gray-900">A simple mock interview rubric</h2>
+          <h2 className="text-xl font-bold text-[var(--ink)]">A simple mock interview rubric</h2>
           <p className="mt-3">Give each answer a score from one to three on the dimensions below. Rewrite the lowest-scoring answer and have someone ask a new follow-up before you score it again. This rubric is a PeerSupport practice exercise.</p>
-          <a href="/worksheets/iim-mock-interview.csv" download className="mt-3 inline-block font-semibold text-indigo-700 hover:underline">Download the IIM mock interview worksheet (CSV)</a>
-          <div className="mt-4 overflow-x-auto rounded-lg border border-gray-200">
+          <a href="/worksheets/iim-mock-interview.csv" download className="mt-3 inline-block font-semibold text-[var(--accent)] hover:underline">Download the IIM mock interview worksheet (CSV)</a>
+          <div className="mt-4 overflow-x-auto border border-[var(--rule)]" tabIndex={0} aria-label="Mock interview scoring rubric">
             <table className="w-full min-w-[38rem] text-left text-sm">
-              <thead className="bg-gray-50 font-semibold text-gray-900">
+              <thead className="bg-[var(--tint)] font-semibold text-[var(--ink)]">
                 <tr>{["Dimension", "1 · Needs work", "2 · Developing", "3 · Ready for follow-up"].map((label) => <th key={label} scope="col" className="p-3">{label}</th>)}</tr>
               </thead>
-              <tbody className="divide-y divide-gray-100">
+              <tbody className="divide-y divide-[var(--rule)]">
                 {[
                   ["Relevance", "Main point is unclear.", "Gets to the answer after a long setup.", "Answers the question upfront."],
                   ["Evidence", "Makes a broad claim.", "Gives an example with an unclear role.", "Owns a decision and explains the result."],
                   ["Follow-up", "Repeats the first answer.", "Adds detail when prompted.", "Explains a trade-off or uncertainty clearly."],
                 ].map(([dimension, ...scores]) => (
                   <tr key={dimension}>
-                    <th scope="row" className="p-3 font-semibold text-gray-900">{dimension}</th>
+                    <th scope="row" className="p-3 font-semibold text-[var(--ink)]">{dimension}</th>
                     {scores.map((score) => <td key={score} className="p-3">{score}</td>)}
                   </tr>
                 ))}
@@ -97,18 +100,18 @@ export default function IimInterviewGuide() {
           </div>
         </section>
         <section>
-          <h2 className="text-xl font-bold text-gray-900">Official admissions sources</h2>
+          <h2 className="text-xl font-bold text-[var(--ink)]">Official admissions sources</h2>
           <p className="mt-3">Use your programme and admissions cycle to check how shortlisting, interviews and writing assessments work. Confirm any dates or requirements against the latest instructions from the school.</p>
           <ul className="mt-3 list-disc space-y-2 pl-5">
-            <li><a className="font-semibold text-indigo-700 hover:underline" href="https://iima.ac.in/academics/mba/admissions">IIM Ahmedabad MBA admissions</a></li>
-            <li><a className="font-semibold text-indigo-700 hover:underline" href="https://www.iimb.ac.in/admissions/pgp-admissions">IIM Bangalore PGP admissions</a></li>
-            <li><a className="font-semibold text-indigo-700 hover:underline" href="https://www.iimcal.ac.in/programs/pgp/admission/admission-policy/admission-procedure-for-domestic-candidates">IIM Calcutta admissions policy for domestic applicants</a></li>
+            <li><a className="font-semibold text-[var(--accent)] hover:underline" href="https://iima.ac.in/academics/mba/admissions">IIM Ahmedabad MBA admissions</a></li>
+            <li><a className="font-semibold text-[var(--accent)] hover:underline" href="https://www.iimb.ac.in/admissions/pgp-admissions">IIM Bangalore PGP admissions</a></li>
+            <li><a className="font-semibold text-[var(--accent)] hover:underline" href="https://www.iimcal.ac.in/programs/pgp/admission/admission-policy/admission-procedure-for-domestic-candidates">IIM Calcutta admissions policy for domestic applicants</a></li>
           </ul>
         </section>
-        <aside className="rounded-xl bg-indigo-50 p-5">
-          <Link href="/mba-mock-interviews" className="font-semibold text-indigo-800 hover:underline">Explore MBA mock interview sessions</Link>
-          <p className="mt-1 text-sm text-gray-700">Bring your profile sheet and the two questions you most want feedback on.</p>
-          <Link href="/resources/mba-interview-questions" className="mt-3 inline-block font-semibold text-indigo-800 hover:underline">Practise more MBA interview prompts and follow-ups</Link>
+        <aside className="bg-[var(--tint)] p-5">
+          <Link href="/mba-mock-interviews" className="font-semibold text-[var(--ink)] hover:underline">Explore MBA mock interview sessions</Link>
+          <p className="mt-1 text-sm text-[var(--ink)]">Bring your profile sheet and the two questions you most want feedback on.</p>
+          <Link href="/resources/mba-interview-questions" className="mt-3 inline-block font-semibold text-[var(--ink)] hover:underline">Practise more MBA interview prompts and follow-ups</Link>
         </aside>
       </article>
     </PublicShell>

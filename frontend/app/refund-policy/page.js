@@ -78,7 +78,7 @@ export default function RefundPolicyPage() {
         <p>
           If you believe a refund was calculated incorrectly, or you have a booking issue not
           covered above, contact us at{" "}
-          <a href={SUPPORT_MAILTO} className="font-semibold text-[#5061E4] hover:underline">
+          <a href={SUPPORT_MAILTO} className="font-semibold text-[var(--accent)] hover:underline">
             {SUPPORT_EMAIL}
           </a>{" "}
           with your booking ID and we'll review it.

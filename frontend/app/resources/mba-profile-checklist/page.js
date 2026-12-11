@@ -23,27 +23,27 @@ export default function MbaProfileChecklistPage() {
         { href: "/mba-mock-interviews", label: "Explore MBA mock interviews" },
       ]}>
       <section aria-labelledby="profile-checklist">
-        <h2 id="profile-checklist" className="text-xl font-bold text-gray-900">Before you submit an MBA application</h2>
-        <ul className="mt-4 divide-y divide-gray-200 rounded-xl border border-gray-200">
+        <h2 id="profile-checklist" className="text-xl font-bold text-[var(--ink)]">Before you submit an MBA application</h2>
+        <ul className="mt-4 divide-y divide-[var(--rule)] border border-[var(--rule)]">
           {checks.map(([label, details], index) => (
             <li key={label} className="flex items-start gap-3 p-4">
-              <input id={`profile-check-${index}`} type="checkbox" aria-describedby={`profile-detail-${index}`} className="mt-2 h-4 w-4 shrink-0 accent-indigo-700" />
+              <input id={`profile-check-${index}`} type="checkbox" aria-describedby={`profile-detail-${index}`} className="mt-2 h-4 w-4 shrink-0 accent-[var(--accent)]" />
               <div>
-                <label htmlFor={`profile-check-${index}`} className="font-semibold text-gray-900">{label}</label>
+                <label htmlFor={`profile-check-${index}`} className="font-semibold text-[var(--ink)]">{label}</label>
                 <p id={`profile-detail-${index}`}>{details}</p>
               </div>
             </li>
           ))}
         </ul>
-        <p className="mt-3 text-sm text-gray-600">Use these boxes for a quick review. PeerSupport does not save their state.</p>
+        <p className="mt-3 text-sm text-[var(--muted)]">Use these boxes for a quick review. PeerSupport does not save their state.</p>
       </section>
       <section>
-        <h2 className="text-xl font-bold text-gray-900">Keep a school-by-school record</h2>
+        <h2 className="text-xl font-bold text-[var(--ink)]">Keep a school-by-school record</h2>
         <p className="mt-2">For each programme, note the requirement, the value you calculated, the document that supports it and any deadline to obtain missing evidence. For work experience, keep the actual dates so you can recalculate the total using each school’s policy.</p>
         <ul className="mt-3 list-disc space-y-1 pl-5">
-          <li><a href="https://iima.ac.in/academics/mba/admissions" className="font-semibold text-indigo-700 hover:underline">IIM Ahmedabad MBA admissions</a></li>
-          <li><a href="https://www.iimb.ac.in/admissions/pgp-admissions" className="font-semibold text-indigo-700 hover:underline">IIM Bangalore PGP admissions</a></li>
-          <li><a href="https://www.iimcal.ac.in/programs/pgp/admission/admission-policy/admission-procedure-for-domestic-candidates" className="font-semibold text-indigo-700 hover:underline">IIM Calcutta domestic MBA admissions policy</a></li>
+          <li><a href="https://iima.ac.in/academics/mba/admissions" className="font-semibold text-[var(--accent)] hover:underline">IIM Ahmedabad MBA admissions</a></li>
+          <li><a href="https://www.iimb.ac.in/admissions/pgp-admissions" className="font-semibold text-[var(--accent)] hover:underline">IIM Bangalore PGP admissions</a></li>
+          <li><a href="https://www.iimcal.ac.in/programs/pgp/admission/admission-policy/admission-procedure-for-domestic-candidates" className="font-semibold text-[var(--accent)] hover:underline">IIM Calcutta domestic MBA admissions policy</a></li>
         </ul>
       </section>
     </GuideArticle>

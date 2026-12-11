@@ -118,6 +118,7 @@ router.get('/:id', (req, res) => {
         select: {
           ...publicProfileSelect,
           expertiseTags: true,
+          averageRating: true, totalSessions: true, _count: { select: { reviews: true } },
           createdAt: true, updatedAt: true,
           mentorServices: {
             where: { isActive: true }, orderBy: [{ price: 'asc' }, { id: 'asc' }],
@@ -130,6 +131,9 @@ router.get('/:id', (req, res) => {
         profile: {
           ...publicProfileSummary(profile),
           expertise: profile.expertiseTags,
+          averageRating: profile.averageRating,
+          totalReviews: profile._count.reviews,
+          totalSessions: profile.totalSessions,
           createdAt: profile.createdAt,
           updatedAt: new Date(Math.max(+profile.updatedAt, ...profile.mentorServices.map(({ updatedAt }) => +updatedAt))),
           services: profile.mentorServices.map(({ updatedAt, ...service }) => service),

@@ -18,13 +18,13 @@ import styles from "../../shared/Workspace.module.css";
 
 function formatSlotTime(iso) {
   return new Date(iso).toLocaleTimeString("en-IN", {
-    hour: "numeric", minute: "2-digit", hour12: true,
+    hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata",
   });
 }
 
 function formatDate(date) {
   return date?.toLocaleDateString("en-IN", {
-    weekday: "short", day: "numeric", month: "short",
+    weekday: "short", day: "numeric", month: "short", timeZone: "Asia/Kolkata",
   });
 }
 

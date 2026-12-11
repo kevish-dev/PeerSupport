@@ -3,6 +3,9 @@ import Breadcrumbs from "./Breadcrumbs";
 import PublicShell from "./PublicShell";
 import { absoluteUrl, JsonLd, organizationJsonLd } from "../../lib/seo";
 
+import workspace from "../shared/Workspace.module.css";
+import styles from "./Public.module.css";
+
 const formatPublishDate = new Intl.DateTimeFormat("en-IN", {
   day: "numeric", month: "long", year: "numeric", timeZone: "UTC",
 });
@@ -28,20 +31,21 @@ export default function GuideArticle({ guide, answer, related, children }) {
         mainEntityOfPage: absoluteUrl(guide.path),
         inLanguage: "en-IN",
       }} />
-      <article data-replay-public-copy="" className="space-y-8 leading-7 text-gray-700">
-        <header className="space-y-3">
-          <h1 className="text-3xl font-extrabold tracking-tight text-gray-900 sm:text-4xl">{guide.title}</h1>
+      <article data-replay-public-copy="" className={`${styles.editorial} space-y-7 leading-7`}>
+        <header className={`${styles.editorialHeader} ${workspace.stack}`}>
+          <h1 className={workspace.title}>{guide.title}</h1>
           <p>{answer}</p>
-          <p className="text-sm text-gray-600">
-            By <Link href="/about" className="font-semibold text-indigo-700 hover:underline">PeerSupport</Link>
+          <p className="text-sm text-[var(--muted)]">
+            By <Link href="/about" className="font-semibold text-[var(--accent)] hover:underline">PeerSupport</Link>
             {" · "}<time dateTime={guide.publishedAt}>{formatPublishDate.format(new Date(guide.publishedAt))}</time>
           </p>
         </header>
         {children}
-        <aside aria-label="Related resources" className="rounded-xl bg-indigo-50 p-5">
+        <aside aria-label="Related resources" className={styles.related}>
+          <h2 className={`${workspace.sectionTitle} mb-2`}>Related resources</h2>
           <ul className="space-y-2">
             {related.map(({ href, label }) => (
-              <li key={href}><Link href={href} className="font-semibold text-indigo-700 hover:underline">{label}</Link></li>
+              <li key={href}><Link href={href} className="font-semibold text-[var(--accent)] hover:underline">{label}</Link></li>
             ))}
           </ul>
         </aside>

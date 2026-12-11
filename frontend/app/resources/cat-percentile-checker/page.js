@@ -17,26 +17,26 @@ export default function CatPercentileCheckerPage() {
         { href: "/cat-mentorship", label: "Explore one-to-one CAT mentorship" },
       ]}>
       <section aria-labelledby="check-percentiles">
-        <h2 id="check-percentiles" className="text-xl font-bold text-gray-900">Compare CAT percentiles</h2>
+        <h2 id="check-percentiles" className="text-xl font-bold text-[var(--ink)]">Compare CAT percentiles</h2>
         <p className="mt-2">Enter percentiles from your scorecard. VARC is Verbal Ability and Reading Comprehension, DILR is Data Interpretation and Logical Reasoning, and QA is Quantitative Ability.</p>
         <PercentileForm />
       </section>
       <section>
-        <h2 className="text-xl font-bold text-gray-900">Published CAT 2026 percentile cutoffs</h2>
-        <div className="mt-4 overflow-x-auto rounded-lg border border-gray-200">
+        <h2 className="text-xl font-bold text-[var(--ink)]">Published CAT 2026 percentile cutoffs</h2>
+        <div className="mt-4 overflow-x-auto border border-[var(--rule)]">
           <table className="w-full min-w-[32rem] text-left text-sm">
-            <caption className="p-3 text-left text-gray-700">MBA intake 2027–29, first-stage percentile minimums</caption>
-            <thead className="bg-gray-50 text-gray-900">
+            <caption className="p-3 text-left text-[var(--ink)]">MBA intake 2027–29, first-stage percentile minimums</caption>
+            <thead className="bg-[var(--tint)] text-[var(--ink)]">
               <tr>
                 <th scope="col" className="p-3">Programme and policy</th>
                 <th scope="col" className="p-3">Category</th>
                 {catSections.map(({ key, label }) => <th key={key} scope="col" className="p-3">{label}</th>)}
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-100">
+            <tbody className="divide-y divide-[var(--rule)]">
               {catCutoffPolicies.map(({ school, programme, category, source, minimums }) => (
                 <tr key={school}>
-                  <th scope="row" className="p-3"><a href={source} className="text-indigo-700 hover:underline">{school} {programme}</a></th>
+                  <th scope="row" className="p-3"><a href={source} className="text-[var(--accent)] hover:underline">{school} {programme}</a></th>
                   <td className="p-3">{category}</td>
                   {catSections.map(({ key }) => <td key={key} className="p-3">{minimums[key]}</td>)}
                 </tr>
@@ -47,7 +47,7 @@ export default function CatPercentileCheckerPage() {
         <p className="mt-3">The comparison covers only the percentile floors. Shortlisting also depends on the school’s eligibility rules and selection formula. IIM Calcutta additionally requires non-negative raw scores in each section. Use the linked policies for the full requirements, other categories and programme-specific cutoffs.</p>
       </section>
       <section>
-        <h2 className="text-xl font-bold text-gray-900">Why can an overall percentile above 90 still miss a cutoff?</h2>
+        <h2 className="text-xl font-bold text-[var(--ink)]">Why can an overall percentile above 90 still miss a cutoff?</h2>
         <p className="mt-2">A scorecard showing 92 overall and 83 in DILR is below IIM Lucknow’s published DILR floor of 85. Check each section separately before comparing shortlist criteria.</p>
       </section>
     </GuideArticle>

@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { MessageSquareQuote, Star, Download, Loader2 } from "lucide-react";
+import { Star, Download, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { feedbackApi } from "../../lib/api";
-import { Badge, Card, EmptyState, Skeleton, cx, formatDate } from "../ui/kit";
+import { cx, formatDate } from "../ui/kit";
+
+import workspace from "./Workspace.module.css";
 
 /**
  * The running record of every session between the viewer and one counterpart,
@@ -47,40 +49,22 @@ export default function InteractionHistory({ counterpartId }) {
     }
   };
 
-  if (loading) {
-    return (
-      <div className="space-y-3">
-        {Array.from({ length: 2 }).map((_, i) => (
-          <Skeleton key={i} className="h-28" />
-        ))}
-      </div>
-    );
-  }
-
+  if (loading) return <p role="status">Loading session history…</p>;
   const sessions = data?.sessions ?? [];
-
-  if (sessions.length === 0) {
-    return (
-      <EmptyState
-        icon={MessageSquareQuote}
-        title="No shared sessions yet"
-        description="Feedback and reviews will appear here after your first session together."
-      />
-    );
-  }
+  if (!sessions.length) return <p className={workspace.muted}>Feedback and reviews will appear after your first session together.</p>;
 
   return (
     <div className="space-y-4">
       {sessions.map((session) => (
-        <Card key={session.bookingId} className="p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 pb-3">
+        <article key={session.bookingId} className={`${workspace.panel} ${workspace.panelPadding}`}>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--rule)] pb-3">
             <div className="min-w-0">
-              <p className="truncate text-sm font-bold text-gray-900">{session.serviceName}</p>
-              <p className="mt-0.5 text-[11px] text-gray-400">{formatDate(session.startTime)}</p>
+              <p className="truncate text-sm font-bold text-[var(--ink)]">{session.serviceName}</p>
+              <p className="mt-0.5 text-[11px] text-[var(--muted)]">{formatDate(session.startTime)}</p>
             </div>
-            <Badge tone={session.status === "COMPLETED" ? "success" : "neutral"}>
+            <span className={workspace.badge} data-tone={session.status === "COMPLETED" ? "success" : undefined}>
               {session.status.replace(/_/g, " ").toLowerCase()}
-            </Badge>
+            </span>
           </div>
 
           <div className="mt-3 space-y-3">
@@ -93,7 +77,7 @@ export default function InteractionHistory({ counterpartId }) {
                 <button
                   onClick={() => handleDownload(session.bookingId)}
                   disabled={downloading === session.bookingId}
-                  className="mt-2 inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#5061E4] transition-colors hover:text-[#4453cc] disabled:opacity-50"
+                  className="mt-2 inline-flex items-center gap-1.5 text-[11px] font-semibold text-[var(--accent)] transition-colors hover:text-[var(--ink)] disabled:opacity-50"
                 >
                   {downloading === session.bookingId ? (
                     <Loader2 className="h-3 w-3 animate-spin" />
@@ -104,7 +88,7 @@ export default function InteractionHistory({ counterpartId }) {
                 </button>
               </Bubble>
             ) : (
-              <p className="rounded-lg bg-gray-50 px-3 py-2 text-[11px] text-gray-400">
+              <p className="bg-[var(--tint)] px-3 py-2 text-[11px] text-[var(--muted)]">
                 No mentor feedback for this session.
               </p>
             )}
@@ -129,7 +113,7 @@ export default function InteractionHistory({ counterpartId }) {
               </Bubble>
             )}
           </div>
-        </Card>
+        </article>
       ))}
     </div>
   );
@@ -141,11 +125,11 @@ function Bubble({ side, author, children }) {
     <div className={cx("flex", isLeft ? "justify-start" : "justify-end")}>
       <div
         className={cx(
-          "max-w-[88%] rounded-xl px-3.5 py-3",
-          isLeft ? "bg-gray-50 text-gray-800" : "bg-[#F8F9FF] text-gray-800 ring-1 ring-[#5061E4]/15"
+          "max-w-[88%] min-w-0 border border-[var(--rule)] px-3.5 py-3",
+          isLeft ? "bg-[var(--tint)] text-[var(--ink)]" : "bg-[var(--gold-tint)] text-[var(--ink)]"
         )}
       >
-        <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-gray-400">
+        <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-[var(--muted)]">
           {author}
         </p>
         {children}
@@ -158,7 +142,7 @@ function Section({ label, value }) {
   if (!value) return null;
   return (
     <div className="mb-2 last:mb-0">
-      <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400">{label}</p>
+      <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--muted)]">{label}</p>
       <p className="mt-0.5 whitespace-pre-wrap text-xs leading-relaxed">{value}</p>
     </div>
   );

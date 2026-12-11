@@ -16,19 +16,48 @@ import {
   Wifi,
   WifiOff,
   Loader2,
-  AlertTriangle,
   ArrowLeft,
   RotateCcw,
-  CheckCircle,
   LogOut,
 } from "lucide-react";
 import useAgoraCall from "../../../hooks/useAgoraCall";
 import { meetingApi, resolveUploadUrl } from "../../../lib/api";
 import { toast } from "sonner";
 
+import brand from "../../landingTheme.module.css";
+import workspace from "../../../components/shared/Workspace.module.css";
+import WorkspaceDialog from "../../../components/shared/WorkspaceDialog";
+import styles from "./Meeting.module.css";
+
+function MeetingFrame({ title, description, children }) {
+  return (
+    <main className={`${brand.theme} ${workspace.palette} ${styles.page}`}>
+      <section className={`${workspace.panel} ${workspace.panelPadding} ${workspace.stack} ${styles.roomCard}`}>
+        <h1 className={workspace.title}>{title}</h1>
+        {description && <p className={workspace.muted}>{description}</p>}
+        {children}
+      </section>
+    </main>
+  );
+}
+
+function Participant({ role, person }) {
+  return (
+    <div className={styles.participant}>
+      <span className={workspace.menteeAvatar} aria-hidden="true">
+        {person?.profilePicture ? <img src={resolveUploadUrl(person.profilePicture)} alt="" /> : <User size={18} />}
+      </span>
+      <div className="min-w-0">
+        <p className={`text-sm ${workspace.muted}`}>{role}</p>
+        <strong>{person?.name || role}</strong>
+      </div>
+    </div>
+  );
+}
+
 /* ── Video Player Component ─────────────────────────────────── */
 
-function VideoPlayer({ track, isLocal = false, name, profilePic, isMuted }) {
+function VideoPlayer({ track, isLocal = false, screenSharing = false, name, profilePic, isMuted }) {
   const containerRef = useRef(null);
 
   useEffect(() => {
@@ -40,30 +69,16 @@ function VideoPlayer({ track, isLocal = false, name, profilePic, isMuted }) {
   }, [track]);
 
   return (
-    <div className="relative w-full h-full rounded-2xl overflow-hidden border-3 border-black bg-gray-900 shadow-[3px_3px_0_0_#000]">
+    <div className={styles.video}>
       <div
         ref={containerRef}
-        className="w-full h-full"
-        style={{ transform: isLocal ? "scaleX(-1)" : "none" }}
+        className={styles.videoSurface}
+        style={{ transform: isLocal && !screenSharing ? "scaleX(-1)" : undefined }}
       />
-      {/* Name badge */}
-      <div className="absolute bottom-3 left-3 flex items-center gap-2 rounded-xl border-2 border-black bg-white/90 backdrop-blur-sm px-3 py-1.5 shadow-[3px_3px_0_0_#000]">
-        {profilePic ? (
-          <img
-            src={resolveUploadUrl(profilePic)}
-            alt=""
-            className="h-6 w-6 rounded-full border border-black object-cover"
-          />
-        ) : (
-          <div className="flex h-6 w-6 items-center justify-center rounded-full border border-black bg-[#5061E4]">
-            <User size={12} className="text-white" />
-          </div>
-        )}
-        <span className="text-xs font-bold text-gray-900">
-          {name || "Participant"}
-          {isLocal && " (You)"}
-        </span>
-        {isMuted && <MicOff size={12} className="text-red-500" />}
+      <div className={styles.videoLabel}>
+        {profilePic && <img src={resolveUploadUrl(profilePic)} alt="" />}
+        <span>{name || "Participant"}{isLocal && " (you)"}</span>
+        {isMuted && <MicOff size={14} aria-label="Microphone muted" />}
       </div>
     </div>
   );
@@ -102,40 +117,24 @@ function SessionTimer({ endTime }) {
     return () => clearInterval(interval);
   }, [endTime]);
 
-  const color =
-    urgency === "ended"
-      ? "text-red-500"
-      : urgency === "warning"
-        ? "text-amber-500"
-        : "text-emerald-500";
-
+  if (!remaining) return null;
   return (
-    <div className={`flex items-center gap-1.5 font-mono text-sm font-bold ${color}`}>
-      <Clock size={14} />
-      <span>{remaining}</span>
+    <div className={`${workspace.badge} items-center gap-1.5 font-mono`}
+      data-tone={urgency === "ended" ? "error" : urgency === "warning" ? "warning" : undefined}>
+      <Clock size={14} aria-hidden="true" /><span>{remaining}</span>
     </div>
   );
 }
 
-/* ── Connection Status ──────────────────────────────────────── */
-
 function ConnectionBadge({ state }) {
   if (state === "CONNECTED") return null;
-
-  const isReconnecting = state === "RECONNECTING";
-
+  const reconnecting = state === "RECONNECTING";
   return (
-    <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50">
-      <div className="flex items-center gap-2 rounded-xl border-3 border-black bg-amber-50 px-5 py-3 shadow-[3px_3px_0_0_#000]">
-        {isReconnecting ? (
-          <Loader2 size={18} className="animate-spin text-amber-600" />
-        ) : (
-          <WifiOff size={18} className="text-red-500" />
-        )}
-        <span className="text-sm font-bold text-gray-800">
-          {isReconnecting ? "Reconnecting..." : "Disconnected"}
-        </span>
-      </div>
+    <div className={styles.connection} role="status">
+      <span className={`${workspace.badge} items-center gap-2`} data-tone="warning">
+        {reconnecting ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <WifiOff size={16} aria-hidden="true" />}
+        {reconnecting ? "Reconnecting…" : "Disconnected"}
+      </span>
     </div>
   );
 }
@@ -153,6 +152,9 @@ export default function MeetingPage() {
   // 'lobby' → 'incall' → 'left' (can rejoin) → 'finished' (done)
   const [meetingState, setMeetingState] = useState("lobby");
   const [finishing, setFinishing] = useState(false);
+  const [confirmFinish, setConfirmFinish] = useState(false);
+  const [finishedResult, setFinishedResult] = useState(null);
+  const finishRequest = useRef(false);
 
   const {
     join,
@@ -207,6 +209,7 @@ export default function MeetingPage() {
 
   // Handle rejoin
   const handleRejoin = async () => {
+    setPreJoinLoading(true);
     setMeetingState("lobby");
     // Re-fetch token since the old one might have been consumed
     try {
@@ -215,29 +218,34 @@ export default function MeetingPage() {
       setPreJoinError(null);
     } catch (err) {
       setPreJoinError(err.message || "Cannot rejoin this meeting");
+    } finally {
+      setPreJoinLoading(false);
     }
   };
 
   // Handle finish — signal to backend
-  const handleFinish = async () => {
+  const handleFinish = useCallback(async () => {
+    if (finishRequest.current) return;
+    finishRequest.current = true;
     setFinishing(true);
+    let left = !joined;
     try {
-      // Leave Agora first if still connected
-      if (joined) await leaveCall();
-      // Signal finish to backend
-      const res = await meetingApi.finish(bookingId);
-      if (res.data?.completed) {
-        toast.success("Session completed!");
-      } else {
-        toast.info(res.data?.message || "Waiting for other participant to finish");
+      if (joined) {
+        await leaveCall();
+        left = true;
       }
-    } catch (e) {
-      console.error("Failed to finish meeting", e);
-    } finally {
-      setFinishing(false);
+      const result = await meetingApi.finish(bookingId);
+      setFinishedResult(result.data);
       setMeetingState("finished");
+    } catch (error) {
+      toast.error(error.message || "We couldn’t mark the session as finished. Try again.");
+      if (left) setMeetingState("left");
+    } finally {
+      finishRequest.current = false;
+      setFinishing(false);
+      setConfirmFinish(false);
     }
-  };
+  }, [bookingId, joined, leaveCall]);
 
   // Session ended warning + auto-finish
   useEffect(() => {
@@ -268,7 +276,7 @@ export default function MeetingPage() {
     }
 
     return () => timers.forEach(clearTimeout);
-  }, [sessionInfo, meetingState]);
+  }, [handleFinish, sessionInfo, meetingState]);
 
   // Check if session is still within join window
   const isWithinJoinWindow = () => {
@@ -277,389 +285,135 @@ export default function MeetingPage() {
     return Date.now() < endPlus30;
   };
 
-  // ─── Finished screen (final — cannot rejoin) ────────────────
+  const booking = sessionInfo?.booking;
+
+  function leaveRoom() {
+    if (sessionInfo?.role === "mentor") router.push("/mentor/bookings");
+    else if (sessionInfo?.role === "mentee") router.push("/mentee/sessions");
+    else router.back();
+  }
+
+  const finishDialog = confirmFinish && (
+    <WorkspaceDialog title="Finish this session?"
+      description="Finishing closes the meeting for you. Use Leave if you want to rejoin."
+      onClose={() => setConfirmFinish(false)} busy={finishing}>
+      <div className={workspace.dialogActions}>
+        <button type="button" className={workspace.secondary} disabled={finishing} onClick={() => setConfirmFinish(false)}>Go back</button>
+        <button type="button" className={workspace.primary} disabled={finishing} onClick={handleFinish}>
+          {finishing ? "Finishing…" : "Finish session"}
+        </button>
+      </div>
+    </WorkspaceDialog>
+  );
+
   if (meetingState === "finished") {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#F8F7F4] p-4">
-        <div
-          className="w-full max-w-md rounded-2xl border-3 border-black bg-white p-8 text-center"
-          style={{ boxShadow: "6px 6px 0 0 #22C55E" }}
-        >
-          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full border-2 border-black bg-emerald-100">
-            <CheckCircle size={28} className="text-emerald-600" />
-          </div>
-          <h2 className="text-2xl font-extrabold text-gray-900">
-            Session Complete
-          </h2>
-          <p className="mt-2 text-sm text-gray-500">
-            Thank you for the session! Your meeting has been recorded as completed.
-          </p>
-          <button
-            onClick={() => router.back()}
-            className="mt-6 flex items-center justify-center gap-2 w-full rounded-xl border-2 border-black bg-[#5061E4] py-3 text-sm font-bold text-white shadow-[3px_3px_0_0_#000] transition-all hover:-translate-y-0.5 hover:shadow-[4px_4px_0_0_#000]"
-          >
-            <ArrowLeft size={16} />
-            Back to Dashboard
-          </button>
-        </div>
-      </div>
+      <MeetingFrame title={finishedResult?.completed ? "Session complete" : "You’ve finished your session"}
+        description={finishedResult?.message || "See your bookings for the latest status."}>
+        <div><button type="button" className={workspace.primary} onClick={leaveRoom}>Back to sessions</button></div>
+      </MeetingFrame>
     );
   }
 
-  // ─── Left screen (can rejoin or finish) ─────────────────────
   if (meetingState === "left") {
     const canRejoin = isWithinJoinWindow();
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#F8F7F4] p-4">
-        <div
-          className="w-full max-w-md rounded-2xl border-3 border-black bg-white p-8 text-center"
-          style={{ boxShadow: "6px 6px 0 0 #5061E4" }}
-        >
-          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full border-2 border-black bg-amber-100">
-            <PhoneOff size={28} className="text-amber-600" />
-          </div>
-          <h2 className="text-2xl font-extrabold text-gray-900">
-            You Left the Meeting
-          </h2>
-          <p className="mt-2 text-sm text-gray-500">
-            {canRejoin
-              ? "You can rejoin the session or finish the meeting."
-              : "The session window has ended."}
-          </p>
-
-          <div className="mt-6 flex flex-col gap-3">
-            {canRejoin && (
-              <button
-                onClick={handleRejoin}
-                className="flex items-center justify-center gap-2 w-full rounded-xl border-2 border-black bg-[#5061E4] py-3 text-sm font-bold text-white shadow-[3px_3px_0_0_#000] transition-all hover:-translate-y-0.5 hover:shadow-[4px_4px_0_0_#000]"
-              >
-                <RotateCcw size={16} />
-                Rejoin Meeting
-              </button>
-            )}
-            <button
-              onClick={handleFinish}
-              disabled={finishing}
-              className="flex items-center justify-center gap-2 w-full rounded-xl border-2 border-black bg-[#22C55E] py-3 text-sm font-bold text-white shadow-[3px_3px_0_0_#000] transition-all hover:-translate-y-0.5 hover:shadow-[4px_4px_0_0_#000] disabled:opacity-60 disabled:cursor-not-allowed"
-            >
-              {finishing ? (
-                <>
-                  <Loader2 size={16} className="animate-spin" />
-                  Finishing...
-                </>
-              ) : (
-                <>
-                  <CheckCircle size={16} />
-                  Finish Meeting
-                </>
-              )}
-            </button>
-          </div>
-
-          <button
-            onClick={() => router.back()}
-            className="mt-3 w-full rounded-xl border-2 border-gray-300 bg-white py-2.5 text-sm font-bold text-gray-500 transition-all hover:bg-gray-50"
-          >
-            Back to Dashboard
-          </button>
+      <MeetingFrame title="You left the meeting" description={canRejoin ? "You can rejoin while the meeting window is open." : "The meeting window has closed."}>
+        <div className={workspace.actions}>
+          {canRejoin && <button type="button" className={workspace.primary} onClick={handleRejoin}>
+            <RotateCcw size={16} aria-hidden="true" /> Rejoin meeting
+          </button>}
+          <button type="button" className={workspace.secondary} onClick={() => setConfirmFinish(true)}>Finish session</button>
+          <button type="button" className={workspace.secondary} onClick={leaveRoom}>Back to sessions</button>
         </div>
-      </div>
+        {finishDialog}
+      </MeetingFrame>
     );
   }
 
-  // ─── Loading / Error states ───────────────────────────────
   if (preJoinLoading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-[#F8F7F4]">
-        <div className="flex flex-col items-center gap-3">
-          <Loader2 size={32} className="animate-spin text-[#5061E4]" />
-          <p className="text-sm font-bold text-gray-600">
-            Preparing meeting room...
-          </p>
-        </div>
-      </div>
-    );
+    return <MeetingFrame title="Preparing the meeting"><p role="status">Checking access to this session…</p></MeetingFrame>;
   }
 
   if (preJoinError) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#F8F7F4] p-4">
-        <div
-          className="w-full max-w-md rounded-2xl border-3 border-black bg-white p-8 text-center"
-          style={{ boxShadow: "6px 6px 0 0 #EF4444" }}
-        >
-          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full border-2 border-black bg-red-100">
-            <AlertTriangle size={28} className="text-red-500" />
-          </div>
-          <h2 className="text-xl font-extrabold text-gray-900">
-            Cannot Join Meeting
-          </h2>
-          <p className="mt-2 text-sm text-gray-500">{preJoinError}</p>
-          <button
-            onClick={() => router.back()}
-            className="mt-6 flex items-center justify-center gap-2 w-full rounded-xl border-2 border-black bg-gray-800 py-3 text-sm font-bold text-white shadow-[3px_3px_0_0_#000] transition-all hover:-translate-y-0.5"
-          >
-            <ArrowLeft size={16} />
-            Go Back
-          </button>
-        </div>
-      </div>
+      <MeetingFrame title="Can’t join the meeting">
+        <p role="alert" className={workspace.muted}>{preJoinError}</p>
+        <div><button type="button" className={workspace.secondary} onClick={leaveRoom}><ArrowLeft size={16} aria-hidden="true" /> Go back</button></div>
+      </MeetingFrame>
     );
   }
 
-  // ─── Pre-join lobby ───────────────────────────────────────
-  if (!joined && meetingState === "lobby") {
-    const booking = sessionInfo?.booking;
+  if (meetingState === "lobby" && !joined) {
+    const detail = [booking?.serviceName, booking?.durationMinutes && `${booking.durationMinutes} min`].filter(Boolean).join(" · ");
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#F8F7F4] p-4">
-        <div
-          className="w-full max-w-lg rounded-2xl border-3 border-black bg-white p-8"
-          style={{ boxShadow: "6px 6px 0 0 #5061E4" }}
-        >
-          <h2 className="text-2xl font-extrabold text-gray-900 mb-1">
-            Ready to join?
-          </h2>
-          <p className="text-sm text-gray-500 mb-6">
-            {booking?.serviceName || "Mentoring Session"} •{" "}
-            {booking?.durationMinutes || 30} min
-          </p>
-
-          {/* Participants */}
-          <div className="flex items-center gap-4 mb-6 rounded-xl border-2 border-gray-200 bg-gray-50 p-4">
-            <div className="flex items-center gap-3">
-              {booking?.mentor?.profilePicture ? (
-                <img
-                  src={resolveUploadUrl(booking.mentor.profilePicture)}
-                  alt=""
-                  className="h-10 w-10 rounded-full border-2 border-black object-cover"
-                />
-              ) : (
-                <div className="flex h-10 w-10 items-center justify-center rounded-full border-2 border-black bg-[#5061E4]">
-                  <User size={18} className="text-white" />
-                </div>
-              )}
-              <div>
-                <p className="text-xs font-bold text-gray-500">Mentor</p>
-                <p className="text-sm font-extrabold text-gray-900">
-                  {booking?.mentor?.name || "Mentor"}
-                </p>
-              </div>
-            </div>
-            <div className="text-gray-300 font-bold text-lg">×</div>
-            <div className="flex items-center gap-3">
-              {booking?.mentee?.profilePicture ? (
-                <img
-                  src={resolveUploadUrl(booking.mentee.profilePicture)}
-                  alt=""
-                  className="h-10 w-10 rounded-full border-2 border-black object-cover"
-                />
-              ) : (
-                <div className="flex h-10 w-10 items-center justify-center rounded-full border-2 border-black bg-[#F59E0B]">
-                  <User size={18} className="text-white" />
-                </div>
-              )}
-              <div>
-                <p className="text-xs font-bold text-gray-500">Mentee</p>
-                <p className="text-sm font-extrabold text-gray-900">
-                  {booking?.mentee?.name || "Mentee"}
-                </p>
-              </div>
-            </div>
-          </div>
-
-          {agoraError && (
-            <div className="mb-4 rounded-xl border-2 border-red-200 bg-red-50 p-3 text-xs font-bold text-red-600">
-              {agoraError}
-            </div>
-          )}
-
-          <button
-            onClick={handleJoin}
-            disabled={joining}
-            className="w-full flex items-center justify-center gap-2 rounded-xl border-3 border-black bg-[#22C55E] py-3.5 text-base font-extrabold text-white shadow-[3px_3px_0_0_#000] transition-all hover:-translate-y-0.5 hover:shadow-[5px_5px_0_0_#000] active:translate-y-0 active:shadow-none disabled:opacity-60 disabled:cursor-not-allowed"
-          >
-            {joining ? (
-              <>
-                <Loader2 size={18} className="animate-spin" />
-                Connecting...
-              </>
-            ) : (
-              <>
-                <Video size={18} />
-                Join Meeting
-              </>
-            )}
-          </button>
-
-          <button
-            onClick={() => router.back()}
-            className="mt-3 w-full rounded-xl border-2 border-gray-300 bg-white py-2.5 text-sm font-bold text-gray-600 transition-all hover:bg-gray-50"
-          >
-            Cancel
-          </button>
+      <MeetingFrame title="Ready to join?" description={detail || "Mentoring session"}>
+        <div className={styles.participants}>
+          <Participant role="Mentor" person={booking?.mentor} />
+          <Participant role="Mentee" person={booking?.mentee} />
         </div>
-      </div>
+        <p className={workspace.muted}>Your browser may ask for camera and microphone access when you join.</p>
+        {agoraError && <p className={workspace.notice} data-tone="error" role="alert">{agoraError}</p>}
+        <div className={workspace.actions}>
+          <button type="button" className={workspace.primary} onClick={handleJoin} disabled={joining}>
+            {joining ? <Loader2 size={17} className="animate-spin" aria-hidden="true" /> : <Video size={17} aria-hidden="true" />}
+            {joining ? "Connecting…" : "Join meeting"}
+          </button>
+          <button type="button" className={workspace.secondary} onClick={leaveRoom}>Back to sessions</button>
+        </div>
+      </MeetingFrame>
     );
   }
 
-  // ─── In-call view ─────────────────────────────────────────
-  const booking = sessionInfo?.booking;
-  const remoteUser = remoteUsers[0]; // 1:1 call
+  const remote = remoteUsers[0];
+  const localPerson = sessionInfo?.role === "mentor" ? booking?.mentor : booking?.mentee;
+  const remotePerson = sessionInfo?.role === "mentor" ? booking?.mentee : booking?.mentor;
 
   return (
-    <div className="flex h-screen flex-col bg-[#1A1A2E] overflow-hidden">
-      {/* Top bar */}
-      <div className="flex items-center justify-between border-b-2 border-gray-700 bg-[#16213E] px-4 py-2.5">
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-1.5">
-            <Wifi size={14} className="text-emerald-400" />
-            <span className="text-xs font-bold text-gray-300">Live</span>
-          </div>
-          <div className="h-4 w-px bg-gray-600" />
-          <span className="text-sm font-extrabold text-white">
-            {booking?.serviceName || "Session"}
-          </span>
+    <main className={`${brand.theme} ${workspace.palette} ${styles.call}`}>
+      <header className={styles.callHeader}>
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <h1>{booking?.serviceName || "Mentoring session"}</h1>
+          {connectionState === "CONNECTED" && <span className={`${workspace.badge} items-center gap-1`} data-tone="success">
+            <Wifi size={13} aria-hidden="true" /> Live
+          </span>}
         </div>
         <SessionTimer endTime={booking?.endTime} />
-      </div>
+      </header>
 
-      {/* Video area */}
-      <div className="relative flex-1 p-3">
+      <div className={styles.stage}>
         <ConnectionBadge state={connectionState} />
-
-        {remoteUser ? (
-          /* Both participants — side by side on desktop, stacked on mobile */
-          <div className="grid h-full gap-3 grid-cols-1 md:grid-cols-2">
-            {/* Remote (large) */}
-            <div className="relative h-full min-h-[200px]">
-              <VideoPlayer
-                track={remoteUser.videoTrack}
-                name={
-                  sessionInfo?.role === "mentor"
-                    ? booking?.mentee?.name
-                    : booking?.mentor?.name
-                }
-                profilePic={
-                  sessionInfo?.role === "mentor"
-                    ? booking?.mentee?.profilePicture
-                    : booking?.mentor?.profilePicture
-                }
-              />
-            </div>
-            {/* Local (equal size on desktop) */}
-            <div className="relative h-full min-h-[200px]">
-              <VideoPlayer
-                track={localTracks.video}
-                isLocal
-                name={
-                  sessionInfo?.role === "mentor"
-                    ? booking?.mentor?.name
-                    : booking?.mentee?.name
-                }
-                profilePic={
-                  sessionInfo?.role === "mentor"
-                    ? booking?.mentor?.profilePicture
-                    : booking?.mentee?.profilePicture
-                }
-                isMuted={!micOn}
-              />
-            </div>
-          </div>
-        ) : (
-          /* Solo — waiting for other participant */
-          <div className="relative h-full">
-            <VideoPlayer
-              track={localTracks.video}
-              isLocal
-              name={
-                sessionInfo?.role === "mentor"
-                  ? booking?.mentor?.name
-                  : booking?.mentee?.name
-              }
-              profilePic={
-                sessionInfo?.role === "mentor"
-                  ? booking?.mentor?.profilePicture
-                  : booking?.mentee?.profilePicture
-              }
-              isMuted={!micOn}
-            />
-            {/* Waiting overlay */}
-            <div className="absolute top-4 left-1/2 -translate-x-1/2 z-30">
-              <div className="flex items-center gap-2 rounded-xl border-2 border-black bg-amber-50 px-4 py-2 shadow-[3px_3px_0_0_#000]">
-                <Loader2 size={14} className="animate-spin text-amber-600" />
-                <span className="text-xs font-bold text-gray-700">
-                  Waiting for{" "}
-                  {sessionInfo?.role === "mentor" ? "mentee" : "mentor"} to
-                  join...
-                </span>
-              </div>
-            </div>
-          </div>
-        )}
+        {!remote && <span className={`${workspace.badge} ${styles.waiting}`} role="status" data-tone="warning">
+          Waiting for the {sessionInfo?.role === "mentor" ? "mentee" : "mentor"} to join
+        </span>}
+        <div className={styles.tiles} data-solo={!remote || undefined}>
+          {remote && <VideoPlayer key="remote" track={remote.videoTrack} name={remotePerson?.name} profilePic={remotePerson?.profilePicture} />}
+          <VideoPlayer key="local" track={localTracks.video} isLocal screenSharing={screenSharing}
+            name={localPerson?.name} profilePic={localPerson?.profilePicture} isMuted={!micOn} />
+        </div>
       </div>
 
-      {/* Controls bar */}
-      <div className="flex items-center justify-center gap-3 border-t-2 border-gray-700 bg-[#16213E] px-4 py-3">
-        {/* Mic */}
-        <button
-          onClick={toggleMic}
-          className={`flex h-12 w-12 items-center justify-center rounded-xl border-2 border-black shadow-[3px_3px_0_0_#000] transition-all hover:-translate-y-0.5 ${
-            micOn
-              ? "bg-gray-700 text-white"
-              : "bg-red-500 text-white"
-          }`}
-          title={micOn ? "Mute" : "Unmute"}
-        >
-          {micOn ? <Mic size={20} /> : <MicOff size={20} />}
+      <div className={styles.controls} role="group" aria-label="Meeting controls">
+        <button type="button" className={workspace.secondary} onClick={toggleMic}
+          aria-label={micOn ? "Mute microphone" : "Unmute microphone"} title={micOn ? "Mute microphone" : "Unmute microphone"} data-active={!micOn || undefined}>
+          {micOn ? <Mic size={19} aria-hidden="true" /> : <MicOff size={19} aria-hidden="true" />}
         </button>
-
-        {/* Camera */}
-        <button
-          onClick={toggleCamera}
-          className={`flex h-12 w-12 items-center justify-center rounded-xl border-2 border-black shadow-[3px_3px_0_0_#000] transition-all hover:-translate-y-0.5 ${
-            cameraOn
-              ? "bg-gray-700 text-white"
-              : "bg-red-500 text-white"
-          }`}
-          title={cameraOn ? "Turn off camera" : "Turn on camera"}
-        >
-          {cameraOn ? <Video size={20} /> : <VideoOff size={20} />}
+        <button type="button" className={workspace.secondary} onClick={toggleCamera}
+          aria-label={cameraOn ? "Turn off camera" : "Turn on camera"} title={cameraOn ? "Turn off camera" : "Turn on camera"} data-active={!cameraOn || undefined}>
+          {cameraOn ? <Video size={19} aria-hidden="true" /> : <VideoOff size={19} aria-hidden="true" />}
         </button>
-
-        {/* Screen Share */}
-        <button
-          onClick={toggleScreenShare}
-          className={`flex h-12 w-12 items-center justify-center rounded-xl border-2 border-black shadow-[3px_3px_0_0_#000] transition-all hover:-translate-y-0.5 ${
-            screenSharing
-              ? "bg-[#5061E4] text-white"
-              : "bg-gray-700 text-white"
-          }`}
-          title={screenSharing ? "Stop sharing" : "Share screen"}
-        >
-          {screenSharing ? <MonitorOff size={20} /> : <Monitor size={20} />}
+        <button type="button" className={workspace.secondary} onClick={toggleScreenShare}
+          aria-label={screenSharing ? "Stop sharing screen" : "Share screen"} title={screenSharing ? "Stop sharing screen" : "Share screen"} data-active={screenSharing || undefined}>
+          {screenSharing ? <MonitorOff size={19} aria-hidden="true" /> : <Monitor size={19} aria-hidden="true" />}
         </button>
-
-        {/* Leave Call (temporary) */}
-        <button
-          onClick={handleLeave}
-          className="flex h-12 w-28 items-center justify-center gap-2 rounded-xl border-2 border-black bg-amber-500 text-white shadow-[3px_3px_0_0_#000] transition-all hover:-translate-y-0.5 hover:bg-amber-600"
-          title="Leave meeting (you can rejoin)"
-        >
-          <LogOut size={18} />
-          <span className="text-sm font-bold">Leave</span>
+        <button type="button" className={workspace.secondary} onClick={handleLeave} disabled={finishing}>
+          <LogOut size={16} aria-hidden="true" /> Leave
         </button>
-
-        {/* Finish Meeting (permanent) */}
-        <button
-          onClick={handleFinish}
-          disabled={finishing}
-          className="flex h-12 w-28 items-center justify-center gap-2 rounded-xl border-2 border-black bg-red-500 text-white shadow-[3px_3px_0_0_#000] transition-all hover:-translate-y-0.5 hover:bg-red-600 disabled:opacity-60 disabled:cursor-not-allowed"
-          title="Finish and end your session"
-        >
-          <PhoneOff size={18} />
-          <span className="text-sm font-bold">Finish</span>
+        <button type="button" className={`${workspace.primary} ${styles.finish}`} onClick={() => setConfirmFinish(true)} disabled={finishing}>
+          <PhoneOff size={16} aria-hidden="true" /> Finish
         </button>
       </div>
-    </div>
+      {finishDialog}
+    </main>
   );
 }

@@ -55,7 +55,7 @@ export default function TermsOfServicePage() {
           Session fees are shown at the time of booking and charged through our payment processor.
           Mentor payouts are processed on the schedule described in the mentor dashboard, subject to
           verification and any applicable fees. See our{" "}
-          <a href="/refund-policy" className="font-semibold text-[#5061E4] hover:underline">
+          <a href="/refund-policy" className="font-semibold text-[var(--accent)] hover:underline">
             Refund Policy
           </a>{" "}
           for cancellation and refund terms.
@@ -109,7 +109,7 @@ export default function TermsOfServicePage() {
       <LegalSection title="11. Contact us">
         <p>
           Questions about these Terms? Reach us at{" "}
-          <a href={SUPPORT_MAILTO} className="font-semibold text-[#5061E4] hover:underline">
+          <a href={SUPPORT_MAILTO} className="font-semibold text-[var(--accent)] hover:underline">
             {SUPPORT_EMAIL}
           </a>.
         </p>

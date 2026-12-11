@@ -21,27 +21,27 @@ export default function GdpiWatPreparationPage() {
         { href: "/mba-mock-interviews", label: "Explore MBA mock interview sessions" },
       ]}>
       <section>
-        <h2 className="text-xl font-bold text-gray-900">Build a current affairs briefing</h2>
+        <h2 className="text-xl font-bold text-[var(--ink)]">Build a current affairs briefing</h2>
         <p className="mt-2">Choose an issue relevant to your interests, such as urban transport, digital payments or AI at work. Read a dated primary source and a separate analysis. Write down what changed, who gains, who bears the cost, what remains uncertain and what evidence would change your view.</p>
         <p className="mt-2">For an exercise on digital payments, ask whether a small merchant should encourage digital transactions. Compare settlement time, records, customer convenience and options during a network outage. Look up the relevant data before quoting a figure.</p>
         <ul className="mt-3 list-disc space-y-1 pl-5">
-          <li><a href="https://www.rbi.org.in/" className="font-semibold text-indigo-700 hover:underline">Reserve Bank of India publications and data</a></li>
-          <li><a href="https://www.mospi.gov.in/" className="font-semibold text-indigo-700 hover:underline">Ministry of Statistics and Programme Implementation releases</a></li>
+          <li><a href="https://www.rbi.org.in/" className="font-semibold text-[var(--accent)] hover:underline">Reserve Bank of India publications and data</a></li>
+          <li><a href="https://www.mospi.gov.in/" className="font-semibold text-[var(--accent)] hover:underline">Ministry of Statistics and Programme Implementation releases</a></li>
         </ul>
       </section>
       <section>
-        <h2 className="text-xl font-bold text-gray-900">Practise the same issue in three formats</h2>
-        <ul className="mt-3 divide-y divide-gray-200">
+        <h2 className="text-xl font-bold text-[var(--ink)]">Practise the same issue in three formats</h2>
+        <ul className="mt-3 divide-y divide-[var(--rule)]">
           {exercises.map(([name, instructions]) => (
             <li key={name} className="py-3">
-              <h3 className="font-semibold text-gray-900">{name}</h3>
+              <h3 className="font-semibold text-[var(--ink)]">{name}</h3>
               <p>{instructions}</p>
             </li>
           ))}
         </ul>
       </section>
       <section>
-        <h2 className="text-xl font-bold text-gray-900">Prepare for questions from your domain</h2>
+        <h2 className="text-xl font-bold text-[var(--ink)]">Prepare for questions from your domain</h2>
         <p className="mt-2">Choose three concepts listed in your coursework or used at work. Define each in plain language, give an example, then explain where it breaks down.</p>
         <ul className="mt-3 list-disc space-y-2 pl-5">
           <li><strong>Finance or commerce.</strong> How can a profitable business run out of cash? Walk through inventory and delayed customer payments.</li>

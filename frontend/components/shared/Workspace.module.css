@@ -1,8 +1,11 @@
-.shell {
+.palette, .shell {
   --surface: #fffdfa;
   --tint: color-mix(in srgb, var(--accent) 9%, var(--paper));
   --gold-tint: color-mix(in srgb, var(--soft) 19%, var(--paper));
   --muted: color-mix(in srgb, var(--ink) 75%, var(--paper));
+}
+
+.shell {
   display: flex;
   flex-direction: column;
   height: 100vh;

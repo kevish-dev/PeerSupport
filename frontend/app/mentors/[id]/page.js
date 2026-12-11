@@ -6,6 +6,10 @@ import { resolveUploadUrl } from "../../../lib/api";
 import { getPublicContent } from "../../../lib/publicContent";
 import { absoluteUrl, JsonLd, mentorProfilePath, pageMetadata, summarize } from "../../../lib/seo";
 
+import { ArrowDown, ArrowRight, Clock, Star } from "lucide-react";
+import workspace from "../../../components/shared/Workspace.module.css";
+import styles from "../../../components/public/Public.module.css";
+
 export const dynamic = "force-dynamic";
 
 async function getMentor(id) {
@@ -34,13 +38,16 @@ export default async function PublicMentorProfile({ params }) {
   const photo = resolveUploadUrl(mentor.image);
   const bookingPath = `/mentee/book/${encodeURIComponent(mentor.id)}`;
   const expertise = [...new Set(mentor.expertise || [])];
+  const rating = Number(mentor.averageRating);
+  const reviewCount = Number(mentor.totalReviews);
+  const sessionCount = Number(mentor.totalSessions);
   const breadcrumbs = [
     { label: "Home", path: "/" },
     { label: "Find mentors", path: "/find-mentors" },
     { label: mentor.name, path },
   ];
   return (
-    <PublicShell>
+    <PublicShell wide>
       <Breadcrumbs items={breadcrumbs} />
       <JsonLd data={{
         "@context": "https://schema.org",
@@ -57,58 +64,96 @@ export default async function PublicMentorProfile({ params }) {
           ...(expertise.length > 0 && { knowsAbout: expertise }),
         },
       }} />
-      <article className="space-y-8">
-        <header className="flex flex-wrap items-center gap-5 border-b border-gray-100 pb-6">
-          {photo && <img src={photo} alt={`Portrait of ${mentor.name}`} width={88} height={88}
-            className="h-[88px] w-[88px] rounded-full border border-gray-200 object-cover" decoding="async" />}
-          <div>
-            <h1 className="text-3xl font-extrabold text-gray-900">{mentor.name}</h1>
-            <p className="mt-1 text-gray-600">PeerSupport mentor{mentor.mbaCollege && ` · ${mentor.mbaCollege}`}</p>
+      <article className={workspace.stack}>
+        <header className={`${workspace.panel} ${workspace.panelPadding} ${styles.profileLead}`}>
+          <div className={styles.portrait} aria-hidden="true">
+            {photo ? <img src={photo} alt="" width={136} height={136} decoding="async" /> : mentor.name?.charAt(0)}
           </div>
+          <div className="min-w-0 flex-1 basis-48">
+            <p className={`${workspace.muted} mb-1 text-sm font-bold`}>PeerSupport mentor</p>
+            <h1 className={workspace.title}>{mentor.name}</h1>
+            {mentor.mbaCollege && <p className="mt-2 font-bold">{mentor.mbaCollege}</p>}
+            {(reviewCount > 0 && rating > 0 || sessionCount > 0) && (
+              <div className={`${workspace.statsLine} mt-3 text-sm ${workspace.muted}`}>
+                {reviewCount > 0 && rating > 0 && <span><Star size={15} aria-hidden="true" />
+                  {rating.toFixed(1)} / 5 · {reviewCount} {reviewCount === 1 ? "review" : "reviews"}</span>}
+                {sessionCount > 0 && <span>{sessionCount} mentoring {sessionCount === 1 ? "session" : "sessions"}</span>}
+              </div>
+            )}
+          </div>
+          {mentor.services.length > 0 && (
+            <a href="#sessions" className={workspace.primary}>Compare sessions <ArrowDown size={16} aria-hidden="true" /></a>
+          )}
         </header>
-        {mentor.bio && (
-          <section>
-            <h2 className="text-xl font-bold text-gray-900">About {mentor.name.split(" ")[0]}</h2>
-            <p className="mt-3 whitespace-pre-line leading-7 text-gray-700">{mentor.bio}</p>
-          </section>
-        )}
-        {expertise.length > 0 && (
-          <section>
-            <h2 className="text-xl font-bold text-gray-900">Mentoring topics</h2>
-            <ul className="mt-3 flex flex-wrap gap-2">
-              {expertise.map((topic) => <li key={topic} className="rounded-full bg-indigo-50 px-3 py-1 text-sm font-medium text-indigo-800">{topic}</li>)}
-            </ul>
-          </section>
-        )}
-        {(mentor.mbaCollege || mentor.undergraduateCollege) && (
-          <section>
-            <h2 className="text-xl font-bold text-gray-900">Education</h2>
-            <ul className="mt-3 space-y-1 text-gray-700">
-              {mentor.mbaCollege && <li>MBA or postgraduate studies · {mentor.mbaCollege}{mentor.mbaGraduationYear && ` · ${mentor.mbaGraduationYear}`}</li>}
-              {mentor.undergraduateCollege && <li>Undergraduate studies · {mentor.undergraduateCollege}{mentor.undergraduateGraduationYear && ` · ${mentor.undergraduateGraduationYear}`}</li>}
-            </ul>
-          </section>
-        )}
-        <section>
-          <h2 className="text-xl font-bold text-gray-900">Sessions and prices</h2>
-          {mentor.services.length ? (
-            <>
-              <ul className="mt-4 space-y-3">
-                {mentor.services.map((service) => (
-                  <li key={service.id} className="rounded-lg border border-gray-200 p-4">
-                    <h3 className="font-semibold text-gray-900">{service.title || "Mentoring session"}</h3>
-                    <p className="mt-1 text-sm text-gray-600">{service.durationMinutes} minutes · {formatInr.format(service.price)}</p>
-                    {service.description && <p className="mt-2 text-sm leading-6 text-gray-700">{service.description}</p>}
-                  </li>
-                ))}
+
+        <div className={styles.profileContent}>
+          <div className={workspace.stack}>
+            {mentor.bio && (
+              <section className={`${workspace.panel} ${workspace.panelPadding} ${workspace.stack}`}>
+                <h2 className={workspace.sectionTitle}>About {mentor.name.split(" ")[0]}</h2>
+                <p className={styles.blockText}>{mentor.bio}</p>
+              </section>
+            )}
+            {expertise.length > 0 && (
+              <section className={`${workspace.panel} ${workspace.panelPadding} ${workspace.stack}`}>
+                <h2 className={workspace.sectionTitle}>What you can get help with</h2>
+                <ul className={workspace.tags}>
+                  {expertise.map((topic) => <li key={topic} className={workspace.tag}>{topic}</li>)}
+                </ul>
+              </section>
+            )}
+            {(mentor.mbaCollege || mentor.undergraduateCollege) && (
+              <section className={`${workspace.panel} ${workspace.panelPadding} ${workspace.stack}`}>
+                <h2 className={workspace.sectionTitle}>Education</h2>
+                <dl className={workspace.valuePairs}>
+                  {mentor.mbaCollege && <div><dt>MBA or postgraduate studies</dt>
+                    <dd>{mentor.mbaCollege}{mentor.mbaGraduationYear && ` · ${mentor.mbaGraduationYear}`}</dd></div>}
+                  {mentor.undergraduateCollege && <div><dt>Undergraduate studies</dt>
+                    <dd>{mentor.undergraduateCollege}{mentor.undergraduateGraduationYear && ` · ${mentor.undergraduateGraduationYear}`}</dd></div>}
+                </dl>
+              </section>
+            )}
+          </div>
+
+          <section id="sessions" aria-labelledby="sessions-heading"
+            className={`${workspace.panel} ${workspace.panelPadding} ${workspace.stack} ${styles.publicServices}`}>
+            <div>
+              <h2 className={workspace.sectionTitle} id="sessions-heading">Sessions and prices</h2>
+              {mentor.services.length > 0 && <p className={`mt-1 text-sm ${workspace.muted}`}>Choose a session, then sign in to see available times and book.</p>}
+            </div>
+            {mentor.services.length ? (
+              <ul>
+                {mentor.services.map((service) => {
+                  const title = service.title || "Mentoring session";
+                  return (
+                    <li key={service.id}>
+                      <h3 className={styles.serviceTitle}>{title}</h3>
+                      <p className={styles.serviceMeta}>
+                        <strong>{formatInr.format(service.price)}</strong>
+                        <span className="inline-flex items-center gap-1"><Clock size={14} aria-hidden="true" /> {service.durationMinutes} min</span>
+                      </p>
+                      {service.description && <p className={`text-sm ${styles.blockText}`}>{service.description}</p>}
+                      <div><Link href={`${bookingPath}?serviceId=${encodeURIComponent(service.id)}`}
+                        className={workspace.primary} aria-label={`View times for ${title}`}>
+                        View times <ArrowRight size={16} aria-hidden="true" />
+                      </Link></div>
+                    </li>
+                  );
+                })}
               </ul>
-              <Link href={bookingPath} className="mt-5 inline-flex rounded-lg bg-[#5061E4] px-5 py-2.5 font-semibold text-white hover:bg-[#4453cc]">
-                View slots and book
-              </Link>
-              <p className="mt-2 text-sm text-gray-600">Sign in to choose a slot.</p>
-            </>
-          ) : <p className="mt-3 text-gray-600">This mentor has no sessions listed. <Link href="/find-mentors" className="font-semibold text-indigo-700 hover:underline">Browse other mentors.</Link></p>}
-        </section>
+            ) : (
+              <>
+                <p className={workspace.muted}>This mentor has no bookable sessions listed.</p>
+                <div><Link href="/find-mentors" className={workspace.secondary}>Browse other mentors</Link></div>
+              </>
+            )}
+            {mentor.services.length > 0 && (
+              <div className="border-t border-[var(--rule)] pt-3 text-sm">
+                <Link href="/refund-policy" className="font-bold text-[var(--accent)] underline underline-offset-4">Cancellation and refund policy</Link>
+              </div>
+            )}
+          </section>
+        </div>
       </article>
     </PublicShell>
   );

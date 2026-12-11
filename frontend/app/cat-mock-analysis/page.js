@@ -20,7 +20,7 @@ export default function CatMockAnalysisPage() {
         { href: "/resources/cat-study-plan", label: "Turn your mock review into a weekly CAT study plan" },
       ]}>
       <section>
-        <h2 className="text-xl font-bold text-gray-900">A repeatable CAT mock review</h2>
+        <h2 className="text-xl font-bold text-[var(--ink)]">A repeatable CAT mock review</h2>
         <ol className="mt-3 list-decimal space-y-3 pl-5">
           <li><strong>Record what happened.</strong> For each section, write down attempts, correct answers, and the questions or sets that took most of your time.</li>
           <li><strong>Reattempt selected misses.</strong> Start with questions you expected to solve and skipped questions that now look approachable. Try them before reading the solution.</li>
@@ -28,14 +28,14 @@ export default function CatMockAnalysisPage() {
         </ol>
       </section>
       <section>
-        <h2 className="text-xl font-bold text-gray-900">Worked example across VARC, DILR and QA</h2>
+        <h2 className="text-xl font-bold text-[var(--ink)]">Worked example across VARC, DILR and QA</h2>
         <p className="mt-2">This practice example shows how to turn a mistake into a specific action for the next mock.</p>
-        <div className="mt-4 overflow-x-auto rounded-lg border border-gray-200">
+        <div className="mt-4 overflow-x-auto border border-[var(--rule)]">
           <table className="w-full min-w-[36rem] text-left text-sm">
-            <thead className="bg-gray-50">
+            <thead className="bg-[var(--tint)]">
               <tr>{["Section", "What happened", "What to test next"].map((heading) => <th key={heading} scope="col" className="p-3">{heading}</th>)}</tr>
             </thead>
-            <tbody className="divide-y divide-gray-200">
+            <tbody className="divide-y divide-[var(--rule)]">
               {example.map(([section, observation, action]) => (
                 <tr key={section}>
                   <th scope="row" className="p-3 align-top">{section}</th>
@@ -48,12 +48,12 @@ export default function CatMockAnalysisPage() {
         </div>
       </section>
       <section>
-        <h2 className="text-xl font-bold text-gray-900">Download the CAT mock-analysis worksheet</h2>
+        <h2 className="text-xl font-bold text-[var(--ink)]">Download the CAT mock-analysis worksheet</h2>
         <p className="mt-2">Open the CSV in a spreadsheet. Record the question, time spent, what went wrong, and what you’ll try next. Use it with the mock series you already take.</p>
-        <a download href="/worksheets/cat-mock-analysis.csv" className="mt-3 inline-flex rounded-lg bg-indigo-700 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-800">Download worksheet (CSV)</a>
+        <a download href="/worksheets/cat-mock-analysis.csv" className="mt-3 inline-flex bg-indigo-700 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-800">Download worksheet (CSV)</a>
       </section>
       <section>
-        <h2 className="text-xl font-bold text-gray-900">How do I know whether my change worked?</h2>
+        <h2 className="text-xl font-bold text-[var(--ink)]">How do I know whether my change worked?</h2>
         <p className="mt-2">Compare the decision you were trying to improve. If your change was to skip an unproductive DILR set earlier, check how long you stayed on it and what you solved with the time you saved. Keep notes for several mocks so one paper’s difficulty carries less weight.</p>
       </section>
     </GuideArticle>

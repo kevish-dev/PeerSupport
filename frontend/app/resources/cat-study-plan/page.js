@@ -27,11 +27,11 @@ export default function CatStudyPlanPage() {
         { href: "/cat-mentorship", label: "Get one-to-one feedback on your CAT plan" },
       ]}>
       <section>
-        <h2 className="text-xl font-bold text-gray-900">Choose a weekly schedule you can repeat</h2>
+        <h2 className="text-xl font-bold text-[var(--ink)]">Choose a weekly schedule you can repeat</h2>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           {plans.map(({ title, weekday, weekend }) => (
-            <section key={title} className="rounded-lg border border-gray-200 p-4">
-              <h3 className="font-semibold text-gray-900">{title}</h3>
+            <section key={title} className="border border-[var(--rule)] p-4">
+              <h3 className="font-semibold text-[var(--ink)]">{title}</h3>
               <p className="mt-2"><strong>Weekdays.</strong> {weekday}</p>
               <p className="mt-2"><strong>Weekend.</strong> {weekend}</p>
             </section>
@@ -39,7 +39,7 @@ export default function CatStudyPlanPage() {
         </div>
       </section>
       <section>
-        <h2 className="text-xl font-bold text-gray-900">How to change the plan as you improve</h2>
+        <h2 className="text-xl font-bold text-[var(--ink)]">How to change the plan as you improve</h2>
         <ol className="mt-3 list-decimal space-y-3 pl-5">
           <li><strong>Get a baseline.</strong> Use a timed sectional or mock to see which errors come from weak concepts and which appear only under time pressure.</li>
           <li><strong>Build the foundations.</strong> In VARC, explain why the chosen answer follows from the passage. In DILR, practise setting up different kinds of sets. In QA, finish one weak topic with mixed questions before moving on.</li>
@@ -48,9 +48,9 @@ export default function CatStudyPlanPage() {
         </ol>
       </section>
       <section>
-        <h2 className="text-xl font-bold text-gray-900">What should I do if work disrupts a week?</h2>
+        <h2 className="text-xl font-bold text-[var(--ink)]">What should I do if work disrupts a week?</h2>
         <p className="mt-2">Keep one short block for the weakest section and one longer block to review recent timed practice. Move the missed topic to the next week if it still matters. Use the first block back to identify what you remember before restarting a chapter.</p>
-        <p className="mt-3">Check the latest exam instructions and dates on the <a className="font-semibold text-indigo-700 hover:underline" href="https://iimcat.ac.in/">official CAT website</a>.</p>
+        <p className="mt-3">Check the latest exam instructions and dates on the <a className="font-semibold text-[var(--accent)] hover:underline" href="https://iimcat.ac.in/">official CAT website</a>.</p>
       </section>
     </GuideArticle>
   );

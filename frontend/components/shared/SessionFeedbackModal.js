@@ -1,9 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { X, Loader2, Download, FileText } from "lucide-react";
+import { Download } from "lucide-react";
 import { toast } from "sonner";
 import { feedbackApi } from "../../lib/api";
+
+import WorkspaceDialog from "./WorkspaceDialog";
+import { OnboardingField as Field } from "../onboarding/OnboardingFlow";
+import workspace from "./Workspace.module.css";
 
 const MIN_LENGTH = 20;
 
@@ -71,7 +75,9 @@ export default function SessionFeedbackModal({
     };
   }, [bookingId]);
 
-  const handleSubmit = async () => {
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    if (saving) return;
     const short = FIELDS.find((f) => form[f.key].trim().length < MIN_LENGTH);
     if (short) {
       toast.error(`${short.label} must be at least ${MIN_LENGTH} characters`);
@@ -108,128 +114,49 @@ export default function SessionFeedbackModal({
   };
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
-      <div className="relative flex max-h-[88vh] w-full max-w-lg flex-col overflow-hidden rounded-[24px] border-2 border-black bg-white shadow-[3px_3px_0_0_#5763E6]">
-        <div className="flex items-start justify-between p-6 pb-3">
-          <div>
-            <h2 className="text-xl font-extrabold text-gray-900">
-              {isWrite ? "Session Feedback" : "Feedback from your mentor"}
-            </h2>
-            <p className="mt-0.5 text-xs font-medium text-gray-500">
-              {isWrite
-                ? "Required before you can mark this session complete."
-                : "Your mentor's notes from this session."}
-            </p>
-          </div>
-          <button
-            onClick={onClose}
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-black bg-white transition-all hover:bg-gray-100 cursor-pointer"
-          >
-            <X size={18} />
-          </button>
-        </div>
-
-        <div className="flex-1 space-y-5 overflow-y-auto px-6 pb-4">
-          {loading && (
-            <div className="flex items-center justify-center py-12 text-gray-400">
-              <Loader2 className="h-5 w-5 animate-spin" />
-            </div>
-          )}
-
-          {!loading && isWrite &&
-            FIELDS.map((field) => (
-              <div key={field.key}>
-                <label className="mb-1.5 block text-sm font-extrabold text-gray-800">
-                  {field.label}
-                </label>
-                <p className="mb-2 text-xs font-medium text-gray-500">{field.hint}</p>
-                <textarea
-                  value={form[field.key]}
-                  onChange={(e) =>
-                    setForm((prev) => ({ ...prev, [field.key]: e.target.value }))
-                  }
-                  rows={4}
-                  maxLength={2000}
-                  placeholder={field.hint}
-                  className="w-full resize-none rounded-xl border-2 border-gray-200 bg-white p-3 text-sm font-medium text-gray-900 outline-none transition-colors focus:border-[#5061E4]"
-                />
-                <p
-                  className={`mt-1 text-right text-[11px] font-semibold ${
-                    form[field.key].trim().length < MIN_LENGTH
-                      ? "text-gray-400"
-                      : "text-[#10B981]"
-                  }`}
-                >
-                  {form[field.key].trim().length} / {MIN_LENGTH} min
-                </p>
-              </div>
+    <WorkspaceDialog title={isWrite ? "Session feedback" : "Feedback from your mentor"}
+      description={isWrite ? "Share what went well and what the mentee should work on next." : undefined}
+      onClose={onClose} busy={saving}>
+      {loading ? <p className={workspace.dialogBody} role="status">Loading feedback…</p> : isWrite ? (
+        <form onSubmit={handleSubmit}>
+          <fieldset className={`${workspace.dialogBody} ${workspace.stack}`} disabled={saving}>
+            {FIELDS.map(({ key, label, hint }) => (
+              <Field key={key} label={label}
+                hint={`${hint} At least ${MIN_LENGTH} characters.`}
+                as="textarea" rows={3} maxLength={2000} minLength={MIN_LENGTH} required showCount
+                value={form[key]} onChange={(event) => {
+                  const value = event.target.value;
+                  setForm((previous) => ({ ...previous, [key]: value }));
+                }} />
             ))}
-
-          {!loading && !isWrite && !existing && (
-            <div className="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-gray-200 py-12 text-center">
-              <FileText className="h-8 w-8 text-gray-300" />
-              <p className="mt-3 text-sm font-bold text-gray-900">No feedback yet</p>
-              <p className="mt-1 text-xs font-medium text-gray-500">
-                Your mentor hasn&apos;t shared feedback for this session.
-              </p>
-            </div>
-          )}
-
-          {!loading && !isWrite && existing &&
-            FIELDS.map((field) => (
-              <div key={field.key}>
-                <h3 className="mb-2 text-sm font-extrabold text-gray-800">
-                  {field.label}
-                </h3>
-                <div className="rounded-xl border border-[#E5E7EB] bg-[#FAFAFF] p-4">
-                  <p className="whitespace-pre-wrap text-sm font-medium leading-relaxed text-gray-700">
-                    {existing[field.key] || "Not provided."}
-                  </p>
-                </div>
-              </div>
-            ))}
-        </div>
-
-        {!loading && (
-          <div className="flex gap-3 border-t-2 border-black bg-gray-50 p-5">
-            {existing && (
-              <button
-                onClick={handleDownload}
-                disabled={downloading}
-                className="flex items-center justify-center gap-2 rounded-xl border-2 border-black bg-white px-4 py-3 text-sm font-extrabold text-gray-700 transition-transform hover:-translate-y-0.5 hover:bg-gray-100 disabled:opacity-50 cursor-pointer"
-                style={{ boxShadow: "2px 2px 0 0 #000" }}
-              >
-                {downloading ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Download size={16} />
-                )}
-                PDF
-              </button>
-            )}
-
-            {isWrite ? (
-              <button
-                onClick={handleSubmit}
-                disabled={saving}
-                className="flex flex-1 items-center justify-center gap-2 rounded-xl border-2 border-black bg-[#5061E4] py-3 text-sm font-extrabold text-white transition-transform hover:-translate-y-0.5 disabled:opacity-50 cursor-pointer"
-                style={{ boxShadow: "2px 2px 0 0 #000" }}
-              >
-                {saving && <Loader2 className="h-4 w-4 animate-spin" />}
-                {existing ? "Update Feedback" : "Share Feedback"}
-              </button>
-            ) : (
-              <button
-                onClick={onClose}
-                className="flex-1 rounded-xl border-2 border-black bg-white py-3 text-sm font-extrabold text-gray-700 transition-transform hover:-translate-y-0.5 hover:bg-gray-100 cursor-pointer"
-                style={{ boxShadow: "2px 2px 0 0 #000" }}
-              >
-                Close
-              </button>
-            )}
+          </fieldset>
+          <div className={workspace.dialogActions}>
+            {existing && <button type="button" onClick={handleDownload} className={workspace.secondary} disabled={downloading || saving}>
+              <Download size={16} aria-hidden="true" /> {downloading ? "Preparing PDF…" : "Download PDF"}
+            </button>}
+            <button type="submit" className={workspace.primary} disabled={saving}>
+              {saving ? "Saving…" : existing ? "Update feedback" : "Share feedback"}
+            </button>
           </div>
-        )}
-      </div>
-    </div>
+        </form>
+      ) : (
+        <>
+          <div className={`${workspace.dialogBody} ${workspace.stack}`}>
+            {existing ? FIELDS.map(({ key, label }) => (
+              <section key={key} className={workspace.profileGroup}>
+                <h3>{label}</h3>
+                <p className={workspace.bio}>{existing[key] || "Not provided."}</p>
+              </section>
+            )) : <p className={workspace.muted}>Your mentor hasn’t shared feedback for this session yet.</p>}
+          </div>
+          <div className={workspace.dialogActions}>
+            {existing && <button type="button" onClick={handleDownload} className={workspace.secondary} disabled={downloading}>
+              <Download size={16} aria-hidden="true" /> {downloading ? "Preparing PDF…" : "Download PDF"}
+            </button>}
+            <button type="button" className={workspace.primary} onClick={onClose}>Close</button>
+          </div>
+        </>
+      )}
+    </WorkspaceDialog>
   );
 }

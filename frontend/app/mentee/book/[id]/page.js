@@ -8,7 +8,7 @@ import MentorBookingPage from "../../../../components/mentee/v2/MentorBookingPag
 import WorkspacePageHeader from "../../../../components/shared/WorkspacePageHeader";
 import styles from "../../../../components/shared/Workspace.module.css";
 
-export default function BookMentorPage({ params }) {
+export default function BookMentorPage({ params, searchParams }) {
   const { id: mentorProfileId } = params;
   const [mentor, setMentor] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -49,7 +49,9 @@ export default function BookMentorPage({ params }) {
               </span>
             )}
           </div>
-          <MentorBookingPage mentorProfileId={mentorProfileId} />
+          <MentorBookingPage key={`${mentorProfileId}:${searchParams?.serviceId || ""}`}
+            mentorProfileId={mentorProfileId} initialMentor={mentor}
+            initialServiceId={typeof searchParams?.serviceId === "string" ? searchParams.serviceId : ""} />
         </div>
       )}
     </div>

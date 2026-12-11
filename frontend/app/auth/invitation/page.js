@@ -3,10 +3,11 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { authApi } from "../../../lib/api";
-import { Button, Field, Input } from "../../../components/ui/kit";
+import { OnboardingField as Field } from "../../../components/onboarding/OnboardingFlow";
+import workspace from "../../../components/shared/Workspace.module.css";
 
 export default function InvitationPage() {
-  const [token, setToken] = useState("");
+  const [token, setToken] = useState(null);
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [error, setError] = useState("");
@@ -19,6 +20,7 @@ export default function InvitationPage() {
 
   async function submit(event) {
     event.preventDefault();
+    if (!token || saving) return;
     setError("");
     if (password !== confirm) {
       setError("Passwords must match.");
@@ -37,22 +39,25 @@ export default function InvitationPage() {
   }
 
   return (
-    <main className="mx-auto max-w-md px-6 py-16">
-      <h1 className="text-2xl font-bold">Set up your PeerSupport account</h1>
-      {complete ? (
-        <p className="mt-4">Your password is set. <Link className="underline" href="/auth?mode=login">Sign in</Link>.</p>
-      ) : token ? (
-        <form className="mt-6 space-y-4" onSubmit={submit}>
-          <Field label="New password" hint="Use at least 12 characters." required>
-            <Input type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} minLength={12} required />
-          </Field>
-          <Field label="Confirm password" required>
-            <Input type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} required />
-          </Field>
-          {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-          <Button type="submit" loading={saving}>Set password</Button>
-        </form>
-      ) : <p className="mt-4">Open the invitation link sent to your email to continue.</p>}
+    <main className={`${workspace.palette} ${workspace.page}`}>
+      <section className={`${workspace.panel} ${workspace.panelPadding} ${workspace.stack} mx-auto max-w-xl border-t-[3px] border-t-[var(--accent)]`}>
+        <h1 className={workspace.title}>Set up your account</h1>
+        {complete ? (
+          <>
+            <p role="status">Your password is set.</p>
+            <div><Link className={workspace.primary} href="/auth?mode=login">Sign in</Link></div>
+          </>
+        ) : token === null ? <p role="status">Checking invitation…</p> : token ? (
+          <form className={workspace.stack} onSubmit={submit} aria-busy={saving}>
+            <Field label="New password" hint="Use at least 12 characters." type="password" autoComplete="new-password"
+              value={password} onChange={(event) => setPassword(event.target.value)} minLength={12} required disabled={saving} />
+            <Field label="Confirm password" type="password" autoComplete="new-password"
+              value={confirm} onChange={(event) => setConfirm(event.target.value)} required disabled={saving} />
+            {error && <p role="alert" className={workspace.notice} data-tone="error">{error}</p>}
+            <div><button type="submit" className={workspace.primary} disabled={saving}>{saving ? "Setting password…" : "Set password"}</button></div>
+          </form>
+        ) : <p className={workspace.muted}>Open the invitation link sent to your email to continue.</p>}
+      </section>
     </main>
   );
 }

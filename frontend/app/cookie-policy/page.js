@@ -55,7 +55,7 @@ export default function CookiePolicyPage() {
       <LegalSection title="5. Contact us">
         <p>
           Questions about this policy? Reach us at{" "}
-          <a href={SUPPORT_MAILTO} className="font-semibold text-[#5061E4] hover:underline">
+          <a href={SUPPORT_MAILTO} className="font-semibold text-[var(--accent)] hover:underline">
             {SUPPORT_EMAIL}
           </a>.
         </p>

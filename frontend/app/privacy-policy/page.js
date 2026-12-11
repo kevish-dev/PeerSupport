@@ -63,7 +63,7 @@ export default function PrivacyPolicyPage() {
             "In connection with a merger, acquisition, or sale of assets, subject to standard confidentiality arrangements.",
           ]}
         />
-        <p>Manage optional recordings in your <Link href="/cookie-policy#replay-preference" className="font-semibold text-indigo-700 hover:underline">session replay preferences</Link>.</p>
+        <p>Manage optional recordings in your <Link href="/cookie-policy#replay-preference" className="font-semibold text-[var(--accent)] hover:underline">session replay preferences</Link>.</p>
       </LegalSection>
 
       <LegalSection title="5. Data retention">
@@ -112,7 +112,7 @@ export default function PrivacyPolicyPage() {
       <LegalSection title="10. Contact us">
         <p>
           Questions about this policy or your data? Reach us at{" "}
-          <a href={SUPPORT_MAILTO} className="font-semibold text-[#5061E4] hover:underline">
+          <a href={SUPPORT_MAILTO} className="font-semibold text-[var(--accent)] hover:underline">
             {SUPPORT_EMAIL}
           </a>.
         </p>

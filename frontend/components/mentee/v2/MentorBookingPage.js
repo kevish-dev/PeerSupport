@@ -20,78 +20,76 @@ function formatSlotTime(isoString) {
   return d.toLocaleTimeString("en-IN", {
     hour: "numeric",
     minute: "2-digit",
-    hour12: true,
+    hour12: true, timeZone: "Asia/Kolkata",
   });
 }
 
+const indiaDate = new Intl.DateTimeFormat("sv-SE", {
+  timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit",
+});
+
+const weekdays = ["SUNDAY", "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY"];
+
 function formatLocalDate(date) {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, "0");
-  const d = String(date.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
+  return date.toISOString().slice(0, 10);
 }
 
-function generateDates(startDate, count = 14) {
-  const dates = [];
-  const d = new Date(startDate);
-  for (let i = 0; i < count; i++) {
-    dates.push(new Date(d));
-    d.setDate(d.getDate() + 1);
-  }
-  return dates;
+function generateDates(today, count = 14) {
+  const start = new Date(`${indiaDate.format(today)}T12:00:00Z`);
+  return Array.from({ length: count }, (_, index) => {
+    const date = new Date(start);
+    date.setUTCDate(start.getUTCDate() + index);
+    return date;
+  });
 }
 
-export default function MentorBookingPage({ mentorProfileId }) {
-  const [mentor, setMentor] = useState(null);
-  const [mentorServices, setMentorServices] = useState([]);
-  const [selectedService, setSelectedService] = useState(null);
-  const [expandedService, setExpandedService] = useState(null);
+export default function MentorBookingPage({ mentorProfileId, initialMentor, initialServiceId }) {
+  const [mentor, setMentor] = useState(initialMentor || null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const requestedService = initialMentor?.services?.find((service) => service.id === initialServiceId);
+  const [selectedService, setSelectedService] = useState(requestedService || null);
+  const [expandedService, setExpandedService] = useState(requestedService || null);
   const [selectedDate, setSelectedDate] = useState(null);
   const [slots, setSlots] = useState([]);
   const [selectedSlot, setSelectedSlot] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!initialMentor);
   const [slotsLoading, setSlotsLoading] = useState(false);
   const [wizardOpen, setWizardOpen] = useState(false);
   const [dateRange] = useState(() => generateDates(new Date()));
-  const [availableDates, setAvailableDates] = useState([]);
 
   const [slotRevision, setSlotRevision] = useState(0);
   const selectedServiceId = selectedService?.serviceId || selectedService?.id;
   const selectedDateKey = selectedDate ? formatLocalDate(selectedDate) : null;
+  const selectedSlotIsAvailable = Boolean(selectedSlot && slots.some((slot) => slot.startTime === selectedSlot.startTime));
 
   const refreshSlots = useCallback((update) => {
     if (!selectedDateKey || !selectedServiceId) return;
-    if (update && update.startTime.slice(0, 10) !== selectedDateKey) return;
+    const start = update?.startTime ? new Date(update.startTime) : null;
+    if (start && Number.isFinite(+start) && indiaDate.format(start) !== selectedDateKey) return;
     setSlotRevision((revision) => revision + 1);
   }, [selectedDateKey, selectedServiceId]);
 
   useSocket(mentorProfileId, refreshSlots, refreshSlots);
 
   useEffect(() => {
-    loadServices();
-  }, [mentorProfileId]);
-
-  const loadServices = async () => {
-    try {
-      const res = await publicMentorApi.getMentorProfile(mentorProfileId);
-      const data = res?.data?.mentor || res?.data;
-      setMentor(data);
-      const services = data?.services || [];
-      setMentorServices(services);
-
-      // Compute available dates per service from availability data
-      if (data?.availability) {
-        const dates = data.availability
-          .filter((a) => a.specificDate)
-          .map((a) => a.specificDate);
-        setAvailableDates([...new Set(dates)]);
-      }
-    } catch (e) {
-      toast.error("Failed to load mentor services");
-    } finally {
-      setLoading(false);
-    }
-  };
+    if (initialMentor) return;
+    let active = true;
+    publicMentorApi.getMentorProfile(mentorProfileId).then((result) => {
+      if (!active) return;
+      const profile = result.data?.mentor || result.data;
+      const requested = profile?.services?.find((service) => service.id === initialServiceId);
+      setMentor(profile);
+      setExpandedService(requested || null);
+      setSelectedService(requested || null);
+      setLoadFailed(!profile);
+    }).catch(() => {
+      if (active) setLoadFailed(true);
+    }).finally(() => {
+      if (active) setLoading(false);
+    });
+    return () => { active = false; };
+  }, [initialMentor, initialServiceId, mentorProfileId, attempt]);
 
   useEffect(() => {
     if (!selectedDateKey || !selectedServiceId) return;
@@ -99,6 +97,7 @@ export default function MentorBookingPage({ mentorProfileId }) {
     const { signal } = controller;
 
     async function fetchSlots() {
+      setSlotsLoading(true);
       try {
         const res = await v2Api.getSlots(mentorProfileId, {
           serviceId: selectedServiceId,
@@ -146,20 +145,8 @@ export default function MentorBookingPage({ mentorProfileId }) {
   };
 
   const handleContinueToBook = () => {
-    if (!selectedSlot || !selectedService) return;
+    if (slotsLoading || !selectedSlotIsAvailable || !selectedService) return;
     setWizardOpen(true);
-  };
-
-  // Filter dates that have availability for the selected service
-  const getServiceAvailableDates = () => {
-    if (!mentor?.availability || !selectedService) return [];
-    return mentor.availability
-      .filter(
-        (a) =>
-          a.specificDate &&
-          a.services?.some((s) => s.mentorServiceId === selectedService.id),
-      )
-      .map((a) => a.specificDate);
   };
 
   if (loading) {
@@ -169,6 +156,18 @@ export default function MentorBookingPage({ mentorProfileId }) {
       </div>
     );
   }
+
+  if (loadFailed) {
+    return <div className={`${styles.panel} ${styles.panelPadding} ${styles.stack}`}>
+      <p role="alert">We couldn’t load bookable sessions.</p>
+      <div><button type="button" className={styles.secondary} onClick={() => {
+        setLoading(true);
+        setAttempt((previous) => previous + 1);
+      }}>Try again</button></div>
+    </div>;
+  }
+
+  const mentorServices = mentor?.services || [];
 
   // Wizard view
   if (wizardOpen && selectedSlot && selectedService) {
@@ -183,21 +182,29 @@ export default function MentorBookingPage({ mentorProfileId }) {
     );
   }
 
-  const serviceAvailDates = getServiceAvailableDates();
+  const windows = mentor?.availability || [];
+  const serviceAvailDates = dateRange.filter((date) => {
+    const dated = windows.filter((window) => window.specificDate === formatLocalDate(date));
+    const applies = dated.length ? dated : windows.filter((window) => !window.specificDate && window.dayOfWeek === weekdays[date.getUTCDay()]);
+    return applies.some((window) => window.services?.some((service) => service.mentorServiceId === selectedService?.id));
+  });
 
   return (
     <div className="space-y-6">
       {/* Header */}
       <div className={`${styles.panel} ${styles.panelPadding}`}>
         <div className="flex items-center gap-3 mb-2">
-          <Calendar size={22} className="text-[var(--ink)]" />
+          <Calendar size={22} className="shrink-0 text-[var(--ink)]" aria-hidden="true" />
           <h2 className="text-2xl font-extrabold text-[var(--ink)]">
-            Book a Session
+            Choose a session and time
           </h2>
         </div>
         <p className="text-sm text-[var(--muted)]">
-          Select a service to view available dates and time slots
+          Times are shown in India Standard Time.
         </p>
+        {initialServiceId && !mentorServices.some((service) => service.id === initialServiceId) && (
+          <p className="mt-2 text-sm font-bold" role="status">The selected session is unavailable. Choose another session below.</p>
+        )}
       </div>
 
       {/* Service Accordion Cards */}
@@ -216,11 +223,11 @@ export default function MentorBookingPage({ mentorProfileId }) {
                 aria-expanded={isExpanded}
                 className="flex w-full items-center justify-between px-5 py-4 hover:bg-[var(--tint)] transition-colors"
               >
-                <div className="text-left">
+                <div className="min-w-0 text-left [overflow-wrap:anywhere]">
                   <h4 className="text-base font-bold text-[var(--ink)]">
                     {svc.label || svc.title}
                   </h4>
-                  <div className="flex items-center gap-3 mt-1">
+                  <div className="mt-1 flex flex-wrap items-center gap-3">
                     <span className="flex items-center gap-1 text-sm font-bold text-[#214e34]">
                       ₹{svc.price}
                     </span>
@@ -230,9 +237,9 @@ export default function MentorBookingPage({ mentorProfileId }) {
                   </div>
                 </div>
                 {isExpanded ? (
-                  <ChevronUp size={20} />
+                  <ChevronUp size={20} className="shrink-0" aria-hidden="true" />
                 ) : (
-                  <ChevronDown size={20} />
+                  <ChevronDown size={20} className="shrink-0" aria-hidden="true" />
                 )}
               </button>
 
@@ -245,15 +252,10 @@ export default function MentorBookingPage({ mentorProfileId }) {
                       Select a Date
                     </h5>
                     <div className={styles.workspaceSummary}>
-                      {dateRange
-                        .filter((date) => {
-                          const dateStr = formatLocalDate(date);
-                          return serviceAvailDates.includes(dateStr);
-                        })
-                        .map((date) => {
+                      {serviceAvailDates.map((date) => {
                           const isSelected =
                             selectedDate &&
-                            date.toDateString() === selectedDate.toDateString();
+                            formatLocalDate(date) === formatLocalDate(selectedDate);
                           return (
                             <button
                               key={formatLocalDate(date)}
@@ -268,14 +270,12 @@ export default function MentorBookingPage({ mentorProfileId }) {
                               {date.toLocaleDateString("en-IN", {
                                 month: "short",
                                 day: "numeric",
-                                weekday: "short",
+                                weekday: "short", timeZone: "Asia/Kolkata",
                               })}
                             </button>
                           );
                         })}
-                      {dateRange.filter((d) =>
-                        serviceAvailDates.includes(formatLocalDate(d)),
-                      ).length === 0 && (
+                      {serviceAvailDates.length === 0 && (
                         <p className="col-span-full text-sm text-[var(--muted)] text-center py-4">
                           No available dates for this service
                         </p>
@@ -325,15 +325,12 @@ export default function MentorBookingPage({ mentorProfileId }) {
                     </div>
                   )}
 
-                  {/* Continue Button */}
-                  {selectedSlot && (
-                    <button
-                      onClick={handleContinueToBook}
-                      className="w-full flex items-center justify-center gap-2 border border-[var(--rule)] bg-[var(--ink)] py-3 text-sm font-bold text-white motion-safe:transition-colors "
-
-                    >
-                      <Calendar size={16} />
-                      Continue to Book Session
+                  {!slotsLoading && selectedSlot && !selectedSlotIsAvailable && (
+                    <p className={styles.notice} role="status">That time is no longer available. Choose another time.</p>
+                  )}
+                  {selectedSlotIsAvailable && (
+                    <button type="button" onClick={handleContinueToBook} disabled={slotsLoading} className={`${styles.primary} w-full`}>
+                      <Calendar size={16} aria-hidden="true" /> Continue to book
                     </button>
                   )}
                 </div>

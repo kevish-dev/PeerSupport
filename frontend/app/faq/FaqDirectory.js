@@ -1,24 +1,18 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { LifeBuoy } from "lucide-react";
+import Link from "next/link";
 import { toast } from "sonner";
 import PublicShell from "../../components/public/PublicShell";
 import { contentApi, supportApi } from "../../lib/api";
 import { mentorshipAnswers } from "../../lib/mentorshipAnswers";
 import useAuthStore from "../../store/useAuthStore";
-import {
-  Accordion,
-  Button,
-  Card,
-  Field,
-  Input,
-  Modal,
-  Select,
-  Skeleton,
-  Textarea,
-  Tabs,
-} from "../../components/ui/kit";
+import { OnboardingField as Field } from "../../components/onboarding/OnboardingFlow";
+import WorkspaceDialog from "../../components/shared/WorkspaceDialog";
+import workspace from "../../components/shared/Workspace.module.css";
+import styles from "../../components/public/Public.module.css";
+
+const SUPPORT_CATEGORIES = ["General", "Booking", "Payments", "Mentors", "Technical"];
 
 const normalizeQuestion = (question) => question.trim().toLowerCase().replace(/[?!.]+$/, "").trim();
 
@@ -27,6 +21,7 @@ export default function FaqDirectory({ initialFaqs }) {
   const [loading, setLoading] = useState(!initialFaqs);
   const [category, setCategory] = useState("all");
   const [contactOpen, setContactOpen] = useState(false);
+  const [query, setQuery] = useState("");
   const answers = useMemo(() => {
     const published = new Set(faqs.map(({ question }) => normalizeQuestion(question)));
     return [...mentorshipAnswers.filter(({ question }) => !published.has(normalizeQuestion(question))), ...faqs];
@@ -54,57 +49,69 @@ export default function FaqDirectory({ initialFaqs }) {
   }, [answers]);
 
   const activeCategory = categories.some(({ value }) => value === category) ? category : "all";
-  const visible = activeCategory === "all" ? answers : answers.filter((f) => f.category === activeCategory);
+  const search = query.trim().toLowerCase();
+  const visible = answers.filter(({ category: answerCategory, question, answer }) =>
+    (activeCategory === "all" || answerCategory === activeCategory) &&
+    (!search || `${question} ${answer}`.toLowerCase().includes(search))
+  );
 
   return (
     <PublicShell
       title="Help & FAQ"
       description="Answers to the questions we get asked most. Still stuck? Send us a message and we'll get back within 24–48 hours."
     >
-      {loading && (
-        <div className="space-y-2">
-          {Array.from({ length: 5 }).map((_, i) => (
-            <Skeleton key={i} className="h-14" />
-          ))}
-        </div>
+      <section className={`${workspace.panel} ${workspace.panelPadding} ${workspace.stack} mb-4`} aria-label="FAQ filters">
+        <Field label="Search FAQs" type="search" value={query} onChange={(event) => setQuery(event.target.value)}
+          placeholder="E.g. bookings, refunds, or mock interviews" />
+        {categories.length > 2 && (
+          <div className={`${workspace.switcher} mb-0`} role="group" aria-label="FAQ categories">
+            {categories.map(({ value, label, count }) => <button type="button" key={value}
+              aria-pressed={activeCategory === value} onClick={() => setCategory(value)}>{label} ({count})</button>)}
+          </div>
+        )}
+      </section>
+
+      {loading && <p className={workspace.muted} role="status">Loading more answers…</p>}
+      <div className={styles.faqList} data-replay-public-copy="">
+        {visible.map(({ id, question, answer }) => (
+          <details key={id}><summary>{question}</summary><div className={styles.blockText}>{answer}</div></details>
+        ))}
+      </div>
+      {!loading && visible.length === 0 && (
+        <p role="status" className={`${workspace.panel} ${workspace.panelPadding}`}>No questions match your search.</p>
       )}
 
-      {categories.length > 2 && (
-        <Tabs tabs={categories} value={activeCategory} onChange={setCategory} className="mb-6" />
-      )}
-
-      <Accordion items={visible.map(({ id, question, answer }) => ({ id, title: question, body: answer }))} />
-
-      <Card className="mt-10 flex flex-col items-start gap-4 p-6 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-start gap-3">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#EEF0FE]">
-            <LifeBuoy className="h-4 w-4 text-[#5061E4]" />
-          </div>
-          <div>
-            <p className="text-sm font-bold text-gray-900">Still need help?</p>
-            <p className="mt-0.5 text-xs text-gray-500">
-              Open a support ticket and our team will reply by email.
-            </p>
-          </div>
+      <section className={`${workspace.panel} ${workspace.panelPadding} mt-6 flex flex-wrap items-center justify-between gap-3`}>
+        <div>
+          <h2 className={workspace.sectionTitle}>Still need help?</h2>
+          <p className={workspace.muted}>Open a support ticket and our team will reply by email.</p>
         </div>
-        <Button onClick={() => setContactOpen(true)} className="shrink-0">
-          Contact support
-        </Button>
-      </Card>
+        <button type="button" onClick={() => setContactOpen(true)} className={workspace.primary}>Contact support</button>
+      </section>
 
-      <ContactSupportModal open={contactOpen} onClose={() => setContactOpen(false)} />
+      {contactOpen && <ContactSupportModal onClose={() => setContactOpen(false)} />}
     </PublicShell>
   );
 }
 
-function ContactSupportModal({ open, onClose }) {
+function ContactSupportModal({ onClose }) {
   const { user } = useAuthStore();
   const [form, setForm] = useState({ subject: "", category: "General", message: "" });
   const [submitting, setSubmitting] = useState(false);
 
-  const set = (key) => (e) => setForm((prev) => ({ ...prev, [key]: e.target.value }));
+  function field(key) {
+    return {
+      value: form[key],
+      onChange: (event) => {
+        const value = event.target.value;
+        setForm((previous) => ({ ...previous, [key]: value }));
+      },
+    };
+  }
 
-  const handleSubmit = async () => {
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    if (!user || submitting) return;
     if (form.subject.trim().length < 5) {
       toast.error("Please add a subject of at least 5 characters");
       return;
@@ -121,7 +128,7 @@ function ContactSupportModal({ open, onClose }) {
         category: form.category,
         message: form.message.trim(),
       });
-      toast.success("Ticket created — we'll reply by email");
+      toast.success("Ticket created. We’ll reply by email.");
       setForm({ subject: "", category: "General", message: "" });
       onClose();
     } catch (err) {
@@ -132,58 +139,28 @@ function ContactSupportModal({ open, onClose }) {
   };
 
   return (
-    <Modal
-      open={open}
-      onClose={onClose}
-      title="Contact support"
-      description="We reply within 24–48 hours on business days."
-      footer={
-        <>
-          <Button variant="secondary" onClick={onClose} disabled={submitting}>
-            Cancel
-          </Button>
-          <Button onClick={handleSubmit} loading={submitting}>
-            Send message
-          </Button>
-        </>
-      }
-    >
+    <WorkspaceDialog title="Contact support" description="We reply within 24–48 hours on business days." onClose={onClose} busy={submitting}>
       {!user ? (
-        <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
-          Please sign in first so we can link the ticket to your account and reply to you.
-        </div>
+        <>
+          <p className={workspace.dialogBody}>Sign in to link your ticket to your account and receive a reply.</p>
+          <div className={workspace.dialogActions}><Link className={workspace.primary} href="/auth?mode=login">Sign in</Link></div>
+        </>
       ) : (
-        <div className="space-y-4">
-          <Field label="Subject" required>
-            <Input
-              value={form.subject}
-              onChange={set("subject")}
-              placeholder="Briefly, what's the issue?"
-              maxLength={200}
-            />
-          </Field>
-
-          <Field label="Category">
-            <Select value={form.category} onChange={set("category")}>
-              {CATEGORIES.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </Select>
-          </Field>
-
-          <Field label="Message" required hint={`${form.message.trim().length}/4000`}>
-            <Textarea
-              value={form.message}
-              onChange={set("message")}
-              rows={5}
-              maxLength={4000}
-              placeholder="Give us as much detail as you can — booking IDs help."
-            />
-          </Field>
-        </div>
+        <form onSubmit={handleSubmit}>
+          <fieldset className={`${workspace.dialogBody} ${workspace.stack}`} disabled={submitting}>
+            <Field label="Subject" required minLength={5} maxLength={200} {...field("subject")} />
+            <Field label="Category" as="select" {...field("category")}>
+              {SUPPORT_CATEGORIES.map((category) => <option key={category}>{category}</option>)}
+            </Field>
+            <Field label="Message" as="textarea" rows={5} required minLength={10} maxLength={4000}
+              hint="Include the booking reference if it’s relevant." {...field("message")} />
+          </fieldset>
+          <div className={workspace.dialogActions}>
+            <button type="button" className={workspace.secondary} disabled={submitting} onClick={onClose}>Cancel</button>
+            <button type="submit" className={workspace.primary} disabled={submitting}>{submitting ? "Sending…" : "Send message"}</button>
+          </div>
+        </form>
       )}
-    </Modal>
+    </WorkspaceDialog>
   );
 }

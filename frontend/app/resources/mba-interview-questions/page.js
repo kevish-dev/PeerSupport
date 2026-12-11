@@ -42,12 +42,12 @@ export default function MbaInterviewQuestionsPage() {
         { href: "/mba-mock-interviews", label: "Practise follow-ups with an MBA interview mentor" },
       ]}>
       <section>
-        <h2 className="text-xl font-bold text-gray-900">Practice prompts and follow-up questions</h2>
+        <h2 className="text-xl font-bold text-[var(--ink)]">Practice prompts and follow-up questions</h2>
         <p className="mt-2">These are PeerSupport practice prompts. Use your own evidence and have a partner ask the follow-ups in an unexpected order.</p>
         <div className="mt-5 space-y-4">
           {prompts.map(({ question, prepare, followUp }) => (
-            <section key={question} className="rounded-lg border border-gray-200 p-4">
-              <h3 className="font-semibold text-gray-900">{question}</h3>
+            <section key={question} className="border border-[var(--rule)] p-4">
+              <h3 className="font-semibold text-[var(--ink)]">{question}</h3>
               <p className="mt-2">{prepare}</p>
               <p className="mt-2"><strong>Try this follow-up.</strong> {followUp}</p>
             </section>
@@ -55,11 +55,11 @@ export default function MbaInterviewQuestionsPage() {
         </div>
       </section>
       <section>
-        <h2 className="text-xl font-bold text-gray-900">How should freshers and working applicants practise?</h2>
+        <h2 className="text-xl font-bold text-[var(--ink)]">How should freshers and working applicants practise?</h2>
         <p className="mt-2">Freshers can work from a course project, internship, volunteer responsibility or academic choice. Working applicants can pick a decision they owned, a collaboration problem or a result they can explain. Both should be ready to say what they personally did and what they learnt.</p>
       </section>
       <section>
-        <h2 className="text-xl font-bold text-gray-900">How to review a practice answer</h2>
+        <h2 className="text-xl font-bold text-[var(--ink)]">How to review a practice answer</h2>
         <p className="mt-2">Say the main point in your first sentence. Use one specific example, describe your role, and check whether you can explain a trade-off when asked. If you’re unsure about a fact, make clear which part you can explain and which part you’d need to check.</p>
       </section>
     </GuideArticle>
