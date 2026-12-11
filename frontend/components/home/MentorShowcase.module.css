@@ -4,21 +4,14 @@
 }
 
 .stage {
-  position: relative;
   display: grid;
   justify-items: center;
-  align-content: center;
   gap: var(--section-gap);
-  min-height: min(100svh, 53rem);
   padding: var(--section-space) var(--gutter);
-  overflow: hidden;
 }
 
 .heading {
-  position: relative;
-  z-index: 1;
   text-align: center;
-  transform-origin: center;
 }
 
 .heading h2 {
@@ -60,12 +53,18 @@
   color: var(--ink);
 }
 
+.portraitFrame {
+  overflow: hidden;
+  background: color-mix(in srgb, var(--paper) 78%, var(--soft));
+}
+
 .portrait {
   display: block;
   width: 100%;
   height: auto;
   aspect-ratio: 4 / 3;
   object-fit: cover;
+  transform-origin: top center;
 }
 
 .profile {
@@ -163,11 +162,6 @@
 }
 
 @media (min-width: 980px) and (min-height: 720px) and (prefers-reduced-motion: no-preference) {
-  .stage {
-    min-height: 100svh;
-    padding-block: min(var(--section-space), 5svh);
-  }
-
   .directory svg { transition: translate 200ms ease; }
   .directory:is(:hover, :focus-visible) svg { translate: 0.14rem -0.14rem; }
 }

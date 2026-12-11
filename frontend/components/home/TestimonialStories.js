@@ -51,7 +51,7 @@ export default async function TestimonialStories() {
         header={(
           <header className={styles.header} data-replay-public-copy="">
             <div>
-              <h2 id="testimonials-heading"><HeadingReveal>What MBA aspirants say</HeadingReveal></h2>
+              <h2 id="testimonials-heading"><HeadingReveal>What Aspirants say</HeadingReveal></h2>
               {showingSamples && <p id="testimonials-sample-note" className={styles.sampleNote}>Sample testimonials for preview. The stories and ratings are fictional.</p>}
             </div>
             <Link className={styles.directory} href="/find-mentors">

@@ -55,64 +55,32 @@ const sampleMentors = [
 
 export default function MentorShowcase() {
   const stage = useRef(null);
-  const heading = useRef(null);
   const row = useRef(null);
 
   useGSAP(() => {
     const media = gsap.matchMedia();
 
-    media.add("(min-width: 980px) and (min-height: 720px) and (prefers-reduced-motion: no-preference)", () => {
-      const stageElement = stage.current;
-      const rowElement = row.current;
-      const headingElement = heading.current;
-      const cards = Array.from(rowElement.children);
-      const middle = (cards.length - 1) / 2;
+    media.add("(prefers-reduced-motion: no-preference)", () => {
+      // Leave already-visible cards in place when a visitor returns to the section.
+      const cards = Array.from(row.current.children)
+        .filter((card) => card.getBoundingClientRect().top >= window.innerHeight);
 
-      const timeline = gsap.timeline({
-        scrollTrigger: {
-          trigger: stageElement,
-          start: "top top",
-          end: () => `+=${Math.round(stageElement.offsetHeight * 1.7)}`,
-          pin: true,
-          scrub: 0.35,
-          invalidateOnRefresh: true,
-        },
+      cards.forEach((card, index) => {
+        const portrait = card.querySelector(`.${styles.portrait}`);
+        const profile = card.querySelector(`.${styles.profile}`);
+        const offset = index * 0.055;
+
+        const reveal = gsap.timeline({
+          defaults: { ease: "power2.out" },
+          scrollTrigger: { trigger: card, start: "top 92%", once: true },
+        });
+
+        reveal.fromTo(card, { y: 18, opacity: 0 }, { y: 0, opacity: 1, duration: 0.35 }, offset);
+        reveal.fromTo(portrait, { clipPath: "inset(0 0 100% 0)", scale: 1.05 }, {
+          clipPath: "inset(0 0 0% 0)", scale: 1, duration: 0.52,
+        }, offset + 0.04);
+        reveal.fromTo(profile, { y: 8, opacity: 0 }, { y: 0, opacity: 1, duration: 0.32 }, offset + 0.18);
       });
-
-      timeline.fromTo(cards, {
-        // Start from a shared deck position measured against the final grid.
-        x: (index, card) => (rowElement.clientWidth - card.offsetWidth) / 2 - card.offsetLeft + (index - middle) * 13,
-        y: () => stageElement.offsetHeight * 0.72,
-        rotation: (index) => (index - middle) * 7,
-        scale: 0.82,
-        autoAlpha: 0,
-      }, {
-        y: (index) => stageElement.offsetHeight * 0.33 - rowElement.offsetTop + (index - middle) * 6,
-        autoAlpha: 1,
-        ease: "power2.out",
-        duration: 0.35,
-        stagger: 0.07,
-      }, 0);
-
-      timeline.to(cards, {
-        x: 0,
-        y: 0,
-        rotation: 0,
-        scale: 1,
-        ease: "power2.inOut",
-        duration: 0.55,
-        stagger: { each: 0.065, from: "center" },
-      }, 0.6);
-
-      timeline.fromTo(headingElement, {
-        scale: 1.5,
-        y: () => stageElement.offsetHeight * 0.24 - headingElement.offsetTop,
-      }, {
-        scale: 1,
-        y: 0,
-        ease: "power2.inOut",
-        duration: 0.55,
-      }, 0.6);
     });
 
     return () => media.revert();
@@ -121,22 +89,24 @@ export default function MentorShowcase() {
   return (
     <section className={styles.showcase} aria-labelledby="our-mentors-heading" data-replay-public-copy="">
       <div className={styles.stage} ref={stage}>
-        <header className={styles.heading} ref={heading}>
+        <header className={styles.heading}>
           <h2 id="our-mentors-heading">Our Mentors</h2>
         </header>
 
         <ul className={styles.cards} ref={row}>
           {sampleMentors.map((mentor) => (
             <li className={styles.card} key={mentor.name}>
-              <img
-                className={styles.portrait}
-                src={mentor.portrait}
-                alt=""
-                width={640}
-                height={480}
-                loading="lazy"
-                decoding="async"
-              />
+              <div className={styles.portraitFrame}>
+                <img
+                  className={styles.portrait}
+                  src={mentor.portrait}
+                  alt=""
+                  width={640}
+                  height={480}
+                  loading="lazy"
+                  decoding="async"
+                />
+              </div>
               <div className={styles.profile}>
                 <div>
                   <h3>{mentor.name}</h3>

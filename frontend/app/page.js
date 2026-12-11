@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { ArrowDown, ArrowRight, ArrowUpRight } from "lucide-react";
+import { ArrowRight, ArrowUpRight } from "lucide-react";
 import PublicNavbar from "../components/public/PublicNavbar";
 import CollegeStrip from "../components/home/CollegeStrip";
 import HeadingReveal from "../components/home/HeadingReveal";
@@ -68,9 +68,6 @@ export default function HomePage() {
               </Link>
             </div>
           </div>
-          <a href="#how-it-works" className={styles.scroll} data-replay-public-copy="">
-            Explore <ArrowDown size={16} aria-hidden="true" />
-          </a>
         </section>
 
         <JourneyCards />
