@@ -1,11 +1,8 @@
 .footer {
-  --wordmark-background: var(--soft);
-  --wordmark-color: var(--ink);
-  --footer-rule: color-mix(in srgb, var(--paper) 28%, var(--ink));
   padding: var(--section-space) var(--gutter) 0;
   border-top: 1px solid var(--soft);
-  background: var(--ink);
-  color: var(--paper);
+  background: var(--paper);
+  color: var(--ink);
   overflow-wrap: anywhere;
 }
 
@@ -30,8 +27,8 @@
 .directory h2 {
   margin: 0 0 0.3rem;
   padding-bottom: 0.65rem;
-  border-bottom: 1px solid var(--footer-rule);
-  color: var(--soft);
+  border-bottom: 1px solid var(--rule);
+  color: var(--accent);
   font-size: 1rem;
   font-weight: 750;
 }
@@ -51,7 +48,7 @@
   justify-content: space-between;
   gap: 0.2rem 1.5rem;
   padding-block: 0.75rem;
-  border-top: 1px solid var(--footer-rule);
+  border-top: 1px solid var(--rule);
   font-size: 0.85rem;
 }
 
@@ -65,8 +62,6 @@
   text-decoration-color: var(--soft);
   text-underline-offset: 0.3em;
 }
-
-.footer a:focus-visible { outline-color: var(--soft); }
 
 @media (min-width: 54rem) {
   .content { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }

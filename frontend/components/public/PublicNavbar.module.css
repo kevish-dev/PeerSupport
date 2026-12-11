@@ -7,7 +7,7 @@
   gap: 0.65rem;
   min-height: var(--nav-height);
   padding: 0.55rem var(--gutter);
-  border-bottom: 1px solid var(--rule);
+  border-bottom: var(--public-navbar-bottom-border, 1px solid var(--rule));
   background: var(--paper);
   color: var(--ink);
 }
@@ -79,7 +79,7 @@
     overflow-y: auto;
     gap: 0;
     padding: 0.4rem var(--gutter);
-    border-bottom: 1px solid var(--rule);
+    border-bottom: var(--public-navbar-bottom-border, 1px solid var(--rule));
     background: var(--paper);
   }
 

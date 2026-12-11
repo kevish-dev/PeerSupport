@@ -1,6 +1,7 @@
 .home {
   --section-space: clamp(2.5rem, 5vw, 5.5rem);
   --section-gap: clamp(1.5rem, 3vw, 2.5rem);
+  --public-navbar-bottom-border: 0;
   min-height: 100svh;
   background: var(--paper);
   color: var(--ink);

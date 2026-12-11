@@ -1,6 +1,6 @@
 .showcase {
-  background: var(--ink);
-  color: var(--paper);
+  background: var(--paper);
+  color: var(--ink);
 }
 
 .stage {
@@ -23,7 +23,6 @@
 
 .heading h2 {
   margin: 0;
-  color: var(--paper);
   font-family: var(--display);
   font-size: clamp(1.75rem, 3.5vw, 4.4rem);
   font-weight: 900;
@@ -34,7 +33,7 @@
 
 .heading p {
   margin: 0.7rem 0 0;
-  color: var(--soft);
+  color: var(--accent);
   font-size: 0.76rem;
   font-weight: 700;
   letter-spacing: 0.1em;
@@ -154,13 +153,13 @@
   gap: 0.65rem;
   min-height: 2.75rem;
   padding: 0.5rem 0.9rem;
-  border: 1px solid var(--soft);
+  border: 1px solid var(--ink);
   font-weight: 700;
 }
 
-.directory:hover {
-  background: var(--paper);
-  color: var(--ink);
+.directory:is(:hover, :focus-visible) {
+  background: var(--ink);
+  color: var(--paper);
 }
 
 @media (min-width: 980px) and (min-height: 720px) and (prefers-reduced-motion: no-preference) {
