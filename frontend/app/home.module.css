@@ -1,7 +1,9 @@
 .home {
   --section-space: clamp(2.5rem, 5vw, 5.5rem);
   --section-gap: clamp(1.5rem, 3vw, 2.5rem);
+  --hero-corner-radius: 0.65rem;
   --public-navbar-bottom-border: 0;
+  --public-navbar-control-radius: var(--hero-corner-radius);
   min-height: 100svh;
   background: var(--paper);
   color: var(--ink);
@@ -116,6 +118,7 @@
   justify-content: center;
   padding: 0.55rem 0.9rem;
   border: 1px solid var(--ink);
+  border-radius: var(--hero-corner-radius);
   font-size: 0.9rem;
 }
 
@@ -171,6 +174,7 @@
   position: relative;
   padding: 0.6rem clamp(0.55rem, 1vw, 0.85rem);
   border: 1px solid var(--accent);
+  border-radius: var(--hero-corner-radius);
   background: var(--paper);
   color: var(--ink);
   font-size: clamp(0.84rem, 1.14vw, 1.1rem);

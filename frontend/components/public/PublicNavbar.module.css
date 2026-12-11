@@ -54,6 +54,7 @@
 
 .control {
   padding: 0.45rem 0.9rem;
+  border-radius: var(--public-navbar-control-radius, 0);
   background: var(--ink);
   color: var(--paper);
   font-size: 0.85rem;
