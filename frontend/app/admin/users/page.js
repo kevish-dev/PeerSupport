@@ -317,7 +317,7 @@ function AccountPanel({ account, ownAccount, canManage, onClose, onChanged, onRe
     try {
       if (action === "delete") {
         await adminApi.deleteUser(userId);
-        toast.success("Account deleted");
+        toast.success("Account permanently deleted");
       } else if (action === "resend") {
         await adminApi.resendInvitation(userId);
         toast.success("New invitation queued");
@@ -442,8 +442,8 @@ function AccountPanel({ account, ownAccount, canManage, onClose, onChanged, onRe
 
           {mode === "delete" && (
             <section className="space-y-3">
-              <h2 ref={actionHeading} tabIndex={-1} className="text-base font-semibold">Delete account</h2>
-              <p className={`text-sm ${muted}`}>Deleting {account.name}’s account removes their access and preserves their booking and payment history.</p>
+              <h2 ref={actionHeading} tabIndex={-1} className="text-base font-semibold">Permanently delete account</h2>
+              <p className={`text-sm ${muted}`}>This permanently removes {account.name}’s account and related records, including bookings, payment history, reviews and support tickets.</p>
               <div className="flex flex-wrap gap-2">
                 <button type="button" className={danger} disabled={busy || !canManage} onClick={() => save("delete")}>{busy ? "Deleting…" : "Confirm deletion"}</button>
                 <button type="button" className={secondary} disabled={busy} onClick={() => changeMode("view")}>Cancel</button>

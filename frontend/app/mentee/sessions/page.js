@@ -33,28 +33,29 @@ import WorkspaceDialog from "../../../components/shared/WorkspaceDialog";
 import styles from "../../../components/shared/Workspace.module.css";
 /* ─── Status Badge ──────────────────────────────────────────── */
 const statusConfig = {
-  CONFIRMED: { label: "Confirmed", icon: CheckCircle, bg: "bg-emerald-50", text: "text-emerald-700", border: "border-emerald-200" },
-  PAYMENT_PENDING: { label: "Payment Pending", icon: Clock, bg: "bg-amber-50", text: "text-amber-700", border: "border-amber-200" },
-  IN_PROGRESS: { label: "In Progress", icon: Video, bg: "bg-blue-50", text: "text-blue-700", border: "border-blue-200" },
-  COMPLETED: { label: "Completed", icon: CheckCircle, bg: "bg-blue-50", text: "text-blue-700", border: "border-blue-200" },
-  RESCHEDULE_REQUESTED: { label: "Reschedule Requested", icon: Clock, bg: "bg-purple-50", text: "text-purple-700", border: "border-purple-200" },
-  RESCHEDULE_ACCEPTED: { label: "Rescheduled", icon: CheckCircle, bg: "bg-indigo-50", text: "text-indigo-700", border: "border-indigo-200" },
-  RESCHEDULE_REJECTED: { label: "Reschedule Rejected", icon: XCircle, bg: "bg-orange-50", text: "text-orange-700", border: "border-orange-200" },
-  CANCELLED_BY_MENTOR: { label: "Cancelled by Mentor", icon: XCircle, bg: "bg-red-50", text: "text-red-700", border: "border-red-200" },
-  CANCELLED_BY_MENTEE: { label: "Cancelled", icon: XCircle, bg: "bg-red-50", text: "text-red-700", border: "border-red-200" },
-  NO_SHOW_MENTOR: { label: "Mentor No-Show", icon: AlertTriangle, bg: "bg-red-50", text: "text-red-700", border: "border-red-200" },
-  NO_SHOW_MENTEE: { label: "No-Show", icon: AlertTriangle, bg: "bg-red-50", text: "text-red-700", border: "border-red-200" },
-  REFUND_INITIATED: { label: "Refund Requested", icon: Clock, bg: "bg-amber-50", text: "text-amber-700", border: "border-amber-200" },
-  REFUND_COMPLETED: { label: "Refunded", icon: CheckCircle, bg: "bg-[var(--tint)]", text: "text-[var(--ink)]", border: "border-[var(--rule)]" },
+  CONFIRMED: { label: "Confirmed", icon: CheckCircle, tone: "success" },
+  PAYMENT_PENDING: { label: "Payment Pending", icon: Clock, tone: "warning" },
+  IN_PROGRESS: { label: "In Progress", icon: Video, tone: "success" },
+  COMPLETED: { label: "Completed", icon: CheckCircle },
+  RESCHEDULE_REQUESTED: { label: "Reschedule Requested", icon: Clock, tone: "warning" },
+  RESCHEDULE_ACCEPTED: { label: "Rescheduled", icon: CalendarIcon },
+  RESCHEDULE_REJECTED: { label: "Reschedule Rejected", icon: XCircle, tone: "error" },
+  CANCELLED_BY_MENTOR: { label: "Cancelled by Mentor", icon: XCircle, tone: "error" },
+  CANCELLED_BY_MENTEE: { label: "Cancelled", icon: XCircle, tone: "error" },
+  NO_SHOW_MENTOR: { label: "Mentor No-Show", icon: AlertTriangle, tone: "error" },
+  NO_SHOW_MENTEE: { label: "No-Show", icon: AlertTriangle, tone: "error" },
+  REFUND_INITIATED: { label: "Refund Requested", icon: Clock, tone: "warning" },
+  REFUND_COMPLETED: { label: "Refunded", icon: CheckCircle, tone: "success" },
 };
 
 function StatusBadge({ status, refundStatus }) {
   const cfg = statusConfig[status] || statusConfig.PAYMENT_PENDING;
   const label = (status === "REFUND_INITIATED" && refundStatusLabel(refundStatus)) || cfg.label;
-  const Icon = status === "REFUND_INITIATED" && refundStatus === "FAILED" ? AlertTriangle : cfg.icon;
+  const failed = status === "REFUND_INITIATED" && refundStatus === "FAILED";
+  const Icon = failed ? AlertTriangle : cfg.icon;
   return (
-    <span className={`inline-flex items-center gap-1 border px-2 py-0.5 text-[11px] font-bold ${cfg.bg} ${cfg.text} ${cfg.border}`}>
-      <Icon className="h-3 w-3" aria-hidden="true" /> {label}
+    <span className={`${styles.badge} items-center gap-1`} data-tone={failed ? "error" : cfg.tone}>
+      <Icon className="h-3 w-3 shrink-0" aria-hidden="true" /> {label}
     </span>
   );
 }
@@ -121,15 +122,15 @@ function FeedbackModal({ session, onClose }) {
                   </div>
                 )}
                 {fb.recommendations && (
-                  <div className="border border-blue-200 bg-blue-50 p-4">
-                    <p className="text-xs font-bold text-blue-600 mb-1">Recommendations</p>
+                  <div className="border border-[var(--rule)] border-s-[3px] border-s-[var(--accent)] bg-[var(--tint)] p-4">
+                    <p className="text-xs font-bold text-[var(--accent)] mb-1">Recommendations</p>
                     <p className="text-sm text-[var(--ink)] leading-relaxed whitespace-pre-wrap">{fb.recommendations}</p>
                   </div>
                 )}
                 <button
                   onClick={handleDownload}
                   disabled={downloading}
-                  className="flex w-full items-center justify-center gap-2 border border-[var(--rule)] bg-[var(--surface)] py-2.5 text-xs font-extrabold text-[var(--ink)] motion-safe:transition-colors disabled:opacity-50"
+                  className={`${styles.secondary} w-full`}
                 >
                   <Download className="h-3.5 w-3.5" />
                   {downloading ? "Preparing PDF…" : "Download as PDF"}
@@ -160,6 +161,10 @@ function SessionCard({ session, isUpcoming, onFeedbackClick, onSessionUpdated })
   const canCancel = ['PAYMENT_PENDING', 'CONFIRMED'].includes(session.status);
   const cashfreePending = session.payment?.provider === "CASHFREE" && session.status === "PAYMENT_PENDING";
   const canReschedule = session.status === "CONFIRMED" || (session.status === "PAYMENT_PENDING" && !cashfreePending);
+  const meetingWindowOpen = canJoinSession(session.startTime, session.endTime);
+  const joinLabel = meetingWindowOpen
+    ? (session.meetingLink ? "Join Session" : "Meeting link pending")
+    : joinDisabledReason(session.startTime);
 
   const handleCancel = async () => {
     try {
@@ -224,62 +229,29 @@ function SessionCard({ session, isUpcoming, onFeedbackClick, onSessionUpdated })
         </div>
 
         {/* Actions */}
-        <div className="flex max-w-full flex-wrap gap-2">
+        <div className={`${styles.actions} max-w-full`}>
+          <button type="button" onClick={() => setExpanded(!expanded)} aria-expanded={expanded}
+            className={`${styles.secondary} flex-1 sm:flex-none`}>
+            <FileText className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            Details
+            {expanded ? <ChevronUp className="h-3 w-3" aria-hidden="true" /> : <ChevronDown className="h-3 w-3" aria-hidden="true" />}
+          </button>
           {isUpcoming ? (
-            <>
-              <button
-                onClick={() => setExpanded(!expanded)}
-                aria-expanded={expanded}
-                className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 border border-[var(--rule)] bg-[var(--surface)] px-3 py-2 text-xs font-bold motion-safe:transition-colors "
-              >
-                <FileText className="h-3.5 w-3.5" />
-                Details
-                {expanded ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
-              </button>
-              <button
-                disabled={!canJoinSession(session.startTime, session.endTime)}
-                className={`flex-1 sm:flex-none flex items-center justify-center gap-1.5 border border-[var(--rule)] px-4 py-2 text-xs font-bold text-white motion-safe:transition-colors ${
-                  canJoinSession(session.startTime, session.endTime)
-                    ? "bg-[var(--ink)] "
-                    : "bg-gray-400 opacity-60 cursor-not-allowed"
-                }`}
-                onClick={() => {
-                  if (canJoinSession(session.startTime, session.endTime) && session.meetingLink) router.push(`/meeting/${session.id}`);
-                }}
-                title={!canJoinSession(session.startTime, session.endTime) ? joinDisabledReason(session.startTime) : ""}
-              >
-                <Video className="h-3.5 w-3.5" />
-                {canJoinSession(session.startTime, session.endTime) ? "Join Session" : joinDisabledReason(session.startTime)}
-              </button>
-            </>
-          ) : (
-            <>
-              <button
-                onClick={() => setExpanded(!expanded)}
-                aria-expanded={expanded}
-                className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 border border-[var(--rule)] bg-[var(--surface)] px-3 py-2 text-xs font-bold motion-safe:transition-colors "
-              >
-                <FileText className="h-3.5 w-3.5" />
-                Details
-                {expanded ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
-              </button>
-              {session.status === "COMPLETED" && (
-                <button
-                  onClick={() => onFeedbackClick(session)}
-                  className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 border border-[var(--rule)] bg-[var(--ink)] px-4 py-2 text-xs font-bold text-white motion-safe:transition-colors "
-                >
-                  <MessageSquare className="h-3.5 w-3.5" />
-                  View Feedback
-                </button>
-              )}
-            </>
+            <button type="button" disabled={!meetingWindowOpen || !session.meetingLink}
+              className={`${styles.primary} flex-1 sm:flex-none`} onClick={() => router.push(`/meeting/${session.id}`)}>
+              <Video className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> {joinLabel}
+            </button>
+          ) : session.status === "COMPLETED" && (
+            <button type="button" onClick={() => onFeedbackClick(session)} className={`${styles.primary} flex-1 sm:flex-none`}>
+              <MessageSquare className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> View Feedback
+            </button>
           )}
         </div>
       </div>
 
       {/* Expandable details */}
       {expanded && (
-        <div className="border-t border-[var(--rule)] bg-[var(--tint)]/50 px-4 py-4 ">
+        <div className={`${styles.panelPadding} border-t border-[var(--rule)] bg-[var(--tint)]`}>
           <div className="grid gap-3 sm:grid-cols-2">
             {session.discussionTopic && (
               <div className="sm:col-span-2">
@@ -304,13 +276,13 @@ function SessionCard({ session, isUpcoming, onFeedbackClick, onSessionUpdated })
                 <p className="text-[10px] font-black uppercase tracking-widest text-[var(--muted)] mb-1">Contact Info Shared</p>
                 <div className="flex flex-wrap gap-3">
                   {session.menteeEmail && (
-                    <span className="flex items-center gap-1.5 text-xs font-semibold text-[var(--muted)] bg-[var(--surface)] border border-[var(--rule)] px-3 py-2">
-                      <Mail className="h-3.5 w-3.5 text-blue-500" /> {session.menteeEmail}
+                    <span className="flex min-w-0 max-w-full items-center gap-1.5 text-xs font-semibold text-[var(--muted)] bg-[var(--surface)] border border-[var(--rule)] px-3 py-2">
+                      <Mail className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" aria-hidden="true" /> <span className="[overflow-wrap:anywhere]">{session.menteeEmail}</span>
                     </span>
                   )}
                   {session.menteePhone && (
                     <span className="flex items-center gap-1.5 text-xs font-semibold text-[var(--muted)] bg-[var(--surface)] border border-[var(--rule)] px-3 py-2">
-                      <Phone className="h-3.5 w-3.5 text-blue-500" /> {session.menteePhone}
+                      <Phone className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" aria-hidden="true" /> {session.menteePhone}
                     </span>
                   )}
                 </div>
@@ -346,7 +318,7 @@ function SessionCard({ session, isUpcoming, onFeedbackClick, onSessionUpdated })
                   )}
                   {cashfreePending && (
                     <Link href={`/mentee/payments/return?bookingId=${encodeURIComponent(session.id)}`}
-                      className="mt-2 inline-block text-xs font-semibold text-indigo-700 hover:underline">
+                      className={`${styles.secondary} mt-3`}>
                       Check payment status
                     </Link>
                   )}
@@ -436,7 +408,7 @@ function SessionCard({ session, isUpcoming, onFeedbackClick, onSessionUpdated })
 function EmptyState({ icon: Icon, title, subtitle }) {
   return (
     <div className="flex flex-col items-center justify-center py-10 text-center">
-      <div className="mb-3 rounded-full bg-[var(--tint)] p-3">
+      <div className="mb-3 border border-[var(--rule)] bg-[var(--tint)] p-3">
         <Icon className="h-6 w-6 text-[var(--muted)]" />
       </div>
       <h4 className="font-bold text-[var(--ink)]">{title}</h4>

@@ -82,8 +82,8 @@ const operations = {
   },
   deleteUser(req, res) {
     return respond(res, {
-      message: 'Account deleted',
-      action: () => adminUsers.updateAccount(req.user.id, req.params.userId, {}, { remove: true }),
+      message: 'Account permanently deleted',
+      action: () => adminUsers.deleteAccount(req.user.id, z.uuid().parse(req.params.userId)),
     });
   },
   mentorVerificationSettings(_req, res) {

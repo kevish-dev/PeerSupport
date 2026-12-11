@@ -1,6 +1,9 @@
 import GuideArticle from "../../components/public/GuideArticle";
+import { Download } from "lucide-react";
 import { editorialGuides } from "../../lib/editorialGuides";
 import { pageMetadata } from "../../lib/seo";
+import workspace from "../../components/shared/Workspace.module.css";
+import styles from "../../components/public/Public.module.css";
 
 const guide = editorialGuides.mockAnalysis;
 export const metadata = pageMetadata({ ...guide, type: "article", publishedTime: guide.publishedAt });
@@ -30,27 +33,26 @@ export default function CatMockAnalysisPage() {
       <section>
         <h2 className="text-xl font-bold text-[var(--ink)]">Worked example across VARC, DILR and QA</h2>
         <p className="mt-2">This practice example shows how to turn a mistake into a specific action for the next mock.</p>
-        <div className="mt-4 overflow-x-auto border border-[var(--rule)]">
-          <table className="w-full min-w-[36rem] text-left text-sm">
-            <thead className="bg-[var(--tint)]">
-              <tr>{["Section", "What happened", "What to test next"].map((heading) => <th key={heading} scope="col" className="p-3">{heading}</th>)}</tr>
-            </thead>
-            <tbody className="divide-y divide-[var(--rule)]">
-              {example.map(([section, observation, action]) => (
-                <tr key={section}>
-                  <th scope="row" className="p-3 align-top">{section}</th>
-                  <td className="p-3 align-top">{observation}</td>
-                  <td className="p-3 align-top">{action}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <ul className="mt-4 divide-y divide-[var(--rule)] border border-[var(--rule)]">
+          {example.map(([section, observation, action]) => (
+            <li key={section} className="grid gap-3 p-4 sm:grid-cols-[4.5rem_minmax(0,1fr)]">
+              <h3 className="font-extrabold text-[var(--accent)]">{section}</h3>
+              <dl className="grid min-w-0 gap-3 text-sm leading-relaxed sm:grid-cols-2 sm:gap-5">
+                <div><dt className="font-bold">What happened</dt><dd className={`${workspace.muted} mt-1`}>{observation}</dd></div>
+                <div><dt className="font-bold">What to test next</dt><dd className={`${workspace.muted} mt-1`}>{action}</dd></div>
+              </dl>
+            </li>
+          ))}
+        </ul>
       </section>
       <section>
-        <h2 className="text-xl font-bold text-[var(--ink)]">Download the CAT mock-analysis worksheet</h2>
-        <p className="mt-2">Open the CSV in a spreadsheet. Record the question, time spent, what went wrong, and what you’ll try next. Use it with the mock series you already take.</p>
-        <a download href="/worksheets/cat-mock-analysis.csv" className="mt-3 inline-flex bg-indigo-700 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-800">Download worksheet (CSV)</a>
+        <div className={styles.related}>
+          <h2 className="text-xl font-bold text-[var(--ink)]">CAT mock-analysis worksheet</h2>
+          <p className={`${workspace.muted} mt-2 max-w-prose`}>Open the CSV in a spreadsheet. Record the question, time spent, what went wrong, and what you’ll try next. Use it with the mock series you already take.</p>
+          <a download href="/worksheets/cat-mock-analysis.csv" className={`${workspace.primary} mt-4`}>
+            <Download size={16} className="shrink-0" aria-hidden="true" /> Download worksheet (CSV)
+          </a>
+        </div>
       </section>
       <section>
         <h2 className="text-xl font-bold text-[var(--ink)]">How do I know whether my change worked?</h2>

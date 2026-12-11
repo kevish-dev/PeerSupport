@@ -1,6 +1,7 @@
 "use client";
 
 import { reportJourneyAction } from "../../observability/journeyTelemetry";
+import Link from "next/link";
 import { useMaintenanceStore } from "../../../store/useMaintenanceStore";
 import { useState, useEffect } from "react";
 import { v2Api, authApi } from "../../../lib/api";
@@ -9,8 +10,7 @@ import { toast } from "sonner";
 import BookingExtras from "../BookingExtras";
 import {
   Loader2, ArrowLeft, ArrowRight,
-  MessageSquare, FileText, Phone, Mail, IndianRupee,
-  Calendar, Video, CheckCircle,
+  MessageSquare, FileText, Phone, Mail, Calendar, Video,
 } from "lucide-react";
 
 import BookingProgress from "../BookingProgress";
@@ -30,27 +30,26 @@ function formatDate(date) {
 
 // ─── Step Indicator ──────────────────────────────────────────────────────────
 
-function SessionSummary({ service, date, slot }) {
+function SessionSummary({ mentor, service, date, slot }) {
   return (
-    <div className={`${styles.panel} ${styles.panelPadding} bg-[var(--gold-tint)]`}>
+    <section className={`${styles.panel} ${styles.identity} ${styles.panelPadding}`}>
       <div className="flex items-center gap-2 mb-3">
-        <CheckCircle size={18} className="text-[#214e34]" />
-        <span className="text-sm font-bold text-[var(--ink)]">Your Selected Session Details</span>
+        <Calendar size={18} className="shrink-0 text-[var(--accent)]" aria-hidden="true" />
+        <h3 className={styles.sectionTitle}>Session with {mentor?.name || "your mentor"}</h3>
       </div>
-      <div className={styles.workspaceSummary}>
+      <dl className={styles.workspaceSummary}>
         {[
-          { label: "Service", value: service?.label || service?.title || service?.serviceName, sub: `${service?.durationMinutes || 60} min` },
-          { label: "Date", value: formatDate(date) },
-          { label: "Time", value: formatSlotTime(slot?.startTime) },
-        ].map((item, i) => (
-          <div key={i} className="border border-[var(--rule)] bg-[var(--surface)] p-3">
-            <p className="text-[10px] font-bold text-[var(--muted)] uppercase">{item.label}</p>
-            <p className="text-sm font-bold text-[var(--ink)] mt-1">{item.value}</p>
-            {item.sub && <p className="text-xs text-[#214e34] font-bold mt-0.5">{item.sub}</p>}
+          { label: "Service", value: service?.label || service?.title || service?.serviceName },
+          { label: "Date and time (IST)", value: `${formatDate(date)} · ${formatSlotTime(slot?.startTime)}` },
+          { label: "Duration", value: `${service?.durationMinutes || 60} min` },
+        ].map(({ label, value }) => (
+          <div key={label} className="min-w-0 border border-[var(--rule)] bg-[var(--surface)] p-3">
+            <dt className="text-xs font-bold text-[var(--muted)]">{label}</dt>
+            <dd className="mt-1 text-sm font-bold">{value}</dd>
           </div>
         ))}
-      </div>
-    </div>
+      </dl>
+    </section>
   );
 }
 
@@ -92,17 +91,13 @@ function Step1({ form, setForm }) {
           />
         </div>
       </div>
-      <div className="border border-[#FBBF24]/30 bg-[var(--gold-tint)] p-4">
-        <p className="text-sm font-bold text-[#92400E]">💡 Ask mentor to check previous session feedback</p>
-        <p className="text-xs text-[#92400E]/70 mt-1">The mentor will review your past session notes before this meeting for better continuity.</p>
-      </div>
     </div>
   );
 }
 
 // ─── Step 2: Your Information ────────────────────────────────────────────────
 
-function Step2({ form, setForm, service, date, slot }) {
+function Step2({ form, setForm }) {
   return (
     <div className="space-y-5">
       <h3 className="text-xl font-extrabold text-[var(--ink)]">Your Information</h3>
@@ -138,27 +133,13 @@ function Step2({ form, setForm, service, date, slot }) {
             className="w-full border border-[var(--rule)] bg-[var(--surface)] pl-10 pr-4 py-3 text-base focus:border-[var(--accent)] transition-colors"
           />
         </div>
-        <p className="text-xs text-[var(--muted)] mt-1">For session reminders and updates</p>
+        <p className={`${styles.muted} mt-1 text-xs`}>Enter an Indian mobile number for checkout.</p>
       </div>
-      {/* Session Summary */}
-      <div className="border border-[var(--rule)] bg-[var(--tint)] p-4 space-y-2">
-        <p className="text-sm font-extrabold text-[var(--ink)]">Session Summary</p>
-        {[
-          ["Service:", service?.label || service?.title || service?.serviceName],
-          ["Date & Time:", `${formatDate(date)} at ${formatSlotTime(slot?.startTime)}`],
-          ["Duration:", `${service?.durationMinutes || 60} min`],
-        ].map(([k, v], i) => (
-          <div key={i} className="flex flex-wrap justify-between gap-x-3 text-sm">
-            <span className="text-[var(--muted)]">{k}</span>
-            <span className="font-bold text-[var(--ink)]">{v}</span>
-          </div>
-        ))}
-      </div>
-      <div className="flex items-start gap-3 border border-blue-200 bg-blue-50 p-4">
-        <Video size={16} className="text-blue-600 mt-0.5 shrink-0" />
+      <div className="flex items-start gap-3 border border-[var(--rule)] border-s-[3px] border-s-[var(--accent)] bg-[var(--tint)] p-4">
+        <Video size={16} className="mt-0.5 shrink-0 text-[var(--accent)]" aria-hidden="true" />
         <div>
-          <p className="text-sm font-bold text-blue-900">Video Call Platform</p>
-          <p className="text-xs text-blue-700">The session will be conducted via Google Meet. A meeting link will be sent to your email before the scheduled time.</p>
+          <p className="text-sm font-bold">How to join</p>
+          <p className={`${styles.muted} mt-1 text-sm`}>Once your booking is confirmed, you can join the video call from My Sessions. We’ll also email the meeting link.</p>
         </div>
       </div>
     </div>
@@ -167,45 +148,23 @@ function Step2({ form, setForm, service, date, slot }) {
 
 // ─── Step 3: Payment ─────────────────────────────────────────────────────────
 
-function Step3({ service, date, slot, mentor, agreedToTerms, setAgreedToTerms }) {
+function Step3({ service, agreedToTerms, setAgreedToTerms, children }) {
   const price = service?.price || 0;
   return (
     <div className="space-y-5">
-      <h3 className="text-xl font-extrabold text-[var(--ink)]">Payment Details</h3>
-      {/* Price Breakdown - service charge only */}
-      <div className="border border-[var(--rule)] bg-[var(--surface)] p-5 space-y-3">
-        <p className="text-base font-extrabold text-[var(--ink)]">Price Breakdown</p>
-        <div className="flex flex-wrap justify-between gap-x-3 text-sm">
-          <span className="text-[var(--muted)]">{service?.label || service?.title || service?.serviceName} ({service?.durationMinutes || 60} min)</span>
-          <span className="font-bold">₹{price}</span>
-        </div>
-        <hr className="border-[var(--rule)]" />
-        <div className="flex flex-wrap justify-between gap-x-3 text-base">
-          <span className="font-extrabold text-[var(--ink)]">Total Amount</span>
-          <span className="font-extrabold text-[#214e34]">₹{price}</span>
-        </div>
-      </div>
-      {/* Session Confirmation */}
-      <div className="border border-[var(--rule)] bg-[var(--tint)] p-5 space-y-2">
-        <div className="flex items-center gap-2 mb-2">
-          <Calendar size={16} className="text-[var(--muted)]" />
-          <span className="text-sm font-extrabold text-[var(--ink)]">Session Confirmation</span>
-        </div>
-        {[
-          ["Mentor:", mentor?.name || "Mentor"],
-          ["Service:", service?.label || service?.title || service?.serviceName],
-          ["Date:", formatDate(date)],
-          ["Time:", formatSlotTime(slot?.startTime)],
-        ].map(([k, v], i) => (
-          <div key={i} className="flex flex-wrap justify-between gap-x-3 text-sm">
-            <span className="text-[var(--muted)]">{k}</span>
-            <span className="font-bold text-[var(--ink)]">{v}</span>
-          </div>
-        ))}
-      </div>
-      {/* Cancellation Policy */}
-      <div className="border border-[#FBBF24]/30 bg-[var(--gold-tint)] p-4">
-        <p className="text-xs text-[#92400E]"><strong>Cancellation Policy:</strong> Cancel more than 24 hours before the session for a full refund, or 12 to 24 hours before for a 50% refund. Cancellations less than 12 hours before the session are non-refundable.</p>
+      <h3 className="text-xl font-extrabold text-[var(--ink)]">Review and pay</h3>
+      <dl className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border border-[var(--rule)] bg-[var(--tint)] p-4">
+        <dt className="font-bold">Total due</dt>
+        <dd className="text-xl font-extrabold tabular-nums">₹{price}</dd>
+      </dl>
+      {children}
+      <div className={`${styles.notice} mb-0`}>
+        <h4 className="text-sm font-bold">Refunds if you cancel</h4>
+        <dl className="mt-2 grid gap-x-4 gap-y-2 text-sm sm:grid-cols-3">
+          <div><dt className={styles.muted}>More than 24 hours before</dt><dd className="font-bold">100% refund</dd></div>
+          <div><dt className={styles.muted}>12 to 24 hours before</dt><dd className="font-bold">50% refund</dd></div>
+          <div><dt className={styles.muted}>Less than 12 hours before</dt><dd className="font-bold">No refund</dd></div>
+        </dl>
       </div>
       {/* Terms */}
       <label className="flex items-start gap-3 cursor-pointer border border-[var(--rule)] p-4 hover:bg-[var(--tint)] transition-colors">
@@ -213,9 +172,9 @@ function Step3({ service, date, slot, mentor, agreedToTerms, setAgreedToTerms })
           type="checkbox"
           checked={agreedToTerms}
           onChange={(e) => setAgreedToTerms(e.target.checked)}
-          className="mt-0.5 h-4 w-4 accent-[var(--accent)]"
+          className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--accent)]"
         />
-        <span className="text-sm text-[var(--muted)]">I agree to the <a href="/terms-of-service" target="_blank" rel="noreferrer" className="font-bold text-[var(--accent)] underline">terms and conditions</a> and the <a href="/refund-policy" target="_blank" rel="noreferrer" className="text-[var(--accent)] font-bold">cancellation policy</a></span>
+        <span className="text-sm text-[var(--muted)]">I agree to the <Link href="/terms-of-service" target="_blank" rel="noreferrer" className="font-bold text-[var(--accent)] underline">terms and conditions</Link> and the <Link href="/refund-policy" target="_blank" rel="noreferrer" className="font-bold text-[var(--accent)] underline">cancellation policy</Link>.</span>
       </label>
     </div>
   );
@@ -306,69 +265,38 @@ export default function BookingWizard({ mentor, service, date, slot, onBack }) {
   };
 
   return (
-    <div className="space-y-6">
-      {/* Mentor Card */}
-      <div className={`${styles.panel} flex items-center gap-3 p-4`}>
-        {mentor?.profilePicture ? (
-          <img src={mentor.profilePicture} alt={mentor.name} className="h-12 w-12 rounded-full border border-[var(--rule)] object-cover" />
-        ) : (
-          <div className="flex h-12 w-12 items-center justify-center rounded-full border border-[var(--rule)] bg-[var(--ink)] text-white font-bold text-lg">
-            {(mentor?.name || "M")[0]}
-          </div>
-        )}
-        <div>
-          <h3 className="text-base font-extrabold text-[var(--ink)]">{mentor?.name || "Mentor"}</h3>
-          <p className="text-xs text-[var(--muted)]">{mentor?.bio?.substring(0, 60) || "Expert Mentor"}</p>
-        </div>
-      </div>
-
-      <SessionSummary service={service} date={date} slot={slot} />
+    <div className={styles.stack}>
+      <SessionSummary mentor={mentor} service={service} date={date} slot={slot} />
       <BookingProgress step={step} />
 
       {/* Step Content */}
       <div className={`${styles.panel} ${styles.panelPadding}`}>
         {step === 1 && <Step1 form={form} setForm={setForm} />}
-        {step === 2 && <Step2 form={form} setForm={setForm} service={service} date={date} slot={slot} />}
+        {step === 2 && <Step2 form={form} setForm={setForm} />}
         {step === 3 && (
-          <div className="space-y-5">
-            <BookingExtras
-              mentorProfileId={mentor?.id}
-              value={extras}
-              onChange={setExtras}
-            />
-            <Step3
-              service={service}
-              date={date}
-              slot={slot}
-              mentor={mentor}
-              agreedToTerms={agreedToTerms}
-              setAgreedToTerms={setAgreedToTerms}
-            />
-          </div>
+          <Step3 service={service} agreedToTerms={agreedToTerms} setAgreedToTerms={setAgreedToTerms}>
+            <BookingExtras mentorProfileId={mentor?.id} value={extras} onChange={setExtras} />
+          </Step3>
         )}
       </div>
 
       {/* Navigation */}
       <div className={`${styles.actions} justify-between`}>
-        <button
+        <button type="button"
           onClick={step === 1 ? onBack : () => setStep((s) => s - 1)}
           className={styles.secondary}
-         >
-          <ArrowLeft size={14} /> Previous
+        >
+          <ArrowLeft size={14} aria-hidden="true" /> {step === 1 ? "Change time" : "Previous"}
         </button>
 
         {step < 3 ? (
-          <button onClick={handleNext}
-            className="flex items-center gap-2 rounded-full border border-[var(--rule)] bg-[var(--ink)] px-6 py-2.5 text-sm font-bold text-white motion-safe:transition-colors"
-           >
-            Continue <ArrowRight size={14} />
+          <button type="button" onClick={handleNext} className={styles.primary}>
+            Continue <ArrowRight size={14} aria-hidden="true" />
           </button>
         ) : (
-          <button onClick={handlePay} disabled={maintenance || loading || !agreedToTerms}
-            className="flex items-center gap-2 rounded-full border border-[var(--rule)] bg-[var(--ink)] px-6 py-2.5 text-sm font-bold text-white motion-safe:transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-           >
-            {loading ? <Loader2 size={14} className="animate-spin" /> : <IndianRupee size={14} />}
-            {loading ? "Processing..." : `Pay ₹${service?.price || 0}`}
+          <button type="button" onClick={handlePay} disabled={maintenance || loading || !agreedToTerms} className={styles.primary}>
+            {loading && <Loader2 size={14} className="motion-safe:animate-spin" aria-hidden="true" />}
+            {loading ? "Processing…" : `Pay ₹${service?.price || 0}`}
           </button>
         )}
       </div>

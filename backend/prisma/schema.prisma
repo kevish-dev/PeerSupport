@@ -530,7 +530,7 @@ model PaymentRefund {
   nextCheckAt DateTime @default(now())
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-  payment Payment @relation(fields: [paymentId], references: [id])
+  payment Payment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
 
   @@index([status, nextCheckAt])
   @@index([paymentId])
@@ -803,8 +803,8 @@ model PayoutAllocation {
   payoutId String
   paymentId String
   amountMinor Int
-  payout Payout @relation(fields: [payoutId], references: [id])
-  payment Payment @relation(fields: [paymentId], references: [id])
+  payout Payout @relation(fields: [payoutId], references: [id], onDelete: Cascade)
+  payment Payment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
 
   @@id([payoutId, paymentId])
   @@index([paymentId])
@@ -834,7 +834,7 @@ model MentorVerificationCall {
   updatedAt DateTime @updatedAt
 
   mentorProfile MentorProfile @relation(fields: [mentorProfileId], references: [id], onDelete: Cascade)
-  scheduledBy   User          @relation("ScheduledVerificationCalls", fields: [scheduledById], references: [id])
+  scheduledBy   User          @relation("ScheduledVerificationCalls", fields: [scheduledById], references: [id], onDelete: Cascade)
 
   @@index([mentorProfileId])
   @@index([scheduledById])
@@ -927,7 +927,7 @@ model BlogPost {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  author User? @relation("BlogAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+  author User? @relation("BlogAuthor", fields: [authorId], references: [id], onDelete: Cascade)
 
   @@index([status, publishedAt])
 }
@@ -969,7 +969,7 @@ model Testimonial {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  booking Booking? @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+  booking Booking? @relation(fields: [bookingId], references: [id], onDelete: Cascade)
 
   @@index([isPublished, sortOrder])
   @@index([bookingId])

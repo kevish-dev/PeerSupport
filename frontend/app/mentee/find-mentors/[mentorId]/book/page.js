@@ -33,7 +33,6 @@ export default function BookSessionPage() {
   const [step, setStep] = useState(1);
   const [submitting, setSubmitting] = useState(false);
   const [agreedTerms, setAgreedTerms] = useState(false);
-  const [checkFeedback, setCheckFeedback] = useState(false);
 
   // Form data
   const [purpose, setPurpose] = useState("");
@@ -161,14 +160,10 @@ export default function BookSessionPage() {
                   <label className="block text-sm font-bold text-[var(--ink)] mb-2">Specific Questions (Optional)</label>
                   <textarea aria-label="Specific questions" value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} placeholder="Any specific questions you'd like the mentor to prepare for?" className="w-full border border-[var(--rule)] bg-[var(--tint)] p-4 text-sm text-[var(--ink)] placeholder-gray-400 focus:border-[var(--accent)] resize-none" />
                 </div>
-                <label className="flex items-start gap-3 bg-[var(--gold-tint)] border border-[var(--rule)] p-4 cursor-pointer">
-                  <input type="checkbox" checked={checkFeedback} onChange={(e) => setCheckFeedback(e.target.checked)} className="mt-0.5 h-4 w-4 accent-[#F59E0B]" />
-                  <div><p className="text-sm font-bold text-[var(--ink)]">Ask mentor to check previous session feedback</p><p className="text-xs text-[var(--muted)]">The mentor will review your past session notes before this meeting for better continuity</p></div>
-                </label>
               </div>
               <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--rule)] pt-4">
-                <button disabled className="flex items-center gap-2 border border-[var(--rule)] px-5 py-2.5 text-sm font-bold text-gray-300"><ArrowLeft className="h-4 w-4" /> Previous</button>
-                <button onClick={() => { if (canGoStep2) setStep(2); else toast.error("Please describe your discussion topic (min 10 chars)"); }} className="flex items-center gap-2 border border-[var(--rule)] bg-[var(--ink)] px-6 py-2.5 text-sm font-extrabold text-white transition ">Continue <ArrowRight className="h-4 w-4" /></button>
+                <Link href={`/mentee/find-mentors/${params.mentorId}`} className={styles.secondary}><ArrowLeft className="h-4 w-4" aria-hidden="true" /> Change time</Link>
+                <button type="button" onClick={() => { if (canGoStep2) setStep(2); else toast.error("Please describe your discussion topic (min 10 chars)"); }} className={styles.primary}>Continue <ArrowRight className="h-4 w-4" aria-hidden="true" /></button>
               </div>
             </div>
           )}
@@ -186,22 +181,16 @@ export default function BookSessionPage() {
                 <div>
                   <label className="block text-sm font-bold text-[var(--ink)] mb-2">Phone Number *</label>
                   <div className="flex items-center gap-3 border border-[var(--rule)] bg-[var(--tint)] px-4 py-3"><Phone className="h-4 w-4 text-[var(--muted)] shrink-0" /><input type="tel" aria-label="Phone number" value={phone} onChange={(e) => setPhone(e.target.value)} maxLength={17} placeholder="+91 XXXXX XXXXX" className="min-w-0 flex-1 bg-transparent text-base text-[var(--ink)] placeholder-gray-400 focus:outline-none" /></div>
-                  <p className="mt-1 text-xs text-[var(--muted)]">For session reminders and updates</p>
+                  <p className="mt-1 text-xs text-[var(--muted)]">Enter an Indian mobile number for checkout.</p>
                 </div>
-                <div className="border border-[var(--rule)] bg-[var(--tint)] p-4 text-sm space-y-2">
-                  <h4 className="font-bold text-[var(--ink)]">Session Summary</h4>
-                  <div className="flex justify-between"><span className="text-[var(--muted)]">Service:</span><span className="font-bold">{serviceLabel}</span></div>
-                  <div className="flex justify-between"><span className="text-[var(--muted)]">Date & Time:</span><span className="font-bold">{dateLabel} at {formatTime(slotTime)}</span></div>
-                  <div className="flex justify-between"><span className="text-[var(--muted)]">Duration:</span><span className="font-bold">{duration >= 60 ? `${duration/60} hour` : `${duration} min`}</span></div>
-                </div>
-                <div className="flex items-start gap-3 bg-[var(--tint)] border border-[var(--rule)] p-4">
-                  <Video className="h-5 w-5 text-[#3B82F6] shrink-0 mt-0.5" />
-                  <div><p className="text-sm font-bold text-[var(--ink)]">Video Call Platform</p><p className="text-xs text-[var(--muted)]">The session will be conducted via Google Meet. A meeting link will be sent to your email before the scheduled time.</p></div>
+                <div className="flex items-start gap-3 border border-[var(--rule)] border-s-[3px] border-s-[var(--accent)] bg-[var(--tint)] p-4">
+                  <Video className="mt-0.5 h-5 w-5 shrink-0 text-[var(--accent)]" aria-hidden="true" />
+                  <div><p className="text-sm font-bold">How to join</p><p className={`${styles.muted} mt-1 text-sm`}>Once your booking is confirmed, you can join the video call from My Sessions. We’ll also email the meeting link.</p></div>
                 </div>
               </div>
               <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--rule)] pt-4">
-                <button onClick={() => setStep(1)} className="flex items-center gap-2 border border-[var(--rule)] bg-[var(--surface)] px-5 py-2.5 text-sm font-bold text-[var(--ink)] "><ArrowLeft className="h-4 w-4" /> Previous</button>
-                <button onClick={() => { if (canGoStep3) setStep(3); else toast.error("Please fill email and phone number"); }} className="flex items-center gap-2 border border-[var(--rule)] bg-[var(--ink)] px-6 py-2.5 text-sm font-extrabold text-white transition ">Continue <ArrowRight className="h-4 w-4" /></button>
+                <button type="button" onClick={() => setStep(1)} className={styles.secondary}><ArrowLeft className="h-4 w-4" aria-hidden="true" /> Previous</button>
+                <button type="button" onClick={() => { if (canGoStep3) setStep(3); else toast.error("Please fill email and phone number"); }} className={styles.primary}>Continue <ArrowRight className="h-4 w-4" aria-hidden="true" /></button>
               </div>
             </div>
           )}
@@ -236,8 +225,8 @@ export default function BookSessionPage() {
                 </label>
               </div>
               <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--rule)] pt-4">
-                <button onClick={() => setStep(2)} className="flex items-center gap-2 border border-[var(--rule)] bg-[var(--surface)] px-5 py-2.5 text-sm font-bold text-[var(--ink)] "><ArrowLeft className="h-4 w-4" /> Previous</button>
-                <button onClick={handlePay} disabled={maintenance || submitting || !agreedTerms} className="flex items-center gap-2 border border-[var(--rule)] bg-[var(--ink)] px-6 py-2.5 text-sm font-extrabold text-white transition disabled:opacity-50">
+                <button type="button" onClick={() => setStep(2)} className={styles.secondary}><ArrowLeft className="h-4 w-4" aria-hidden="true" /> Previous</button>
+                <button type="button" onClick={handlePay} disabled={maintenance || submitting || !agreedTerms} className={styles.primary}>
                   Pay ₹{price.toFixed(2)}
                 </button>
               </div>

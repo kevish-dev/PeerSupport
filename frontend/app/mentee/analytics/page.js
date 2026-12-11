@@ -647,7 +647,7 @@ export default function MenteeAnalyticsPage() {
                 )}
                 {fb.recommendations && (
                   <div>
-                    <span className="text-[10px] font-bold text-blue-500 uppercase">Recommendations: </span>
+                    <span className="text-[10px] font-bold text-[var(--accent)] uppercase">Recommendations: </span>
                     <span className="text-xs text-[var(--muted)]">{fb.recommendations}</span>
                   </div>
                 )}

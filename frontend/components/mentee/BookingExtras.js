@@ -40,8 +40,10 @@ export default function BookingExtras({ mentorProfileId, value, onChange }) {
       if (prevRes.status === "fulfilled" && prevRes.value.data?.previous) {
         const previous = prevRes.value.data.previous;
         setPreviousFeedback(previous);
-        // The contract asks for this to default to checked on a repeat booking.
-        onChange({ ...value, sharedFeedbackBookingId: previous.bookingId });
+        // Default once so going back a step keeps an explicit choice to unshare.
+        if (!Object.hasOwn(value, "sharedFeedbackBookingId")) {
+          onChange({ ...value, sharedFeedbackBookingId: previous.bookingId });
+        }
       }
 
       setLoading(false);
