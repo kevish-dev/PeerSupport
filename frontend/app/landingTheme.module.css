@@ -40,8 +40,8 @@
   place-items: center;
   width: 2.25rem;
   aspect-ratio: 1;
-  background: var(--ink);
-  color: var(--paper);
+  background: var(--wordmark-background, var(--ink));
+  color: var(--wordmark-color, var(--paper));
   font-family: var(--display);
   font-size: 0.8rem;
   font-weight: 900;

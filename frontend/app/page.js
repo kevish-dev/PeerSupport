@@ -4,6 +4,7 @@ import { ArrowDown, ArrowRight, ArrowUpRight } from "lucide-react";
 import PublicNavbar from "../components/public/PublicNavbar";
 import CollegeStrip from "../components/home/CollegeStrip";
 import HeadingReveal from "../components/home/HeadingReveal";
+import HomeFooter from "../components/home/HomeFooter";
 import JourneyCards from "../components/home/JourneyCards";
 import MentorShowcase from "../components/home/MentorShowcase";
 import TestimonialStories from "../components/home/TestimonialStories";
@@ -19,18 +20,11 @@ export const metadata = pageMetadata({
 
 export const dynamic = "force-dynamic";
 
-const topics = [
-  { label: "CAT preparation", href: "/cat-mentorship" },
-  { label: "Mock interviews", href: "/mba-mock-interviews" },
-  { label: "Mock analysis", href: "/cat-mock-analysis" },
-  { label: "MBA resources", href: "/resources" },
-];
-
 const mentorSignup = "/auth?mode=register&role=MENTOR";
 
 export default function HomePage() {
   return (
-    <div className={`${brand.theme} ${styles.home}`}>
+    <div id="top" tabIndex={-1} className={`${brand.theme} ${styles.home}`}>
       <JsonLd data={organizationJsonLd()} />
       <JsonLd data={websiteJsonLd()} />
       <a href="#main-content" className={styles.skip}>Skip to content</a>
@@ -114,30 +108,9 @@ export default function HomePage() {
         <Suspense fallback={null}>
           <TestimonialStories />
         </Suspense>
-
-        <nav className={styles.rail} aria-label="Mentorship and resources" data-replay-public-copy="">
-          <ul id="services">
-            {topics.map(({ label, href }) => (
-              <li key={href}>
-                <Link href={href}>
-                  {label} <ArrowUpRight size={16} aria-hidden="true" />
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </nav>
       </main>
 
-      <footer className={styles.footer} data-replay-public-copy="">
-        <Link href="/about">About PeerSupport</Link>
-        <nav aria-label="Help and policies">
-          <Link href="/faq">Help</Link>
-          <Link href="/refund-policy">Refunds</Link>
-          <Link href="/privacy-policy">Privacy</Link>
-          <Link href="/terms-of-service">Terms</Link>
-          <Link href="/cookie-policy">Cookies</Link>
-        </nav>
-      </footer>
+      <HomeFooter mentorSignup={mentorSignup} />
     </div>
   );
 }
