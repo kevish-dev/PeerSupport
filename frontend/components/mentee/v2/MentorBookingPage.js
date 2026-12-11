@@ -9,10 +9,11 @@ import {
   Loader2,
   Clock,
   Calendar,
-  Check,
   ChevronDown,
   ChevronUp,
 } from "lucide-react";
+
+import styles from "../../shared/Workspace.module.css";
 
 function formatSlotTime(isoString) {
   const d = new Date(isoString);
@@ -164,7 +165,7 @@ export default function MentorBookingPage({ mentorProfileId }) {
   if (loading) {
     return (
       <div className="flex h-64 items-center justify-center">
-        <Loader2 className="animate-spin text-[#5061E4]" size={32} />
+        <Loader2 className="animate-spin text-[var(--accent)]" size={32} />
       </div>
     );
   }
@@ -187,49 +188,43 @@ export default function MentorBookingPage({ mentorProfileId }) {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div
-        className="rounded-2xl border-2 border-black bg-white p-6"
-        style={{ boxShadow: "6px 6px 0 0 #5061E4" }}
-      >
+      <div className={`${styles.panel} ${styles.panelPadding}`}>
         <div className="flex items-center gap-3 mb-2">
-          <Calendar size={22} className="text-gray-800" />
-          <h2 className="text-2xl font-extrabold text-gray-900">
+          <Calendar size={22} className="text-[var(--ink)]" />
+          <h2 className="text-2xl font-extrabold text-[var(--ink)]">
             Book a Session
           </h2>
         </div>
-        <p className="text-sm text-gray-500">
+        <p className="text-sm text-[var(--muted)]">
           Select a service to view available dates and time slots
         </p>
       </div>
 
       {/* Service Accordion Cards */}
-      <div className="space-y-4">
+      <div className={styles.stack}>
+        {!mentorServices.length && <p className={`${styles.panel} ${styles.panelPadding} ${styles.muted}`}>No bookable services are available.</p>}
         {mentorServices.map((svc) => {
           const isExpanded = expandedService?.id === svc.id;
           return (
             <div
               key={svc.id}
-              className="rounded-2xl border-[3px] border-black bg-white overflow-hidden"
-              style={{
-                boxShadow: isExpanded
-                  ? "5px 5px 0 0 #5061E4"
-                  : "4px 4px 0 0 #d1d5db",
-              }}
+              className="border border-[var(--rule)] bg-[var(--surface)] overflow-hidden"
             >
               {/* Service Header */}
               <button
                 onClick={() => handleServiceToggle(svc)}
-                className="flex w-full items-center justify-between px-5 py-4 hover:bg-gray-50 transition-colors"
+                aria-expanded={isExpanded}
+                className="flex w-full items-center justify-between px-5 py-4 hover:bg-[var(--tint)] transition-colors"
               >
                 <div className="text-left">
-                  <h4 className="text-base font-bold text-gray-900">
+                  <h4 className="text-base font-bold text-[var(--ink)]">
                     {svc.label || svc.title}
                   </h4>
                   <div className="flex items-center gap-3 mt-1">
-                    <span className="flex items-center gap-1 text-sm font-bold text-[#22C55E]">
+                    <span className="flex items-center gap-1 text-sm font-bold text-[#214e34]">
                       ₹{svc.price}
                     </span>
-                    <span className="flex items-center gap-1 text-sm text-gray-500">
+                    <span className="flex items-center gap-1 text-sm text-[var(--muted)]">
                       <Clock size={12} /> {svc.durationMinutes || 60} min
                     </span>
                   </div>
@@ -243,13 +238,13 @@ export default function MentorBookingPage({ mentorProfileId }) {
 
               {/* Expanded Content */}
               {isExpanded && (
-                <div className="border-t-2 border-gray-200 px-5 py-5 space-y-5">
+                <div className={`${styles.panelPadding} border-t border-[var(--rule)] space-y-5`}>
                   {/* Date Selection */}
                   <div>
-                    <h5 className="text-sm font-extrabold text-gray-900 mb-3">
+                    <h5 className="text-sm font-extrabold text-[var(--ink)] mb-3">
                       Select a Date
                     </h5>
-                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                    <div className={styles.workspaceSummary}>
                       {dateRange
                         .filter((date) => {
                           const dateStr = formatLocalDate(date);
@@ -263,16 +258,12 @@ export default function MentorBookingPage({ mentorProfileId }) {
                             <button
                               key={formatLocalDate(date)}
                               onClick={() => handleDateSelect(date)}
-                              className={`rounded-xl border-[3px] px-4 py-2.5 text-sm font-bold transition-all hover:-translate-y-0.5 ${
+                              aria-pressed={Boolean(isSelected)}
+                              className={`border px-4 py-2.5 text-sm font-bold motion-safe:transition-colors ${
                                 isSelected
-                                  ? "border-[#5061E4] bg-[#5061E4] text-white"
-                                  : "border-black bg-white text-gray-800"
+                                  ? "border-[var(--accent)] bg-[var(--ink)] text-white"
+                                  : "border-[var(--rule)] bg-[var(--surface)] text-[var(--ink)]"
                               }`}
-                              style={{
-                                boxShadow: isSelected
-                                  ? "3px 3px 0 0 #000"
-                                  : "2px 2px 0 0 #d1d5db",
-                              }}
                             >
                               {date.toLocaleDateString("en-IN", {
                                 month: "short",
@@ -285,7 +276,7 @@ export default function MentorBookingPage({ mentorProfileId }) {
                       {dateRange.filter((d) =>
                         serviceAvailDates.includes(formatLocalDate(d)),
                       ).length === 0 && (
-                        <p className="col-span-full text-sm text-gray-400 text-center py-4">
+                        <p className="col-span-full text-sm text-[var(--muted)] text-center py-4">
                           No available dates for this service
                         </p>
                       )}
@@ -295,22 +286,22 @@ export default function MentorBookingPage({ mentorProfileId }) {
                   {/* Time Slot Selection */}
                   {selectedDate && (
                     <div>
-                      <h5 className="text-sm font-extrabold text-gray-900 mb-3">
+                      <h5 className="text-sm font-extrabold text-[var(--ink)] mb-3">
                         Select a Time Slot
                       </h5>
                       {slotsLoading ? (
                         <div className="flex h-20 items-center justify-center">
                           <Loader2
-                            className="animate-spin text-[#5061E4]"
+                            className="animate-spin text-[var(--accent)]"
                             size={24}
                           />
                         </div>
                       ) : slots.length === 0 ? (
-                        <p className="text-sm text-gray-400 text-center py-4">
+                        <p className="text-sm text-[var(--muted)] text-center py-4">
                           No slots available
                         </p>
                       ) : (
-                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                        <div className={styles.workspaceSummary}>
                           {slots.map((slot, idx) => {
                             const isSelected =
                               selectedSlot?.startTime === slot.startTime;
@@ -318,16 +309,12 @@ export default function MentorBookingPage({ mentorProfileId }) {
                               <button
                                 key={`${slot.startTime}-${idx}`}
                                 onClick={() => setSelectedSlot(slot)}
-                                className={`rounded-xl border-[3px] py-2.5 text-center text-sm font-bold transition-all hover:-translate-y-0.5 ${
+                                aria-pressed={isSelected}
+                                className={`border py-2.5 text-center text-sm font-bold motion-safe:transition-colors ${
                                   isSelected
-                                    ? "border-[#22C55E] bg-[#22C55E] text-white"
-                                    : "border-black bg-white text-gray-800 hover:bg-[#F0FDF4]"
+                                    ? "border-[#22C55E] bg-[var(--ink)] text-white"
+                                    : "border-[var(--rule)] bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--tint)]"
                                 }`}
-                                style={{
-                                  boxShadow: isSelected
-                                    ? "3px 3px 0 0 #000"
-                                    : "2px 2px 0 0 #d1d5db",
-                                }}
                               >
                                 {formatSlotTime(slot.startTime)}
                               </button>
@@ -342,8 +329,8 @@ export default function MentorBookingPage({ mentorProfileId }) {
                   {selectedSlot && (
                     <button
                       onClick={handleContinueToBook}
-                      className="w-full flex items-center justify-center gap-2 rounded-xl border-[3px] border-black bg-[#5061E4] py-3 text-sm font-bold text-white transition-all hover:-translate-y-0.5"
-                      style={{ boxShadow: "4px 4px 0 0 #000" }}
+                      className="w-full flex items-center justify-center gap-2 border border-[var(--rule)] bg-[var(--ink)] py-3 text-sm font-bold text-white motion-safe:transition-colors "
+
                     >
                       <Calendar size={16} />
                       Continue to Book Session

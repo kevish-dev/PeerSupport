@@ -12,8 +12,6 @@ import {
   Zap,
   Target,
   CheckCircle,
-  XCircle,
-  Loader2,
   ArrowUp,
   ArrowDown,
   Sparkles,
@@ -23,17 +21,17 @@ import {
 import { mentorBookingApi } from "../../../lib/api";
 import { toast } from "sonner";
 import { resolveUploadUrl } from "../../../lib/api";
+import WorkspacePageHeader from "../../../components/shared/WorkspacePageHeader";
+import styles from "../../../components/shared/Workspace.module.css";
 
 // ─── Color palette for session types / services ─────────────────────────────
 const SERVICE_COLORS = [
-  { bar: "#5061E4", bg: "bg-[#5061E4]" },
-  { bar: "#F59E0B", bg: "bg-[#F59E0B]" },
-  { bar: "#F97316", bg: "bg-[#F97316]" },
-  { bar: "#8B5CF6", bg: "bg-[#8B5CF6]" },
-  { bar: "#22C55E", bg: "bg-[#22C55E]" },
-  { bar: "#EC4899", bg: "bg-[#EC4899]" },
-  { bar: "#06B6D4", bg: "bg-[#06B6D4]" },
-  { bar: "#EF4444", bg: "bg-[#EF4444]" },
+  { bar: "var(--accent)" },
+  { bar: "#846235" },
+  { bar: "#566a5f" },
+  { bar: "#765a80" },
+  { bar: "#635941" },
+  { bar: "#75484e" },
 ];
 
 // ─── Star display ───────────────────────────────────────────────────────────
@@ -44,8 +42,8 @@ function StarRating({ rating, size = 14 }) {
         <Star
           key={s}
           size={size}
-          className={s <= rating ? "text-[#F59E0B]" : "text-gray-300"}
-          fill={s <= rating ? "#F59E0B" : "none"}
+          className={s <= rating ? "text-[#715018]" : "text-[var(--muted)]"}
+          fill={s <= rating ? "var(--soft)" : "none"}
           strokeWidth={2}
         />
       ))}
@@ -113,18 +111,18 @@ function MiniLineChart({ data, width = 600, height = 200 }) {
       <path d={areaD} fill="url(#areaGradient)" opacity="0.15" />
       <defs>
         <linearGradient id="areaGradient" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#F59E0B" />
-          <stop offset="100%" stopColor="#F59E0B" stopOpacity="0" />
+          <stop offset="0%" stopColor="var(--accent)" />
+          <stop offset="100%" stopColor="var(--accent)" stopOpacity="0" />
         </linearGradient>
       </defs>
 
       {/* Line */}
-      <path d={pathD} fill="none" stroke="#F59E0B" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+      <path d={pathD} fill="none" stroke="var(--accent)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
 
       {/* Dots + labels */}
       {points.map((p, i) => (
         <g key={i}>
-          <circle cx={p.x} cy={p.y} r="4" fill="#fff" stroke="#F59E0B" strokeWidth="2.5" />
+          <circle cx={p.x} cy={p.y} r="4" fill="var(--surface)" stroke="var(--accent)" strokeWidth="2.5" />
           <text
             x={p.x}
             y={padding.top + chartH + 20}
@@ -144,16 +142,16 @@ function HorizontalBar({ name, value, maxValue, color, format = "currency" }) {
   const pct = maxValue > 0 ? (value / maxValue) * 100 : 0;
   return (
     <div className="flex items-center gap-4">
-      <span className="text-xs font-bold text-gray-600 w-32 truncate shrink-0">
+      <span className="text-xs font-bold text-[var(--muted)] w-32 truncate shrink-0">
         {name}
       </span>
-      <div className="flex-1 h-3 bg-gray-100 rounded-full overflow-hidden">
+      <div className="flex-1 h-3 bg-[var(--tint)] rounded-full overflow-hidden">
         <div
-          className="h-full rounded-full transition-all duration-700"
+          className="h-full rounded-full motion-safe:transition-colors duration-700"
           style={{ width: `${Math.max(pct, 2)}%`, backgroundColor: color }}
         />
       </div>
-      <span className="text-xs font-extrabold text-gray-800 w-20 text-right shrink-0">
+      <span className="text-xs font-extrabold text-[var(--ink)] w-20 text-right shrink-0">
         {format === "currency"
           ? `₹${value.toLocaleString("en-IN")}`
           : value.toLocaleString("en-IN")}
@@ -163,7 +161,7 @@ function HorizontalBar({ name, value, maxValue, color, format = "currency" }) {
 }
 
 // ─── Progress ring (circular) ───────────────────────────────────────────────
-function ProgressRing({ percentage, size = 80, strokeWidth = 8, color = "#5061E4" }) {
+function ProgressRing({ percentage, size = 80, strokeWidth = 8, color = "var(--accent)" }) {
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
   const offset = circumference - (Math.min(percentage, 100) / 100) * circumference;
@@ -188,62 +186,31 @@ function ProgressRing({ percentage, size = 80, strokeWidth = 8, color = "#5061E4
         strokeLinecap="round"
         strokeDasharray={circumference}
         strokeDashoffset={offset}
-        className="transition-all duration-1000 ease-out"
+        className="motion-safe:transition-colors duration-1000 ease-out"
       />
     </svg>
   );
 }
 
 // ─── Section wrapper with colored border ────────────────────────────────────
-function AnalyticsSection({ title, icon: Icon, borderColor, shadowColor, children }) {
+function AnalyticsSection({ id, title, icon: Icon, children }) {
   return (
-    <section
-      className="rounded-2xl border-[3px] bg-white overflow-hidden"
-      style={{
-        borderColor: borderColor,
-        boxShadow: `5px 5px 0 0 ${shadowColor}`,
-      }}
-    >
-      <div
-        className="flex items-center gap-3 px-6 py-4 border-b-[2px]"
-        style={{ borderColor: borderColor }}
-      >
-        <div
-          className="flex items-center justify-center w-8 h-8 rounded-lg"
-          style={{ backgroundColor: `${borderColor}18` }}
-        >
-          <Icon size={18} style={{ color: borderColor }} strokeWidth={2.5} />
-        </div>
-        <h2 className="text-lg font-extrabold tracking-tight text-black">
-          {title}
-        </h2>
-      </div>
-      <div className="p-6">{children}</div>
+    <section id={id} className={styles.panel} aria-labelledby={`${id}-heading`}>
+      <header className={`${styles.panelPadding} flex items-center gap-2 border-b border-[var(--rule)]`}>
+        <Icon size={18} className="text-[var(--accent)]" aria-hidden="true" />
+        <h2 className={styles.sectionTitle} id={`${id}-heading`}>{title}</h2>
+      </header>
+      <div className={styles.panelPadding}>{children}</div>
     </section>
   );
 }
 
-// ─── Small stat card ────────────────────────────────────────────────────────
-function StatMini({ icon: Icon, value, label, color, subtitle }) {
+function StatMini({ icon: Icon, value, label, subtitle }) {
   return (
-    <div className="flex flex-col items-start gap-2 p-4 rounded-xl border-[2px] border-gray-200 bg-[#FAFAFA] hover:border-gray-300 transition-colors">
-      <div
-        className="flex items-center justify-center w-9 h-9 rounded-lg"
-        style={{ backgroundColor: `${color}15` }}
-      >
-        <Icon size={18} style={{ color }} strokeWidth={2.5} />
-      </div>
-      <div>
-        <p className="text-2xl font-extrabold tracking-tight text-black leading-none">
-          {value}
-        </p>
-        <p className="text-[0.65rem] font-bold text-gray-500 mt-1">{label}</p>
-        {subtitle && (
-          <p className="text-[0.55rem] font-semibold text-gray-400 mt-0.5">
-            {subtitle}
-          </p>
-        )}
-      </div>
+    <div className={`${styles.panel} ${styles.panelPadding} ${styles.metric}`}>
+      <Icon size={18} aria-hidden="true" />
+      <div><p className={styles.muted}>{label}</p><p className={styles.metricValue}>{value}</p></div>
+      {subtitle && <p className={`text-xs ${styles.muted}`}>{subtitle}</p>}
     </div>
   );
 }
@@ -271,42 +238,11 @@ export default function MentorAnalyticsPage() {
     fetch();
   }, []);
 
-  // ─── Loading skeleton ─────────────────────────────────────────────
-  if (loading) {
+  if (loading || !data) {
     return (
-      <div className="w-full h-full overflow-y-auto p-8 lg:p-12 bg-[#FFF7F5]">
-        <header className="mb-8">
-          <div className="h-9 w-48 bg-gray-200 rounded animate-pulse" />
-          <div className="mt-2 h-4 w-80 bg-gray-200 rounded animate-pulse" />
-        </header>
-        <div className="flex flex-col gap-8">
-          {[1, 2, 3, 4, 5].map((i) => (
-            <div
-              key={i}
-              className="rounded-2xl border-[3px] border-gray-200 bg-white p-8 animate-pulse"
-              style={{ boxShadow: "5px 5px 0 0 #E5E7EB" }}
-            >
-              <div className="flex items-center gap-3 mb-6">
-                <div className="w-8 h-8 rounded-lg bg-gray-200" />
-                <div className="h-6 w-40 bg-gray-200 rounded" />
-              </div>
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-                {[1, 2, 3, 4].map((j) => (
-                  <div key={j} className="h-24 bg-gray-100 rounded-xl" />
-                ))}
-              </div>
-              <div className="h-40 bg-gray-100 rounded-xl" />
-            </div>
-          ))}
-        </div>
-      </div>
-    );
-  }
-
-  if (!data) {
-    return (
-      <div className="w-full h-full flex items-center justify-center bg-[#FFF7F5]">
-        <p className="text-gray-500 font-bold">No analytics data available.</p>
+      <div className={styles.page}>
+        <WorkspacePageHeader title="Analytics" />
+        {loading ? <p role="status">Loading analytics…</p> : <p className={styles.notice}>No analytics data available.</p>}
       </div>
     );
   }
@@ -328,77 +264,70 @@ export default function MentorAnalyticsPage() {
   );
 
   return (
-    <div className="w-full h-full overflow-y-auto p-8 lg:p-12 bg-[#FFF7F5]">
-      <header className="mb-8">
-        <h1 className="text-3xl font-extrabold tracking-tight text-[#111]">
-          Analytics
-        </h1>
-        <p className="mt-1 text-gray-500 font-medium">
-          Deep dive into your mentoring performance, earnings, and feedback
-        </p>
-      </header>
+    <div className={styles.page}>
+      <WorkspacePageHeader title="Analytics" description="Review your bookings, earnings, feedback, and availability trends." />
+      <nav aria-label="Analytics sections" className={`${styles.actions} mb-4`}>
+        <a href="#session-analytics" className={styles.secondary}>Sessions</a>
+        <a href="#earnings-analytics" className={styles.secondary}>Earnings</a>
+        <a href="#ratings-feedback" className={styles.secondary}>Ratings and feedback</a>
+        <a href="#demand-insights" className={styles.secondary}>Demand</a>
+        <a href="#utilisation" className={styles.secondary}>Utilisation</a>
+      </nav>
 
-      <div className="flex flex-col gap-8">
+      <div className={styles.stack}>
         {/* ════════════════════════════════════════════════════════════════
             1. SESSION ANALYTICS
             ════════════════════════════════════════════════════════════════ */}
         <AnalyticsSection
-          title="Session Analytics"
+          id="session-analytics" title="Session Analytics"
           icon={BarChart3}
-          borderColor="#5061E4"
-          shadowColor="#5061E433"
         >
           {/* Stat cards */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+          <div className={`${styles.metricGrid} mb-6`}>
             <StatMini
               icon={BarChart3}
               value={sessionAnalytics.totalSessions}
               label="Total Sessions"
-              color="#5061E4"
               subtitle="All time"
             />
             <StatMini
               icon={Calendar}
               value={sessionAnalytics.monthSessions}
               label="Sessions This Month"
-              color="#F59E0B"
-              subtitle="Avg 6/mo"
             />
             <StatMini
               icon={CheckCircle}
               value={`${sessionAnalytics.completionRate}%`}
               label="Completion Rate"
-              color="#22C55E"
               subtitle="vs cancelled/no-show"
             />
             <StatMini
               icon={Clock}
               value={sessionAnalytics.upcoming7Days}
               label="Upcoming (7 days)"
-              color="#8B5CF6"
               subtitle="Confirmed"
             />
           </div>
 
           {/* Sessions by Type — Table */}
           <div>
-            <h3 className="text-xs font-extrabold text-gray-400 uppercase tracking-widest mb-4">
+            <h3 className="text-xs font-extrabold text-[var(--muted)] uppercase tracking-widest mb-4">
               Sessions By Type
             </h3>
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto" tabIndex={0} aria-label="Sessions by type table">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b-2 border-gray-100">
-                    <th className="text-left py-2 text-xs font-bold text-gray-400 w-8">
+                  <tr className="border-b border-[var(--rule)]">
+                    <th className="text-left py-2 text-xs font-bold text-[var(--muted)] w-8">
                       &nbsp;
                     </th>
-                    <th className="text-left py-2 text-xs font-bold text-gray-400">
+                    <th className="text-left py-2 text-xs font-bold text-[var(--muted)]">
                       Session Type
                     </th>
-                    <th className="text-center py-2 text-xs font-bold text-gray-400 w-20">
+                    <th className="text-center py-2 text-xs font-bold text-[var(--muted)] w-20">
                       Count
                     </th>
-                    <th className="text-right py-2 text-xs font-bold text-gray-400 w-48">
+                    <th className="text-right py-2 text-xs font-bold text-[var(--muted)] w-48">
                       Share
                     </th>
                   </tr>
@@ -409,7 +338,7 @@ export default function MentorAnalyticsPage() {
                     return (
                       <tr
                         key={s.name}
-                        className="border-b border-gray-50 hover:bg-gray-50/50 transition-colors"
+                        className="border-b border-[var(--rule)] hover:bg-[var(--tint)]/50 transition-colors"
                       >
                         <td className="py-3">
                           <div
@@ -417,24 +346,24 @@ export default function MentorAnalyticsPage() {
                             style={{ backgroundColor: color.bar }}
                           />
                         </td>
-                        <td className="py-3 font-bold text-black text-sm">
+                        <td className="py-3 font-bold text-[var(--ink)] text-sm">
                           {s.name}
                         </td>
-                        <td className="py-3 text-center font-extrabold text-black">
+                        <td className="py-3 text-center font-extrabold text-[var(--ink)]">
                           {s.count}
                         </td>
                         <td className="py-3">
                           <div className="flex items-center gap-3 justify-end">
-                            <div className="w-24 h-2 bg-gray-100 rounded-full overflow-hidden">
+                            <div className="w-24 h-2 bg-[var(--tint)] rounded-full overflow-hidden">
                               <div
-                                className="h-full rounded-full transition-all duration-700"
+                                className="h-full rounded-full motion-safe:transition-colors duration-700"
                                 style={{
                                   width: `${s.share}%`,
                                   backgroundColor: color.bar,
                                 }}
                               />
                             </div>
-                            <span className="text-xs font-bold text-gray-500 w-10 text-right">
+                            <span className="text-xs font-bold text-[var(--muted)] w-10 text-right">
                               {s.share}%
                             </span>
                           </div>
@@ -444,12 +373,12 @@ export default function MentorAnalyticsPage() {
                   })}
                 </tbody>
                 <tfoot>
-                  <tr className="border-t-2 border-gray-200">
+                  <tr className="border-t border-[var(--rule)]">
                     <td className="py-3" />
-                    <td className="py-3 font-extrabold text-gray-500 text-xs">
+                    <td className="py-3 font-extrabold text-[var(--muted)] text-xs">
                       Total
                     </td>
-                    <td className="py-3 text-center font-extrabold text-black">
+                    <td className="py-3 text-center font-extrabold text-[var(--ink)]">
                       {sessionAnalytics.totalByType}
                     </td>
                     <td />
@@ -464,43 +393,40 @@ export default function MentorAnalyticsPage() {
             2. EARNINGS ANALYTICS
             ════════════════════════════════════════════════════════════════ */}
         <AnalyticsSection
-          title="Earnings Analytics"
+          id="earnings-analytics" title="Earnings Analytics"
           icon={IndianRupee}
-          borderColor="#22C55E"
-          shadowColor="#22C55E33"
         >
           {/* Stat cards */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+          <div className={`${styles.metricGrid} mb-6`}>
             <StatMini
               icon={IndianRupee}
               value={`₹${earningsAnalytics.totalEarnings.toLocaleString("en-IN")}`}
               label="Total Earnings"
-              color="#5061E4"
               subtitle="After platform fee"
             />
-            <div className="flex flex-col items-start gap-2 p-4 rounded-xl border-[2px] border-gray-200 bg-[#FAFAFA]">
-              <div className="flex items-center justify-center w-9 h-9 rounded-lg bg-[#F59E0B15]">
-                <TrendingUp size={18} className="text-[#F59E0B]" strokeWidth={2.5} />
+            <div className="flex flex-col items-start gap-2 p-4 border border-[var(--rule)] bg-[var(--surface)]">
+              <div className="flex items-center justify-center w-9 h-9 bg-[var(--gold-tint)]">
+                <TrendingUp size={18} className="text-[#715018]" strokeWidth={2.5} />
               </div>
               <div>
-                <p className="text-2xl font-extrabold tracking-tight text-black leading-none">
+                <p className="text-2xl font-extrabold tracking-tight text-[var(--ink)] leading-none">
                   ₹{earningsAnalytics.monthEarnings.toLocaleString("en-IN")}
                 </p>
-                <p className="text-[0.65rem] font-bold text-gray-500 mt-1">
+                <p className="text-[0.65rem] font-bold text-[var(--muted)] mt-1">
                   This Month
                 </p>
                 {earningsAnalytics.monthChangePercent !== 0 && (
                   <div className="flex items-center gap-1 mt-1">
                     {earningsAnalytics.monthChangePercent > 0 ? (
-                      <ArrowUp size={10} className="text-[#22C55E]" />
+                      <ArrowUp size={10} className="text-[#214e34]" />
                     ) : (
-                      <ArrowDown size={10} className="text-[#EF4444]" />
+                      <ArrowDown size={10} className="text-[#99263f]" />
                     )}
                     <span
                       className={`text-[0.55rem] font-bold ${
                         earningsAnalytics.monthChangePercent > 0
-                          ? "text-[#22C55E]"
-                          : "text-[#EF4444]"
+                          ? "text-[#214e34]"
+                          : "text-[#99263f]"
                       }`}
                     >
                       {Math.abs(earningsAnalytics.monthChangePercent)}% vs last
@@ -514,17 +440,16 @@ export default function MentorAnalyticsPage() {
               icon={Target}
               value={`₹${earningsAnalytics.avgPerSession.toLocaleString("en-IN")}`}
               label="Avg Per Session"
-              color="#F97316"
             />
-            <div className="flex flex-col items-start gap-2 p-4 rounded-xl border-[2px] border-gray-200 bg-[#FAFAFA]">
-              <div className="flex items-center justify-center w-9 h-9 rounded-lg bg-[#8B5CF615]">
-                <Sparkles size={18} className="text-[#8B5CF6]" strokeWidth={2.5} />
+            <div className="flex flex-col items-start gap-2 p-4 border border-[var(--rule)] bg-[var(--surface)]">
+              <div className="flex items-center justify-center w-9 h-9 bg-[var(--tint)]">
+                <Sparkles size={18} className="text-[var(--accent)]" strokeWidth={2.5} />
               </div>
               <div>
-                <p className="text-lg font-extrabold tracking-tight text-black leading-tight">
+                <p className="text-lg font-extrabold tracking-tight text-[var(--ink)] leading-tight">
                   {earningsAnalytics.topEarningService}
                 </p>
-                <p className="text-[0.65rem] font-bold text-gray-500 mt-1">
+                <p className="text-[0.65rem] font-bold text-[var(--muted)] mt-1">
                   Top Earning Service
                 </p>
               </div>
@@ -533,17 +458,17 @@ export default function MentorAnalyticsPage() {
 
           {/* Earnings Trend Line Chart */}
           <div className="mb-8">
-            <h3 className="text-xs font-extrabold text-gray-400 uppercase tracking-widest mb-4">
+            <h3 className="text-xs font-extrabold text-[var(--muted)] uppercase tracking-widest mb-4">
               Earnings Trend — Last 6 Months
             </h3>
-            <div className="bg-[#FAFAFA] rounded-xl p-4 border border-gray-100">
+            <div className="bg-[var(--surface)] p-4 border border-[var(--rule)]">
               <MiniLineChart data={earningsAnalytics.earningsTrend} />
             </div>
           </div>
 
           {/* Earnings by Service */}
           <div>
-            <h3 className="text-xs font-extrabold text-gray-400 uppercase tracking-widest mb-4">
+            <h3 className="text-xs font-extrabold text-[var(--muted)] uppercase tracking-widest mb-4">
               Earnings By Service Type
             </h3>
             <div className="flex flex-col gap-3">
@@ -557,7 +482,7 @@ export default function MentorAnalyticsPage() {
                 />
               ))}
               {earningsAnalytics.earningsByService.length === 0 && (
-                <p className="text-sm text-gray-400 font-semibold italic">
+                <p className="text-sm text-[var(--muted)] font-semibold italic">
                   No earnings data yet
                 </p>
               )}
@@ -569,10 +494,8 @@ export default function MentorAnalyticsPage() {
             3. RATINGS & FEEDBACK
             ════════════════════════════════════════════════════════════════ */}
         <AnalyticsSection
-          title="Ratings & Feedback"
+          id="ratings-feedback" title="Ratings & Feedback"
           icon={Star}
-          borderColor="#F59E0B"
-          shadowColor="#F59E0B33"
         >
           <div className="flex flex-col lg:flex-row gap-8">
             {/* Overall rating */}
@@ -582,16 +505,16 @@ export default function MentorAnalyticsPage() {
                   percentage={(ratingsAndFeedback.averageRating / 5) * 100}
                   size={120}
                   strokeWidth={10}
-                  color="#F59E0B"
+                  color="var(--accent)"
                 />
                 <div className="absolute inset-0 flex flex-col items-center justify-center">
-                  <span className="text-3xl font-extrabold text-black">
+                  <span className="text-3xl font-extrabold text-[var(--ink)]">
                     {ratingsAndFeedback.averageRating.toFixed(1)}
                   </span>
                 </div>
               </div>
               <StarRating rating={Math.round(ratingsAndFeedback.averageRating)} size={16} />
-              <p className="text-xs font-bold text-gray-400">
+              <p className="text-xs font-bold text-[var(--muted)]">
                 {ratingsAndFeedback.totalReviewCount} total reviews
               </p>
             </div>
@@ -601,16 +524,16 @@ export default function MentorAnalyticsPage() {
               <div className="flex flex-col gap-2.5">
                 {ratingsAndFeedback.starDistribution.map((s) => (
                   <div key={s.star} className="flex items-center gap-3">
-                    <span className="text-sm font-bold text-gray-600 w-6 text-right">
+                    <span className="text-sm font-bold text-[var(--muted)] w-6 text-right">
                       {s.star}★
                     </span>
-                    <div className="flex-1 h-3.5 bg-gray-100 rounded-full overflow-hidden">
+                    <div className="flex-1 h-3.5 bg-[var(--tint)] rounded-full overflow-hidden">
                       <div
-                        className="h-full rounded-full transition-all duration-700 bg-[#F59E0B]"
+                        className="h-full rounded-full motion-safe:transition-colors duration-700 bg-[var(--soft)]"
                         style={{ width: `${Math.max(s.percentage, 1)}%` }}
                       />
                     </div>
-                    <span className="text-xs font-bold text-gray-500 w-12 text-right">
+                    <span className="text-xs font-bold text-[var(--muted)] w-12 text-right">
                       {s.percentage}%
                     </span>
                   </div>
@@ -621,11 +544,11 @@ export default function MentorAnalyticsPage() {
 
           {/* Recent Reviews */}
           <div className="mt-8">
-            <h3 className="text-xs font-extrabold text-gray-400 uppercase tracking-widest mb-4">
+            <h3 className="text-xs font-extrabold text-[var(--muted)] uppercase tracking-widest mb-4">
               Recent Reviews
             </h3>
             {ratingsAndFeedback.recentReviews.length === 0 ? (
-              <p className="text-sm text-gray-400 font-semibold italic">
+              <p className="text-sm text-[var(--muted)] font-semibold italic">
                 No reviews yet
               </p>
             ) : (
@@ -633,25 +556,25 @@ export default function MentorAnalyticsPage() {
                 {ratingsAndFeedback.recentReviews.map((r) => (
                   <div
                     key={r.id}
-                    className="p-4 rounded-xl border border-gray-200 bg-[#FAFAFA] hover:border-gray-300 transition-colors"
+                    className="p-4 border border-[var(--rule)] bg-[var(--surface)] hover:border-[var(--rule)] transition-colors"
                   >
                     <div className="flex items-center gap-3 mb-2">
                       {r.authorPicture ? (
                         <img
                           src={resolveUploadUrl(r.authorPicture)}
                           alt={r.authorName}
-                          className="w-8 h-8 rounded-full object-cover border-2 border-white shadow-sm"
+                          className="w-8 h-8 rounded-full object-cover border border-white "
                         />
                       ) : (
-                        <div className="w-8 h-8 rounded-full bg-[#5061E4] flex items-center justify-center text-white text-xs font-bold">
+                        <div className="w-8 h-8 rounded-full bg-[var(--ink)] flex items-center justify-center text-white text-xs font-bold">
                           {r.authorName.charAt(0).toUpperCase()}
                         </div>
                       )}
                       <div className="flex-1 min-w-0">
-                        <p className="text-sm font-bold text-black truncate">
+                        <p className="text-sm font-bold text-[var(--ink)] truncate">
                           {r.authorName}
                         </p>
-                        <p className="text-[0.6rem] font-semibold text-gray-400">
+                        <p className="text-[0.6rem] font-semibold text-[var(--muted)]">
                           {new Date(r.createdAt).toLocaleDateString("en-IN", {
                             day: "numeric",
                             month: "short",
@@ -662,7 +585,7 @@ export default function MentorAnalyticsPage() {
                       <StarRating rating={r.rating} size={12} />
                     </div>
                     {r.review && (
-                      <p className="text-xs text-gray-600 font-medium leading-relaxed line-clamp-3">
+                      <p className="text-xs text-[var(--muted)] font-medium leading-relaxed line-clamp-3">
                         &ldquo;{r.review}&rdquo;
                       </p>
                     )}
@@ -679,21 +602,19 @@ export default function MentorAnalyticsPage() {
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-8">
           {/* ── 4. DEMAND INSIGHTS ── */}
           <AnalyticsSection
-            title="Demand Insights"
+            id="demand-insights" title="Demand Insights"
             icon={Zap}
-            borderColor="#8B5CF6"
-            shadowColor="#8B5CF633"
           >
             {/* Most booked service */}
             <div className="mb-6">
-              <h3 className="text-[0.6rem] font-extrabold text-gray-400 uppercase tracking-widest mb-2">
+              <h3 className="text-[0.6rem] font-extrabold text-[var(--muted)] uppercase tracking-widest mb-2">
                 Most Booked Service
               </h3>
-              <div className="p-4 rounded-xl border-[2px] border-[#8B5CF6] bg-[#8B5CF608]">
-                <p className="text-lg font-extrabold text-black">
+              <div className="p-4 border border-[var(--rule)] bg-[var(--tint)]">
+                <p className="text-lg font-extrabold text-[var(--ink)]">
                   {demandInsights.mostBookedService}
                 </p>
-                <p className="text-xs font-semibold text-gray-500 mt-1">
+                <p className="text-xs font-semibold text-[var(--muted)] mt-1">
                   {demandInsights.mostBookedServiceCount} bookings
                 </p>
               </div>
@@ -701,32 +622,32 @@ export default function MentorAnalyticsPage() {
 
             {/* Client Repeat Rate */}
             <div className="mb-6">
-              <h3 className="text-[0.6rem] font-extrabold text-gray-400 uppercase tracking-widest mb-2">
+              <h3 className="text-[0.6rem] font-extrabold text-[var(--muted)] uppercase tracking-widest mb-2">
                 Client Repeat Rate
               </h3>
               <div className="flex items-center gap-4">
                 <div className="flex-1">
-                  <div className="h-4 bg-gray-100 rounded-full overflow-hidden">
+                  <div className="h-4 bg-[var(--tint)] rounded-full overflow-hidden">
                     <div
-                      className="h-full rounded-full bg-[#22C55E] transition-all duration-700"
+                      className="h-full rounded-full bg-[#22C55E] motion-safe:transition-colors duration-700"
                       style={{
                         width: `${Math.max(demandInsights.clientRepeatRate, 2)}%`,
                       }}
                     />
                   </div>
                 </div>
-                <span className="text-xl font-extrabold text-black">
+                <span className="text-xl font-extrabold text-[var(--ink)]">
                   {demandInsights.clientRepeatRate}%
                 </span>
               </div>
-              <p className="text-[0.6rem] font-semibold text-gray-400 mt-1">
+              <p className="text-[0.6rem] font-semibold text-[var(--muted)] mt-1">
                 {demandInsights.repeatMentees} of {demandInsights.totalUniqueMentees} mentees have booked multiple times
               </p>
             </div>
 
             {/* Peak Booking Days */}
             <div>
-              <h3 className="text-[0.6rem] font-extrabold text-gray-400 uppercase tracking-widest mb-3">
+              <h3 className="text-[0.6rem] font-extrabold text-[var(--muted)] uppercase tracking-widest mb-3">
                 Peak Booking Days
               </h3>
               <div className="flex items-end gap-2 h-32">
@@ -738,11 +659,11 @@ export default function MentorAnalyticsPage() {
                       key={d.day}
                       className="flex-1 flex flex-col items-center justify-end h-full"
                     >
-                      <span className="text-[0.55rem] font-bold text-gray-600 mb-1">
+                      <span className="text-[0.55rem] font-bold text-[var(--muted)] mb-1">
                         {d.count}
                       </span>
                       <div
-                        className="w-full rounded-t-md transition-all duration-700"
+                        className="w-full rounded-t-md motion-safe:transition-colors duration-700"
                         style={{
                           height: `${Math.max(pct, 4)}%`,
                           backgroundColor:
@@ -750,7 +671,7 @@ export default function MentorAnalyticsPage() {
                           opacity: 0.8,
                         }}
                       />
-                      <span className="text-[0.55rem] font-bold text-gray-500 mt-1">
+                      <span className="text-[0.55rem] font-bold text-[var(--muted)] mt-1">
                         {d.day}
                       </span>
                     </div>
@@ -762,30 +683,28 @@ export default function MentorAnalyticsPage() {
 
           {/* ── 5. UTILISATION METRICS ── */}
           <AnalyticsSection
-            title="Utilisation Metrics"
+            id="utilisation" title="Utilisation Metrics"
             icon={Activity}
-            borderColor="#F97316"
-            shadowColor="#F9731633"
           >
             {/* Slot Utilisation Rate */}
             <div className="mb-6">
               <div className="flex items-center justify-between mb-2">
-                <h3 className="text-xs font-bold text-gray-600">
+                <h3 className="text-xs font-bold text-[var(--muted)]">
                   Slot Utilisation Rate
                 </h3>
-                <span className="text-2xl font-extrabold text-black">
+                <span className="text-2xl font-extrabold text-[var(--ink)]">
                   {utilisationMetrics.slotUtilisationRate}%
                 </span>
               </div>
-              <div className="h-4 bg-gray-100 rounded-full overflow-hidden">
+              <div className="h-4 bg-[var(--tint)] rounded-full overflow-hidden">
                 <div
-                  className="h-full rounded-full bg-[#5061E4] transition-all duration-700"
+                  className="h-full rounded-full bg-[var(--ink)] motion-safe:transition-colors duration-700"
                   style={{
                     width: `${Math.max(utilisationMetrics.slotUtilisationRate, 2)}%`,
                   }}
                 />
               </div>
-              <p className="text-[0.55rem] font-semibold text-gray-400 mt-1">
+              <p className="text-[0.55rem] font-semibold text-[var(--muted)] mt-1">
                 Booked slots vs available slots (last 30 days)
               </p>
             </div>
@@ -793,29 +712,29 @@ export default function MentorAnalyticsPage() {
             {/* Cancellation Rate */}
             <div className="mb-6">
               <div className="flex items-center justify-between mb-2">
-                <h3 className="text-xs font-bold text-gray-600">
+                <h3 className="text-xs font-bold text-[var(--muted)]">
                   Cancellation Rate
                 </h3>
-                <span className="text-2xl font-extrabold text-black">
+                <span className="text-2xl font-extrabold text-[var(--ink)]">
                   {utilisationMetrics.cancellationRate}%
                 </span>
               </div>
-              <div className="h-4 bg-gray-100 rounded-full overflow-hidden">
+              <div className="h-4 bg-[var(--tint)] rounded-full overflow-hidden">
                 <div
-                  className="h-full rounded-full bg-[#F59E0B] transition-all duration-700"
+                  className="h-full rounded-full bg-[var(--soft)] motion-safe:transition-colors duration-700"
                   style={{
                     width: `${Math.max(utilisationMetrics.cancellationRate, 2)}%`,
                   }}
                 />
               </div>
-              <p className="text-[0.55rem] font-semibold text-gray-400 mt-1">
+              <p className="text-[0.55rem] font-semibold text-[var(--muted)] mt-1">
                 Across all cancelled bookings vs total
               </p>
             </div>
 
             {/* Count Boxes */}
             <div className="grid grid-cols-2 gap-4 mb-6">
-              <div className="flex flex-col items-center p-4 rounded-xl border-[2px] border-gray-200 bg-[#DCFCE7]">
+              <div className="flex flex-col items-center p-4 border border-[var(--rule)] bg-[#DCFCE7]">
                 <span className="text-3xl font-extrabold text-[#16A34A]">
                   {utilisationMetrics.sessionsCompleted}
                 </span>
@@ -823,8 +742,8 @@ export default function MentorAnalyticsPage() {
                   Sessions Completed
                 </span>
               </div>
-              <div className="flex flex-col items-center p-4 rounded-xl border-[2px] border-gray-200 bg-[#FEE2E2]">
-                <span className="text-3xl font-extrabold text-[#DC2626]">
+              <div className="flex flex-col items-center p-4 border border-[var(--rule)] bg-[#FEE2E2]">
+                <span className="text-3xl font-extrabold text-[#99263f]">
                   {utilisationMetrics.sessionsCancelled}
                 </span>
                 <span className="text-[0.6rem] font-bold text-[#991B1B] mt-1">
@@ -834,18 +753,18 @@ export default function MentorAnalyticsPage() {
             </div>
 
             {/* Free Cancellation Quota */}
-            <div className="p-4 rounded-xl border-[2px] border-[#F97316] bg-[#FFF7ED]">
+            <div className="p-4 border border-[#F97316] bg-[var(--gold-tint)]">
               <div className="flex items-center justify-between mb-2">
-                <h3 className="text-xs font-bold text-gray-700">
+                <h3 className="text-xs font-bold text-[var(--ink)]">
                   Free Cancellation Quota
                 </h3>
-                <span className="text-sm font-extrabold text-[#F97316]">
+                <span className="text-sm font-extrabold text-[#715018]">
                   {utilisationMetrics.freeCancellationsUsed} / {utilisationMetrics.freeCancellationsTotal} Used
                 </span>
               </div>
-              <div className="h-3 bg-gray-100 rounded-full overflow-hidden">
+              <div className="h-3 bg-[var(--tint)] rounded-full overflow-hidden">
                 <div
-                  className="h-full rounded-full transition-all duration-700"
+                  className="h-full rounded-full motion-safe:transition-colors duration-700"
                   style={{
                     width: `${
                       utilisationMetrics.freeCancellationsTotal > 0
@@ -862,7 +781,7 @@ export default function MentorAnalyticsPage() {
                   }}
                 />
               </div>
-              <p className="text-[0.55rem] font-semibold text-gray-400 mt-1.5">
+              <p className="text-[0.55rem] font-semibold text-[var(--muted)] mt-1.5">
                 {utilisationMetrics.freeCancellationsTotal -
                   utilisationMetrics.freeCancellationsUsed}{" "}
                 free cancellations remaining this year. After exhausting,

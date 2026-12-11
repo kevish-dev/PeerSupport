@@ -2,11 +2,8 @@
 
 import { useState, useEffect, useMemo } from "react";
 import {
-  X,
   Calendar as CalendarIcon,
   Clock,
-  ChevronLeft,
-  ChevronRight,
   Loader2,
   AlertCircle,
   CheckCircle,
@@ -14,6 +11,9 @@ import {
 import { v2Api } from "../../lib/api";
 import { format, addDays } from "date-fns";
 import { toast } from "sonner";
+
+import WorkspaceDialog from "./WorkspaceDialog";
+import styles from "./Workspace.module.css";
 
 /**
  * Shared Reschedule Modal — used by both mentee and mentor flows.
@@ -34,7 +34,7 @@ export default function RescheduleModal({ session, onClose, onSuccess }) {
   const sessionMentorId = session.mentorProfileId || session.mentor?.id;
   const sessionServiceId = session.mentorServiceId || session.service?.id;
 
-  // Generate next 14 days for date picker
+  // Generate the next 14 dates for the picker.
   const dateOptions = useMemo(() => {
     const dates = [];
     const today = new Date();
@@ -104,45 +104,20 @@ export default function RescheduleModal({ session, onClose, onSuccess }) {
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
-      onClick={onClose}
-    >
-      <div
-        className="relative w-full max-w-lg overflow-hidden rounded-[24px] border-[3px] border-black bg-white"
-        style={{ boxShadow: "8px 8px 0 0 #5061E4" }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Header */}
-        <div className="flex items-center justify-between border-b-[3px] border-black bg-[#F8EBE6] p-5">
-          <div>
-            <h2 className="text-xl font-extrabold text-gray-900">
-              Reschedule Session
-            </h2>
-            <p className="text-xs font-semibold text-gray-500 mt-0.5">
-              Pick a new date and time slot
-            </p>
-          </div>
-          <button
-            onClick={onClose}
-            className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-black bg-white hover:bg-gray-100 transition-colors cursor-pointer"
-          >
-            <X size={16} />
-          </button>
-        </div>
-
-        <div className="max-h-[65vh] overflow-y-auto p-5 space-y-5">
+    <WorkspaceDialog title="Reschedule session" description="Choose a new date and time."
+      onClose={onClose} busy={rescheduling}>
+      <div className={`${styles.dialogBody} ${styles.stack} min-h-0 overflow-y-auto`}>
           {/* Current session info */}
-          <div className="rounded-xl border-2 border-black bg-[#FFF7F5] p-4">
-            <p className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-2">
+          <div className="border border-[var(--rule)] bg-[var(--tint)] p-4">
+            <p className="text-[10px] font-black uppercase tracking-widest text-[var(--muted)] mb-2">
               Current Schedule
             </p>
-            <div className="flex items-center gap-3">
-              <div className="flex items-center gap-2 text-sm font-bold text-gray-700">
-                <CalendarIcon size={14} className="text-[#F59E0B]" />
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="flex items-center gap-2 text-sm font-bold text-[var(--ink)]">
+                <CalendarIcon size={14} className="text-[#72521f]" />
                 {format(new Date(session.startTime), "EEE, MMM d, yyyy")}
               </div>
-              <div className="flex items-center gap-2 text-sm font-bold text-gray-700">
+              <div className="flex items-center gap-2 text-sm font-bold text-[var(--ink)]">
                 <Clock size={14} className="text-[#3B82F6]" />
                 {format(new Date(session.startTime), "h:mm a")}
               </div>
@@ -151,7 +126,7 @@ export default function RescheduleModal({ session, onClose, onSuccess }) {
 
           {/* Date Picker — horizontal scroll */}
           <div>
-            <p className="mb-3 text-[10px] font-black uppercase tracking-widest text-gray-400">
+            <p className="mb-3 text-[10px] font-black uppercase tracking-widest text-[var(--muted)]">
               Select New Date
             </p>
             <div className="flex gap-2 overflow-x-auto pb-2 -mx-1 px-1 scrollbar-hide">
@@ -171,10 +146,10 @@ export default function RescheduleModal({ session, onClose, onSuccess }) {
                       setLoadingSlots(true);
                       setSelectedDate(date);
                     }}
-                    className={`flex flex-col items-center rounded-xl border-2 border-black px-4 py-3 min-w-[72px] transition-all cursor-pointer ${
+                    className={`flex flex-col items-center border border-[var(--rule)] px-4 py-3 min-w-[72px] motion-safe:transition-colors cursor-pointer ${
                       isSelected
-                        ? "bg-[#5061E4] text-white shadow-[3px_3px_0_0_#000]"
-                        : "bg-white text-gray-700 hover:bg-gray-50 shadow-[3px_3px_0_0_#E5E7EB]"
+                        ? "bg-[var(--ink)] text-white "
+                        : "bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--tint)] "
                     }`}
                   >
                     <span className="text-[10px] font-bold uppercase">
@@ -195,31 +170,31 @@ export default function RescheduleModal({ session, onClose, onSuccess }) {
           {/* Available Slots */}
           {selectedDate && (
             <div>
-              <p className="mb-3 text-[10px] font-black uppercase tracking-widest text-gray-400">
+              <p className="mb-3 text-[10px] font-black uppercase tracking-widest text-[var(--muted)]">
                 Available Slots — {format(selectedDate, "EEE, MMM d")}
               </p>
 
               {loadingSlots ? (
                 <div className="flex items-center justify-center py-8">
                   <Loader2
-                    className="h-6 w-6 animate-spin text-[#5061E4]"
+                    className="h-6 w-6 animate-spin text-[var(--accent)]"
                   />
-                  <span className="ml-2 text-sm font-semibold text-gray-500">
+                  <span className="ml-2 text-sm font-semibold text-[var(--muted)]">
                     Loading slots...
                   </span>
                 </div>
               ) : slots.length === 0 ? !error && (
-                <div className="rounded-xl border-2 border-dashed border-gray-300 bg-gray-50 p-6 text-center">
+                <div className="border border-dashed border-[var(--rule)] bg-[var(--tint)] p-6 text-center">
                   <CalendarIcon className="mx-auto h-8 w-8 text-gray-300 mb-2" />
-                  <p className="text-sm font-bold text-gray-400">
+                  <p className="text-sm font-bold text-[var(--muted)]">
                     No available slots on this date
                   </p>
-                  <p className="text-xs text-gray-400 mt-1">
+                  <p className="text-xs text-[var(--muted)] mt-1">
                     Try a different date
                   </p>
                 </div>
               ) : (
-                <div className="grid grid-cols-3 gap-2">
+                <div className={styles.workspaceSummary}>
                   {slots.map((slot, idx) => {
                     const isSelected =
                       selectedSlot?.startTime === slot.startTime;
@@ -227,10 +202,11 @@ export default function RescheduleModal({ session, onClose, onSuccess }) {
                       <button
                         key={idx}
                         onClick={() => setSelectedSlot(slot)}
-                        className={`rounded-xl border-2 border-black px-3 py-2.5 text-center transition-all cursor-pointer ${
+                        aria-pressed={isSelected}
+                        className={`border border-[var(--rule)] px-3 py-2.5 text-center motion-safe:transition-colors cursor-pointer ${
                           isSelected
-                            ? "bg-[#22C55E] text-white shadow-[3px_3px_0_0_#000]"
-                            : "bg-white text-gray-700 hover:bg-[#F0FDF4] shadow-[3px_3px_0_0_#E5E7EB]"
+                            ? "bg-[var(--ink)] text-white "
+                            : "bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--tint)] "
                         }`}
                       >
                         <span className="text-sm font-bold">
@@ -246,7 +222,7 @@ export default function RescheduleModal({ session, onClose, onSuccess }) {
 
           {/* Error */}
           {error && (
-            <div className="flex items-center gap-2 rounded-xl border-2 border-[#EF4444] bg-[#FEE2E2] px-4 py-3">
+            <div className="flex items-center gap-2 border border-[#EF4444] bg-[#FEE2E2] px-4 py-3">
               <AlertCircle size={16} className="text-[#EF4444] shrink-0" />
               <p className="text-xs font-bold text-[#991B1B]">{error}</p>
             </div>
@@ -254,8 +230,8 @@ export default function RescheduleModal({ session, onClose, onSuccess }) {
 
           {/* Selected slot summary */}
           {selectedSlot && (
-            <div className="flex items-center gap-2 rounded-xl border-2 border-[#22C55E] bg-[#DCFCE7] px-4 py-3">
-              <CheckCircle size={16} className="text-[#22C55E] shrink-0" />
+            <div className="flex items-center gap-2 border border-[#22C55E] bg-[#DCFCE7] px-4 py-3">
+              <CheckCircle size={16} className="text-[#214e34] shrink-0" />
               <p className="text-xs font-bold text-[#166534]">
                 New time:{" "}
                 {format(new Date(selectedSlot.startTime), "EEE, MMM d")} at{" "}
@@ -266,36 +242,12 @@ export default function RescheduleModal({ session, onClose, onSuccess }) {
           )}
         </div>
 
-        {/* Footer */}
-        <div className="flex gap-3 border-t-[3px] border-black bg-gray-50 p-5">
-          <button
-            onClick={onClose}
-            className="flex-1 rounded-xl border-2 border-black bg-white py-3 text-sm font-extrabold text-gray-700 transition-transform hover:-translate-y-0.5 cursor-pointer"
-            style={{ boxShadow: "2px 2px 0 0 #000" }}
-          >
-            Cancel
-          </button>
-          <button
-            onClick={handleReschedule}
-            disabled={!selectedSlot || loadingSlots || rescheduling}
-            className={`flex-1 rounded-xl border-2 border-black py-3 text-sm font-extrabold text-white transition-transform cursor-pointer ${
-              !selectedSlot || rescheduling
-                ? "bg-gray-400 cursor-not-allowed opacity-60"
-                : "bg-[#5061E4] hover:-translate-y-0.5"
-            }`}
-            style={{ boxShadow: "2px 2px 0 0 #000" }}
-          >
-            {rescheduling ? (
-              <span className="flex items-center justify-center gap-2">
-                <Loader2 size={16} className="animate-spin" />
-                Rescheduling...
-              </span>
-            ) : (
-              "Confirm Reschedule"
-            )}
-          </button>
-        </div>
+      <div className={styles.dialogActions}>
+        <button type="button" onClick={onClose} disabled={rescheduling} className={styles.secondary}>Cancel</button>
+        <button type="button" onClick={handleReschedule} disabled={!selectedSlot || loadingSlots || rescheduling} className={styles.primary}>
+          {rescheduling ? "Rescheduling…" : "Confirm reschedule"}
+        </button>
       </div>
-    </div>
+    </WorkspaceDialog>
   );
 }

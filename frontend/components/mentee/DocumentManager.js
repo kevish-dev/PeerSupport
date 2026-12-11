@@ -1,21 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { FileText, Plus, Trash2, ExternalLink } from "lucide-react";
+import { Plus, Trash2, ExternalLink } from "lucide-react";
 import { toast } from "sonner";
 import { menteeDocumentApi, API_BASE_URL } from "../../lib/api";
 import FileUpload, { DOCUMENT_FILE_TYPES } from "../ui/file-upload";
-import {
-  Badge,
-  Button,
-  Card,
-  EmptyState,
-  Field,
-  Input,
-  Modal,
-  Skeleton,
-  Tabs,
-} from "../ui/kit";
+import { OnboardingField as Field } from "../onboarding/OnboardingFlow";
+import formStyles from "../onboarding/Onboarding.module.css";
+import WorkspaceDialog from "../shared/WorkspaceDialog";
+import styles from "../shared/Workspace.module.css";
 
 /**
  * Manages a mentee's named resumes and college-specific SOPs.
@@ -26,14 +19,18 @@ export default function DocumentManager() {
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState("RESUME");
   const [addOpen, setAddOpen] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState(null);
+  const [deleting, setDeleting] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
 
   const load = useCallback(async () => {
     try {
       const res = await menteeDocumentApi.list();
+      setLoadFailed(false);
       setDocuments({ resumes: res.data?.resumes || [], sops: res.data?.sops || [] });
     } catch (err) {
       // A mentee who hasn't finished onboarding has no profile yet.
-      if (err.status !== 404) toast.error(err.message || "Could not load your documents");
+      setLoadFailed(err.status !== 404);
     } finally {
       setLoading(false);
     }
@@ -44,122 +41,79 @@ export default function DocumentManager() {
   }, [load]);
 
   const handleDelete = async (doc) => {
+    setDeleting(true);
     try {
       await menteeDocumentApi.remove(doc.id);
+      setPendingDelete(null);
       toast.success(`${doc.name} deleted`);
-      load();
+      await load();
     } catch (err) {
       toast.error(err.message || "Could not delete that document");
+    } finally {
+      setDeleting(false);
     }
   };
 
   const items = tab === "RESUME" ? documents.resumes : documents.sops;
 
   return (
-    <Card className="p-5">
-      <div className="mb-4 flex items-start justify-between gap-4">
+    <section className={`${styles.panel} ${styles.panelPadding}`} aria-labelledby="mentee-documents">
+      <div className={styles.serviceHeader}>
         <div>
-          <h2 className="text-sm font-bold text-gray-900">Documents</h2>
-          <p className="mt-0.5 text-xs text-gray-500">
-            Keep multiple versions on file and pick which ones to share when you book.
-          </p>
+          <h2 className={styles.sectionTitle} id="mentee-documents">Booking documents</h2>
+          <p className={styles.muted}>Save versions of your résumé and SOPs. Choose what to share when you book.</p>
         </div>
-        <Button size="sm" onClick={() => setAddOpen(true)} className="shrink-0">
-          <Plus className="h-4 w-4" />
-          Add
-        </Button>
+        <button type="button" className={styles.primary} onClick={() => setAddOpen(true)}>
+          <Plus size={17} aria-hidden="true" /> Add document
+        </button>
       </div>
-
-      <Tabs
-        tabs={[
-          { value: "RESUME", label: "Resumes", count: documents.resumes.length },
-          { value: "SOP", label: "SOPs", count: documents.sops.length },
-        ]}
-        value={tab}
-        onChange={setTab}
-        className="mb-4"
-      />
-
-      {loading && (
-        <div className="space-y-2">
-          {Array.from({ length: 2 }).map((_, i) => (
-            <Skeleton key={i} className="h-16" />
-          ))}
+      <div className={styles.switcher} role="group" aria-label="Document types">
+        <button type="button" aria-pressed={tab === "RESUME"} onClick={() => setTab("RESUME")}>Résumés ({documents.resumes.length})</button>
+        <button type="button" aria-pressed={tab === "SOP"} onClick={() => setTab("SOP")}>SOPs ({documents.sops.length})</button>
+      </div>
+      {loading ? <p role="status">Loading your documents…</p> : loadFailed ? (
+        <div className={styles.stack}>
+          <p role="alert">We couldn’t load your documents.</p>
+          <div><button type="button" className={styles.secondary} onClick={load}>Try again</button></div>
         </div>
-      )}
-
-      {!loading && items.length === 0 && (
-        <EmptyState
-          icon={FileText}
-          title={tab === "RESUME" ? "No resumes yet" : "No SOPs yet"}
-          description={
-            tab === "RESUME"
-              ? "Upload a resume so mentors can review it before your session."
-              : "SOPs are college-specific — add one per application."
-          }
-          action={
-            <Button size="sm" onClick={() => setAddOpen(true)}>
-              Add {tab === "RESUME" ? "resume" : "SOP"}
-            </Button>
-          }
-        />
-      )}
-
-      {!loading && items.length > 0 && (
-        <ul className="space-y-2">
+      ) : !items.length ? (
+        <p className={styles.muted}>{tab === "RESUME" ? "No résumés in your document library yet." : "No statements of purpose added yet."}</p>
+      ) : (
+        <ul className={styles.sessionList}>
           {items.map((doc) => (
-            <li
-              key={doc.id}
-              className="flex items-center gap-3 rounded-lg border border-gray-200 p-3 transition-colors hover:border-gray-300"
-            >
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#EEF0FE]">
-                <FileText className="h-4 w-4 text-[#5061E4]" />
+            <li key={doc.id}>
+              <div className="min-w-0">
+                <p className="font-bold">{doc.name}</p>
+                {doc.targetCollege && <p className={styles.muted}>{doc.targetCollege}</p>}
               </div>
-
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-semibold text-gray-900">{doc.name}</p>
-                {doc.targetCollege && (
-                  <Badge tone="neutral" className="mt-0.5">
-                    {doc.targetCollege}
-                  </Badge>
-                )}
+              <div className={styles.actions}>
+                <a href={doc.fileUrl} target="_blank" rel="noopener noreferrer" className={styles.secondary} aria-label={`Open ${doc.name}`}>
+                  <ExternalLink size={16} aria-hidden="true" />
+                </a>
+                <button type="button" onClick={() => setPendingDelete(doc)} className={styles.secondary} aria-label={`Delete ${doc.name}`}>
+                  <Trash2 size={16} aria-hidden="true" />
+                </button>
               </div>
-
-              <a
-                href={doc.fileUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label={`Open ${doc.name}`}
-                className="flex h-8 w-8 items-center justify-center rounded-lg text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-700"
-              >
-                <ExternalLink className="h-4 w-4" />
-              </a>
-              <button
-                onClick={() => handleDelete(doc)}
-                aria-label={`Delete ${doc.name}`}
-                className="flex h-8 w-8 items-center justify-center rounded-lg text-gray-400 transition-colors hover:bg-red-50 hover:text-red-500"
-              >
-                <Trash2 className="h-4 w-4" />
-              </button>
             </li>
           ))}
         </ul>
       )}
-
-      <AddDocumentModal
-        open={addOpen}
-        defaultType={tab}
-        onClose={() => setAddOpen(false)}
-        onAdded={() => {
-          setAddOpen(false);
-          load();
-        }}
-      />
-    </Card>
+      {addOpen && <AddDocumentModal defaultType={tab} onClose={() => setAddOpen(false)}
+        onAdded={() => { setAddOpen(false); void load(); }} />}
+      {pendingDelete && <WorkspaceDialog title="Delete document" description={`Remove “${pendingDelete.name}” from your document library?`}
+        onClose={() => setPendingDelete(null)} busy={deleting}>
+        <div className={styles.dialogActions}>
+          <button type="button" className={styles.secondary} disabled={deleting} onClick={() => setPendingDelete(null)}>Cancel</button>
+          <button type="button" className={styles.primary} disabled={deleting} onClick={() => void handleDelete(pendingDelete)}>
+            {deleting ? "Deleting…" : "Delete document"}
+          </button>
+        </div>
+      </WorkspaceDialog>}
+    </section>
   );
 }
 
-function AddDocumentModal({ open, defaultType, onClose, onAdded }) {
+function AddDocumentModal({ defaultType, onClose, onAdded }) {
   const [type, setType] = useState(defaultType);
   const [name, setName] = useState("");
   const [targetCollege, setTargetCollege] = useState("");
@@ -167,16 +121,6 @@ function AddDocumentModal({ open, defaultType, onClose, onAdded }) {
   const [fileName, setFileName] = useState("");
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
-
-  useEffect(() => {
-    if (open) {
-      setType(defaultType);
-      setName("");
-      setTargetCollege("");
-      setFileUrl("");
-      setFileName("");
-    }
-  }, [open, defaultType]);
 
   const handleUpload = async (file, { signal }) => {
     setUploading(true);
@@ -203,7 +147,9 @@ function AddDocumentModal({ open, defaultType, onClose, onAdded }) {
     }
   };
 
-  const handleSave = async () => {
+  const handleSave = async (event) => {
+    event.preventDefault();
+    if (saving || uploading) return;
     if (name.trim().length < 2) return toast.error("Give this document a name");
     if (!fileUrl) return toast.error("Upload a file first");
     if (type === "SOP" && !targetCollege.trim()) {
@@ -228,75 +174,27 @@ function AddDocumentModal({ open, defaultType, onClose, onAdded }) {
   };
 
   return (
-    <Modal
-      open={open}
-      onClose={onClose}
-      title="Add a document"
-      description="Uploads are private until you share them on a booking."
-      footer={
-        <>
-          <Button variant="secondary" onClick={onClose} disabled={saving}>
-            Cancel
-          </Button>
-          <Button onClick={handleSave} loading={saving} disabled={uploading}>
-            Save document
-          </Button>
-        </>
-      }
-    >
-      <div className="space-y-4">
-        <div className="grid grid-cols-2 gap-2">
-          {["RESUME", "SOP"].map((option) => (
-            <button
-              key={option}
-              onClick={() => setType(option)}
-              className={`rounded-lg border px-3 py-2.5 text-sm font-semibold transition-all ${
-                type === option
-                  ? "border-[#5061E4] bg-[#EEF0FE] text-[#5061E4]"
-                  : "border-gray-200 bg-white text-gray-600 hover:border-gray-300"
-              }`}
-            >
-              {option === "RESUME" ? "Resume" : "SOP"}
-            </button>
-          ))}
-        </div>
-
-        <Field
-          label="Name"
-          required
-          hint={type === "RESUME" ? "e.g. Consulting resume v3" : "e.g. IIM-A SOP final"}
-        >
-          <Input
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="Give it a name you'll recognise"
-            maxLength={120}
-          />
-        </Field>
-
-        {type === "SOP" && (
-          <Field label="Target college" required>
-            <Input
-              value={targetCollege}
-              onChange={(e) => setTargetCollege(e.target.value)}
-              placeholder="e.g. IIM Ahmedabad"
-              maxLength={160}
-            />
+    <WorkspaceDialog title="Add a document" description="Uploads are private until you share them on a booking."
+      onClose={onClose} busy={saving}>
+      <form onSubmit={handleSave}>
+        <fieldset className={`${styles.dialogBody} ${styles.stack}`} disabled={saving}>
+          <Field label="Document type" as="select" value={type} onChange={(event) => setType(event.target.value)}>
+            <option value="RESUME">Résumé</option><option value="SOP">Statement of purpose</option>
           </Field>
-        )}
-
-        <FileUpload
-          label={fileUrl ? "Replace document" : "Choose document"}
-          accept={DOCUMENT_FILE_TYPES}
-          maxMB={5}
-          fileName={fileName}
-          description={fileUrl ? "Uploaded. Save the document to add it to your library." : "PDF, DOC, DOCX or supported image · Under 5 MB"}
-          disabled={saving}
-          onSelect={handleUpload}
-          onRemove={fileUrl ? () => { setFileUrl(""); setFileName(""); } : undefined}
-          removeLabel="Remove selected document"
-        />
-      </div>
-    </Modal>
+          <Field label="Document name" required minLength={2} maxLength={120} value={name} onChange={(event) => setName(event.target.value)} />
+          {type === "SOP" && <Field label="Target college" required maxLength={160} value={targetCollege}
+            onChange={(event) => setTargetCollege(event.target.value)} />}
+          <FileUpload className={formStyles.upload} accent="var(--accent)"
+            label={fileUrl ? "Replace document" : "Choose document"} accept={DOCUMENT_FILE_TYPES} maxMB={5}
+            fileName={fileName} description={fileUrl ? "Uploaded. Save to add it to your library." : "PDF, DOC, DOCX or supported image under 5 MB."}
+            disabled={saving} onSelect={handleUpload}
+            onRemove={fileUrl ? () => { setFileUrl(""); setFileName(""); } : undefined} />
+        </fieldset>
+        <div className={styles.dialogActions}>
+          <button type="button" className={styles.secondary} disabled={saving} onClick={onClose}>Cancel</button>
+          <button type="submit" className={styles.primary} disabled={!fileUrl || uploading || saving}>{saving ? "Saving…" : "Save document"}</button>
+        </div>
+      </form>
+    </WorkspaceDialog>
   );
 }

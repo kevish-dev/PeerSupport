@@ -1,1090 +1,359 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import {
-  User,
-  Mail,
-  Phone,
-  Calendar,
-  Download,
-  AlertCircle,
-  GraduationCap,
-  Briefcase,
-  Award,
-  BarChart3,
-  BookOpen,
-  Plus,
-  Trash2,
-  Save,
-  X,
-  Loader2,
-  Edit2,
-} from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { Download, Edit2, UserRound } from "lucide-react";
+import { toast } from "sonner";
 import useAuthStore from "../../../store/useAuthStore";
 import { menteeProfileApi, resolveUploadUrl } from "../../../lib/api";
-import { toast } from "sonner";
 import DocumentManager from "../../../components/mentee/DocumentManager";
 import FileUpload, { PHOTO_FILE_TYPES, RESUME_FILE_TYPES } from "../../../components/ui/file-upload";
+import { OnboardingField as Field } from "../../../components/onboarding/OnboardingFlow";
+import formStyles from "../../../components/onboarding/Onboarding.module.css";
+import WorkspacePageHeader from "../../../components/shared/WorkspacePageHeader";
+import styles from "../../../components/shared/Workspace.module.css";
 
-// ─── Education type options ─────────────────────────────────────────────────
 const EDUCATION_TYPES = ["10th", "12th", "Graduation", "Post Graduation"];
+const CAT_SECTIONS = [["LRDI", "LRDI"], ["VARC", "VARC"], ["Quants", "Quant"]];
+const todayFormatter = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" });
+const dateFormatter = new Intl.DateTimeFormat("en-IN", { timeZone: "UTC", year: "numeric", month: "long", day: "numeric" });
+const mobileDigits = (value) => (value || "").replace(/^\+91\s*/, "").replace(/\D/g, "").replace(/^91(?=\d{10}$)/, "");
+const isFilled = (value) => value !== "" && value != null;
 
-const emptyEducation = () => ({
-  type: "Graduation",
-  institutionName: "",
-  fromYear: "",
-  toYear: "",
-  score: "",
-});
-
-// ─── Section Card Component ─────────────────────────────────────────────────
-function SectionCard({ title, icon: Icon, shadowColor, children }) {
-  return (
-    <div
-      className="relative rounded-2xl border-2 border-black bg-white overflow-hidden"
-      style={{ boxShadow: `6px 6px 0px 0px ${shadowColor}` }}
-    >
-      <div className="flex items-center gap-3 border-b-2 border-black bg-[#F8EBE6] px-6 py-4 rounded-t-[14px]">
-        <Icon className="h-5 w-5 text-gray-900" strokeWidth={2.5} />
-        <h3 className="text-base font-extrabold text-gray-900 uppercase tracking-wide">
-          {title}
-        </h3>
-      </div>
-      <div className="p-6">{children}</div>
-    </div>
-  );
+function editableProfile(profile, user) {
+  return {
+    name: profile.name || user?.name || "",
+    dateOfBirth: profile.dateOfBirth?.split("T")[0] || "",
+    contactNumber: mobileDigits(profile.contactNumber),
+    education: (profile.education || []).map((item, key) => ({
+      key, type: item.type || "Graduation", institutionName: item.institutionName || "",
+      fromYear: item.fromYear ?? "", toYear: item.toYear ?? "", score: item.score ?? "",
+    })),
+    workExperience: profile.workExperience || "",
+    certifications: profile.certifications || "",
+    catHistory: Object.fromEntries(CAT_SECTIONS.map(([key]) => [key, profile.catHistory?.[key] ?? ""])),
+    otherMbaTest: { testName: profile.otherMbaTest?.testName || "", score: profile.otherMbaTest?.score ?? "" },
+  };
 }
 
-// ─── Field Row Component ────────────────────────────────────────────────────
-function FieldGroup({ label, required, children }) {
+function Section({ title, action, children }) {
   return (
-    <div>
-      <label className="mb-1.5 block text-xs font-bold text-gray-500 uppercase tracking-wider">
-        {label}
-        {required && <span className="text-red-500 ml-0.5">*</span>}
-      </label>
+    <section className={`${styles.panel} ${styles.panelPadding} ${styles.stack}`}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className={styles.sectionTitle}>{title}</h2>
+        {action}
+      </div>
       {children}
-    </div>
+    </section>
   );
 }
 
-// ─── Info Row (read-only display) ───────────────────────────────────────────
-function InfoRow({ icon, label, sub }) {
+function Values({ items }) {
   return (
-    <div className="flex items-center gap-4">
-      <div className="shrink-0">{icon}</div>
-      <div>
-        <p className="text-sm font-bold text-black leading-tight">{label}</p>
-        {sub && <p className="text-xs text-gray-500 mt-0.5">{sub}</p>}
-      </div>
-    </div>
+    <dl className={styles.valuePairs}>
+      {items.map(([label, value]) => (
+        <div key={label}><dt>{label}</dt><dd>{isFilled(value) ? value : "Not added"}</dd></div>
+      ))}
+    </dl>
   );
 }
-
-const inputClass =
-  "w-full rounded-xl border-2 border-gray-200 px-4 py-2.5 text-sm font-medium text-gray-900 transition-all focus:border-[#8B5CF6] focus:outline-none focus:ring-2 focus:ring-[#8B5CF6]/20 placeholder:text-gray-400";
-const inputDisabledClass =
-  "w-full rounded-xl border-2 border-gray-200 bg-gray-50 px-4 py-2.5 text-sm font-medium text-gray-500 cursor-not-allowed focus:outline-none";
-const selectClass =
-  "w-full rounded-xl border-2 border-gray-200 px-4 py-2.5 text-sm font-medium text-gray-900 bg-white transition-all focus:border-[#8B5CF6] focus:outline-none focus:ring-2 focus:ring-[#8B5CF6]/20 appearance-none";
 
 export default function MenteeProfileSettingsPage() {
-  const { user, fetchCurrentUser } = useAuthStore();
-  const userId = user?.id;
-  const [profileData, setProfileData] = useState(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isEditing, setIsEditing] = useState(false);
-  const [isSaving, setIsSaving] = useState(false);
-  const [error, setError] = useState(null);
+  const { user, setUser } = useAuthStore();
+  const [profile, setProfile] = useState(null);
+  const [loadStatus, setLoadStatus] = useState("loading");
+  const [form, setForm] = useState(null);
+  const [photo, setPhoto] = useState(null);
+  const [photoPreview, setPhotoPreview] = useState("");
+  const [resume, setResume] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const nextEducationKey = useRef(0);
+  const saveError = useRef(null);
 
-  const [form, setForm] = useState({
-    name: "",
-    email: "",
-    dateOfBirth: "",
-    contactNumber: "",
-    education: [],
-    workExperience: "",
-    certifications: "",
-    catHistory: { LRDI: "", VARC: "", Quants: "" },
-    otherMbaTest: { testName: "", score: "" },
+  const loadProfile = useCallback(async (isActive = () => true) => {
+    setLoadStatus("loading");
+    try {
+      const { data } = await menteeProfileApi.getMine();
+      if (!isActive()) return;
+      setProfile(data.profile);
+      setLoadStatus(data.profile ? "ready" : "missing");
+    } catch (err) {
+      if (isActive()) setLoadStatus(err.status === 404 ? "missing" : "failed");
+    }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    void loadProfile(() => active);
+    return () => { active = false; };
+  }, [loadProfile, user?.id]);
+
+  useEffect(() => {
+    if (!photo) {
+      setPhotoPreview("");
+      return;
+    }
+    const url = URL.createObjectURL(photo);
+    setPhotoPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [photo]);
+
+  useEffect(() => {
+    if (error) saveError.current?.focus();
+  }, [error]);
+
+  function startEditing() {
+    const fields = editableProfile(profile, user);
+    nextEducationKey.current = fields.education.length;
+    setForm(fields);
+  }
+
+  function cancelEditing() {
+    setForm(null);
+    setPhoto(null);
+    setResume(null);
+    setError("");
+  }
+
+  function change(update) {
+    setForm(update);
+    setError("");
+  }
+
+  async function saveProfile(event) {
+    event.preventDefault();
+    if (!form || saving) return;
+    const name = form.name.trim();
+    const testName = form.otherMbaTest.testName.trim();
+    const testScore = form.otherMbaTest.score;
+    if (!name) return setError("Enter your full name.");
+    if (Boolean(testName) !== isFilled(testScore)) return setError("Enter both the exam name and score, or clear both fields.");
+    const invalidEducation = form.education.findIndex((item) => !item.institutionName.trim() || Number(item.fromYear) > Number(item.toYear));
+    if (invalidEducation !== -1) {
+      return setError(`Check the institution and year range for qualification ${invalidEducation + 1}.`);
+    }
+
+    const body = new FormData();
+    body.append("name", name);
+    body.append("dateOfBirth", new Date(form.dateOfBirth).toISOString());
+    body.append("contactNumber", `+91 ${form.contactNumber}`);
+    body.append("education", JSON.stringify(form.education.map(({ type, institutionName, fromYear, toYear, score }) => ({
+      type, institutionName: institutionName.trim(), fromYear: Number(fromYear), toYear: Number(toYear), score: Number(score),
+    }))));
+    body.append("workExperience", form.workExperience.trim());
+    body.append("certifications", form.certifications.trim());
+    body.append("catHistory", JSON.stringify(Object.fromEntries(
+      Object.entries(form.catHistory).filter(([, score]) => isFilled(score)).map(([key, score]) => [key, Number(score)])
+    )));
+    if (testName || profile.otherMbaTest) {
+      body.append("otherMbaTest", JSON.stringify(testName ? { testName, score: Number(testScore) } : null));
+    }
+    if (photo) body.append("profilePhoto", photo);
+    if (resume) body.append("resume", resume);
+
+    setError("");
+    setSaving(true);
+    try {
+      const { data } = await menteeProfileApi.update(body);
+      setProfile(data.profile);
+      if (data.user) setUser(data.user);
+      toast.success("Profile saved.");
+      cancelEditing();
+    } catch (err) {
+      setError(err.message || "We couldn’t save your profile. Try again.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (loadStatus !== "ready" || !profile) {
+    return (
+      <div className={styles.page}>
+        <WorkspacePageHeader title="Profile Settings" />
+        {loadStatus === "loading" ? <p role="status">Loading your profile…</p> : (
+          <Section title={loadStatus === "missing" ? "Finish setting up your profile" : "Profile unavailable"}>
+            {loadStatus === "missing" ? (
+              <div><Link className={styles.primary} href="/onboarding">Continue onboarding</Link></div>
+            ) : (
+              <>
+                <p role="alert">We couldn’t load your profile.</p>
+                <div><button type="button" className={styles.secondary} onClick={() => void loadProfile()}>Try again</button></div>
+              </>
+            )}
+          </Section>
+        )}
+      </div>
+    );
+  }
+
+  const field = (name, normalise = (value) => value) => ({
+    name, value: form[name],
+    onChange: (event) => {
+      const value = normalise(event.target.value);
+      change((current) => ({ ...current, [name]: value }));
+    },
+  });
+  const educationField = (item, name) => ({
+    value: item[name],
+    onChange: (event) => {
+      const value = event.target.value;
+      change((current) => ({ ...current, education: current.education.map((qualification) =>
+        qualification.key === item.key ? { ...qualification, [name]: value } : qualification
+      ) }));
+    },
+  });
+  const nestedField = (group, name) => ({
+    value: form[group][name],
+    onChange: (event) => {
+      const value = event.target.value;
+      change((current) => ({ ...current, [group]: { ...current[group], [name]: value } }));
+    },
   });
 
-  const [resumeFile, setResumeFile] = useState(null);
+  const today = todayFormatter.format(new Date());
+  const year = Number(today.slice(0, 4));
+  const displayName = form?.name || profile.name || user?.name || "Mentee";
+  const email = profile.email || user?.email || "";
+  const photoSource = (photo && photoPreview) || resolveUploadUrl(profile.profilePhotoUrl || user?.profilePicture);
+  const actions = form ? (
+    <div className={styles.actions}>
+      <button type="button" className={styles.secondary} disabled={saving} onClick={cancelEditing}>Cancel</button>
+      <button type="submit" className={styles.primary} disabled={saving}>{saving ? "Saving…" : "Save changes"}</button>
+    </div>
+  ) : (
+    <button type="button" className={styles.primary} onClick={startEditing}><Edit2 size={16} aria-hidden="true" /> Edit profile</button>
+  );
 
-  // ─── Populate form from profile ────────────────────────────────────────
-  const populateForm = (p) => {
-    setForm({
-      name: p.name || user?.name || "",
-      email: p.email || user?.email || "",
-      dateOfBirth: p.dateOfBirth ? p.dateOfBirth.split("T")[0] : "",
-      contactNumber: p.contactNumber || "",
-      education: (p.education || []).map((e) => ({
-        type: e.type || "Graduation",
-        institutionName: e.institutionName || "",
-        fromYear: e.fromYear?.toString() || "",
-        toYear: e.toYear?.toString() || "",
-        score: e.score?.toString() || "",
-      })),
-      workExperience: p.workExperience || "",
-      certifications: p.certifications || "",
-      catHistory: {
-        LRDI: p.catHistory?.LRDI?.toString() || "",
-        VARC: p.catHistory?.VARC?.toString() || "",
-        Quants: p.catHistory?.Quants?.toString() || "",
-      },
-      otherMbaTest: p.otherMbaTest || { testName: "", score: "" },
-    });
-  };
-
-  // ─── Fetch Profile ──────────────────────────────────────────────────────
-  useEffect(() => {
-    const fetchProfile = async () => {
-      try {
-        setIsLoading(true);
-        const res = await menteeProfileApi.getMine();
-        const p = res.data?.profile;
-        if (p) {
-          setProfileData(p);
-          populateForm(p);
-        }
-      } catch (err) {
-        setError(err?.message || "Failed to load profile");
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
-    if (userId) {
-      fetchProfile();
-    }
-  }, [userId]);
-
-  // ─── Education helpers ──────────────────────────────────────────────────
-  const addEducation = () => {
-    setForm((prev) => ({
-      ...prev,
-      education: [...prev.education, emptyEducation()],
-    }));
-  };
-
-  const updateEducation = (index, field, value) => {
-    const updated = [...form.education];
-    updated[index] = { ...updated[index], [field]: value };
-    setForm((prev) => ({ ...prev, education: updated }));
-  };
-
-  const removeEducation = (index) => {
-    setForm((prev) => ({
-      ...prev,
-      education: prev.education.filter((_, i) => i !== index),
-    }));
-  };
-
-  // ─── Cancel editing ─────────────────────────────────────────────────────
-  const handleCancel = () => {
-    if (profileData) {
-      populateForm(profileData);
-    }
-    setResumeFile(null);
-    setIsEditing(false);
-  };
-
-  // ─── Profile photo upload (works independently of edit mode) ────────────
-  const handlePhotoUpload = async (file, { signal }) => {
-    const formData = new FormData();
-    formData.append("profilePhoto", file);
-
-    // Must also send required fields for the update endpoint
-    formData.append("contactNumber", profileData?.contactNumber || "");
-    formData.append("dateOfBirth", profileData?.dateOfBirth ? new Date(profileData.dateOfBirth).toISOString() : "");
-
-    try {
-      setIsSaving(true);
-      const res = await menteeProfileApi.update(formData, { signal });
-      if (res.data?.profile) setProfileData(res.data.profile);
-      fetchCurrentUser();
-      toast.success("Profile photo updated!");
-    } finally {
-      setIsSaving(false);
-    }
-  };
-
-  // ─── Save handler ───────────────────────────────────────────────────────
-  const handleSave = async () => {
-    // Validation
-    if (!form.name?.trim()) {
-      toast.error("Please enter your full name.");
-      return;
-    }
-
-    const cleanNumber = form.contactNumber
-      ?.replace(/^\+91\s*/, "")
-      .replace(/\D/g, "");
-    if (!cleanNumber || cleanNumber.length !== 10) {
-      toast.error("Please enter a valid 10-digit phone number.");
-      return;
-    }
-
-    if (!form.dateOfBirth) {
-      toast.error("Please provide your date of birth.");
-      return;
-    }
-
-    for (let i = 0; i < form.education.length; i++) {
-      const edu = form.education[i];
-      if (
-        !edu.institutionName?.trim() ||
-        !edu.fromYear ||
-        !edu.toYear ||
-        !edu.score
-      ) {
-        toast.error(
-          `Please fill all required fields in Education #${i + 1}.`
-        );
-        return;
-      }
-      if (Number(edu.fromYear) > Number(edu.toYear)) {
-        toast.error(
-          `From Year cannot be greater than To Year in Education #${i + 1}.`
-        );
-        return;
-      }
-    }
-
-    try {
-      setIsSaving(true);
-      const formData = new FormData();
-      formData.append("name", form.name.trim());
-      formData.append(
-        "dateOfBirth",
-        new Date(form.dateOfBirth).toISOString()
-      );
-      formData.append("contactNumber", `+91 ${cleanNumber}`);
-
-      const parsedEdu = form.education.map((e) => ({
-        type: e.type,
-        institutionName: e.institutionName,
-        fromYear: Number(e.fromYear),
-        toYear: Number(e.toYear),
-        score: Number(e.score),
-      }));
-      formData.append("education", JSON.stringify(parsedEdu));
-
-      if (form.workExperience)
-        formData.append("workExperience", form.workExperience);
-      if (form.certifications)
-        formData.append("certifications", form.certifications);
-
-      const catHist = {
-        LRDI: form.catHistory.LRDI
-          ? Number(form.catHistory.LRDI)
-          : undefined,
-        VARC: form.catHistory.VARC
-          ? Number(form.catHistory.VARC)
-          : undefined,
-        Quants: form.catHistory.Quants
-          ? Number(form.catHistory.Quants)
-          : undefined,
-      };
-      if (catHist.LRDI || catHist.VARC || catHist.Quants) {
-        formData.append("catHistory", JSON.stringify(catHist));
-      }
-
-      if (form.otherMbaTest && form.otherMbaTest.testName && form.otherMbaTest.score) {
-        formData.append("otherMbaTest", JSON.stringify({
-          testName: form.otherMbaTest.testName,
-          score: Number(form.otherMbaTest.score)
-        }));
-      }
-
-      if (resumeFile) formData.append("resume", resumeFile);
-
-      await menteeProfileApi.update(formData);
-      toast.success("Profile updated successfully!");
-      fetchCurrentUser();
-
-      // Refresh profile data
-      const res = await menteeProfileApi.getMine();
-      const p = res.data?.profile;
-      setProfileData(p);
-      if (p) populateForm(p);
-      setResumeFile(null);
-      setIsEditing(false);
-    } catch (err) {
-      toast.error(
-        err?.response?.data?.message || err?.message || "Failed to update profile"
-      );
-    } finally {
-      setIsSaving(false);
-    }
-  };
-
-  // ─── Derived display values ─────────────────────────────────────────────
-  const displayName = profileData?.name || user?.name || "Mentee";
-  const displayEmail = profileData?.email || user?.email || "";
-  const displayPhone = profileData?.contactNumber || "";
-  const displayDob = profileData?.dateOfBirth
-    ? new Date(profileData.dateOfBirth).toLocaleDateString("en-IN", {
-        year: "numeric",
-        month: "long",
-        day: "numeric",
-      })
-    : "";
-  const profilePhotoUrl = profileData?.profilePhotoUrl || user?.profilePicture;
-
-  const hasCatScores =
-    profileData?.catHistory?.LRDI ||
-    profileData?.catHistory?.VARC ||
-    profileData?.catHistory?.Quants;
-
-  // ─── Loading Skeleton ───────────────────────────────────────────────────
-  if (isLoading) {
-    return (
-      <div className="mx-auto w-full max-w-5xl pb-10">
-        <div className="mb-8 animate-pulse">
-          <div className="h-8 w-48 rounded-lg bg-gray-200 mb-2" />
-          <div className="h-4 w-56 rounded bg-gray-200" />
-        </div>
-
-        <div className="grid gap-8 lg:grid-cols-[280px_1fr]">
-          <div className="space-y-6 animate-pulse">
-            <div
-              className="rounded-2xl border-2 border-gray-200 bg-white p-6"
-              style={{ boxShadow: "6px 6px 0px 0px #E5E7EB" }}
-            >
-              <div className="h-5 w-32 rounded bg-gray-200 mb-4" />
-              <div className="flex flex-col items-center">
-                <div className="relative mb-4 h-28 w-28">
-                  <div className="h-full w-full rounded-2xl bg-gray-200" />
-                </div>
-                <div className="h-3 w-40 rounded bg-gray-200" />
-              </div>
-            </div>
-
-            <div
-              className="rounded-2xl border-2 border-gray-200 bg-white p-6"
-              style={{ boxShadow: "6px 6px 0px 0px #E5E7EB" }}
-            >
-              <div className="h-5 w-20 rounded bg-gray-200 mb-4" />
-              <div className="rounded-xl border border-gray-100 p-4">
-                <div className="mb-4 flex items-center gap-3">
-                  <div className="h-10 w-10 rounded-lg bg-gray-200 shrink-0" />
-                  <div className="flex-1">
-                    <div className="h-4 w-32 rounded bg-gray-200 mb-1" />
-                    <div className="h-3 w-24 rounded bg-gray-200" />
-                  </div>
-                </div>
-                <div className="flex gap-2">
-                  <div className="h-9 flex-1 rounded-lg bg-gray-200" />
-                  <div className="h-9 flex-1 rounded-lg bg-gray-200" />
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div className="space-y-6 animate-pulse">
-            {[1, 2, 3].map((i) => (
-              <div
-                key={i}
-                className="rounded-2xl border-2 border-gray-200 bg-white overflow-hidden"
-                style={{ boxShadow: "6px 6px 0px 0px #E5E7EB" }}
-              >
-                <div className="flex items-center gap-3 border-b-2 border-gray-200 px-6 py-4">
-                  <div className="h-5 w-5 rounded-full bg-gray-200" />
-                  <div className="h-5 w-40 rounded bg-gray-200" />
-                </div>
-                <div className="p-6 space-y-4">
-                  {Array.from({ length: 3 }).map((_, j) => (
-                    <div key={j}>
-                      <div className="h-3 w-24 rounded bg-gray-200 mb-2" />
-                      <div className="h-10 w-full rounded-xl bg-gray-100" />
-                    </div>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  // ─── Error State ────────────────────────────────────────────────────────
-  if (error) {
-    return (
-      <div className="flex h-64 flex-col items-center justify-center text-center">
-        <AlertCircle className="mb-2 h-8 w-8 text-red-500" />
-        <p className="font-bold text-red-500">{error}</p>
-      </div>
-    );
-  }
-
-  // ─── Main Render ────────────────────────────────────────────────────────
   return (
-    <div className="mx-auto w-full max-w-5xl pb-10">
-      {/* Page Header */}
-      <div className="mb-8">
-        <h1 className="text-3xl font-extrabold text-gray-900">
-          Profile Settings
-        </h1>
-        <p className="mt-1 text-sm font-medium text-gray-500">
-          Manage your account and preferences
-        </p>
-      </div>
+    <div className={styles.page}>
+      <form onSubmit={saveProfile} aria-busy={saving}>
+        <WorkspacePageHeader title="Profile Settings" description="Keep your account details, education, and exam scores up to date.">
+          {actions}
+        </WorkspacePageHeader>
+        {error && <p className={styles.notice} data-tone="error" role="alert" tabIndex={-1} ref={saveError}>{error}</p>}
 
-      <div className="grid gap-8 lg:grid-cols-[280px_1fr]">
-        {/* ═══════════ LEFT SIDEBAR ═══════════ */}
-        <div className="space-y-6">
-          {/* ── Profile Picture Card ── */}
-          <div className="relative rounded-2xl border-2 border-black bg-white p-6 shadow-[3px_3px_0px_0px_#8B5CF6]">
-            <h3 className="mb-4 text-base font-extrabold text-gray-900">
-              Profile Picture
-            </h3>
-            <div className="flex flex-col items-center">
-              <div className="relative mb-4 h-28 w-28">
-                <div className="h-full w-full overflow-hidden rounded-2xl border-2 border-black bg-gray-100">
-                  {profilePhotoUrl ? (
-                    <img
-                      src={resolveUploadUrl(profilePhotoUrl)}
-                      alt={displayName}
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    <div className="flex h-full w-full items-center justify-center bg-[#F3E8FF] text-4xl font-black text-[#8B5CF6]">
-                      {displayName?.charAt(0)?.toUpperCase() || "M"}
-                    </div>
-                  )}
-                </div>
-              </div>
-              {isEditing && (
-                <FileUpload
-                  compact
-                  label={profilePhotoUrl ? "Change profile photo" : "Choose profile photo"}
-                  accept={PHOTO_FILE_TYPES}
-                  disabled={isSaving}
-                  onSelect={handlePhotoUpload}
-                />
-              )}
+        <div className={styles.profileGrid}>
+          <aside className={`${styles.panel} ${styles.panelPadding} ${styles.identity} ${styles.stack}`}>
+            <div className={styles.portrait}>
+              {photoSource ? <img src={photoSource} alt="" referrerPolicy="no-referrer" /> : <UserRound size={37} aria-hidden="true" />}
             </div>
-          </div>
+            <h2>{displayName}</h2>
+            <p className={styles.muted}>{email}</p>
+            {form && <FileUpload className={formStyles.upload} accent="var(--accent)" accept={PHOTO_FILE_TYPES}
+              label={photoSource ? "Change profile photo" : "Choose a profile photo"} disabled={saving}
+              fileName={photo?.name} description={photo ? "Uploads when you save changes." : "Supported images under 10 MB."}
+              onSelect={setPhoto} onRemove={photo ? () => setPhoto(null) : undefined} />}
+          </aside>
 
-          {/* ── Resume Card ── */}
-          <div className="relative rounded-2xl border-2 border-black bg-white p-6 shadow-[3px_3px_0px_0px_#06B6D4]">
-            <h3 className="mb-4 text-base font-extrabold text-gray-900">
-              Resume
-            </h3>
-            <FileUpload
-              label={resumeFile || profileData?.resumeUrl ? "Replace resume" : "Choose resume"}
-              accept={RESUME_FILE_TYPES}
-              fileName={resumeFile?.name || (profileData?.resumeUrl ? "Resume on file" : undefined)}
-              description={resumeFile ? "Uploads when you save your profile." : "PDF, DOC or DOCX · Under 10 MB"}
-              disabled={isSaving}
-              onSelect={(file) => {
-                setResumeFile(file);
-                setIsEditing(true);
-              }}
-              onRemove={resumeFile ? () => setResumeFile(null) : undefined}
-              removeLabel="Remove selected resume"
-            />
-            {profileData?.resumeUrl && (
-              <a
-                href={resolveUploadUrl(profileData.resumeUrl)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-700 hover:underline"
-              >
-                <Download className="size-3.5" aria-hidden="true" /> Download saved resume
-              </a>
-            )}
-          </div>
-        </div>
+          <fieldset className={styles.stack} disabled={saving}>
+            <Section title="Personal information">
+              {form ? (
+                <div className={styles.profileFields}>
+                  <Field label="Full name" required autoComplete="name" {...field("name")} />
+                  <Field label="Date of birth" type="date" autoComplete="bday" max={today} required {...field("dateOfBirth")} />
+                  <Field label="Mobile number" hint="Enter the 10 digits after +91." type="tel" inputMode="numeric"
+                    autoComplete="tel-national" maxLength={10} pattern="[0-9]{10}" required {...field("contactNumber", mobileDigits)} />
+                  <Field label="Account email" type="email" value={email} readOnly />
+                </div>
+              ) : <Values items={[
+                ["Full name", displayName],
+                ["Date of birth", profile.dateOfBirth && dateFormatter.format(new Date(profile.dateOfBirth))],
+                ["Mobile number", profile.contactNumber],
+                ["Account email", email],
+              ]} />}
+            </Section>
 
-        {/* ═══════════ RIGHT CONTENT ═══════════ */}
-        <div className="space-y-6">
-          {/* ── Personal Information ── */}
-          <div
-            className="relative rounded-2xl border-2 border-black bg-white overflow-hidden"
-            style={{ boxShadow: "6px 6px 0px 0px #8B5CF6" }}
-          >
-            {/* Header with Edit/Cancel/Save */}
-            <div className="flex items-center justify-between border-b-2 border-black bg-[#F8EBE6] px-6 py-4 rounded-t-[14px]">
-              <div className="flex items-center gap-3">
-                <User className="h-5 w-5 text-gray-900" strokeWidth={2.5} />
-                <h3 className="text-base font-extrabold text-gray-900 uppercase tracking-wide">
-                  Personal Information
-                </h3>
-              </div>
-              {isEditing ? (
-                <div className="flex gap-3">
-                  <button
-                    onClick={handleCancel}
-                    disabled={isSaving}
-                    className="flex items-center gap-2 rounded-xl border-2 border-black bg-white px-4 py-2 text-xs font-bold text-gray-900 hover:bg-gray-50 disabled:opacity-50 transition-all"
-                  >
-                    <X className="h-3.5 w-3.5" /> Cancel
-                  </button>
-                  <button
-                    onClick={handleSave}
-                    disabled={isSaving}
-                    className="flex items-center gap-2 rounded-xl border-2 border-black bg-[#8B5CF6] px-5 py-2 text-xs font-bold text-white hover:opacity-90 disabled:opacity-50 shadow-[3px_3px_0px_0px_#1E1E1E] active:translate-y-0.5 active:shadow-[0px_0px_0px_0px_#1E1E1E] transition-all"
-                  >
-                    {isSaving ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <Save className="h-3.5 w-3.5" />
-                    )}
-                    {isSaving ? "Saving..." : "Save Changes"}
-                  </button>
+            <Section title="Education" action={form && (
+              <button type="button" className={styles.secondary} onClick={() => {
+                const row = { key: nextEducationKey.current++, type: "Graduation", institutionName: "", fromYear: "", toYear: "", score: "" };
+                change((current) => ({ ...current, education: [...current.education, row] }));
+              }}>Add qualification</button>
+            )}>
+              {form ? (
+                form.education.map((item, index) => (
+                  <div className={styles.profileGroup} key={item.key}>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h3>Qualification {index + 1}</h3>
+                      <button type="button" className={styles.secondary} aria-label={`Remove qualification ${index + 1}`}
+                        onClick={() => change((current) => ({ ...current, education: current.education.filter((row) => row.key !== item.key) }))}>
+                        Remove
+                      </button>
+                    </div>
+                    <div className={styles.profileFields}>
+                      <Field label="Qualification type" as="select" required {...educationField(item, "type")}>
+                        {EDUCATION_TYPES.map((type) => <option key={type}>{type}</option>)}
+                      </Field>
+                      <Field label="School or university" required {...educationField(item, "institutionName")} />
+                      <Field label="Start year" type="number" min={1900} max={year} required {...educationField(item, "fromYear")} />
+                      <Field label="End or expected year" type="number" min={1900} max={year + 10} required {...educationField(item, "toYear")} />
+                      <Field label="Score" hint="Enter a percentage or CGPA." type="number" min={0} max={100} step="0.01"
+                        required {...educationField(item, "score")} />
+                    </div>
+                  </div>
+                ))
+              ) : (profile.education || []).map((item, index) => (
+                <div className={styles.profileGroup} key={index}>
+                  <h3>{item.type}</h3>
+                  <Values items={[["School or university", item.institutionName], ["Start year", item.fromYear], ["End year", item.toYear], ["Score", item.score]]} />
+                </div>
+              ))}
+              {!(form?.education || profile.education)?.length && <p className={styles.muted}>No qualifications added yet.</p>}
+            </Section>
+
+            <Section title="Professional background">
+              {form ? (
+                <div className={styles.profileFields}>
+                  <Field label="Work experience" as="textarea" rows={3} {...field("workExperience")} />
+                  <Field label="Certifications" as="textarea" rows={3} {...field("certifications")} />
                 </div>
               ) : (
-                <button
-                  onClick={() => setIsEditing(true)}
-                  className="flex items-center gap-2 rounded-xl border-2 border-black bg-[#8B5CF6] px-5 py-2 text-xs font-bold text-white hover:opacity-90 shadow-[3px_3px_0px_0px_#1E1E1E] active:translate-y-0.5 active:shadow-[0px_0px_0px_0px_#1E1E1E] transition-all"
-                >
-                  Edit Profile <Edit2 className="h-3.5 w-3.5" />
-                </button>
-              )}
-            </div>
-
-            <div className="p-6">
-              {isEditing ? (
-                /* ── EDIT MODE ── */
-                <div className="grid gap-5">
-                  <div className="grid gap-5 sm:grid-cols-2">
-                    <FieldGroup label="Full Name" required>
-                      <input
-                        type="text"
-                        value={form.name}
-                        onChange={(e) =>
-                          setForm({ ...form, name: e.target.value })
-                        }
-                        placeholder="Enter your full name"
-                        className={inputClass}
-                      />
-                    </FieldGroup>
-
-                    <FieldGroup label="Date of Birth" required>
-                      <input
-                        type="date"
-                        value={form.dateOfBirth}
-                        onChange={(e) =>
-                          setForm({ ...form, dateOfBirth: e.target.value })
-                        }
-                        className={inputClass}
-                      />
-                    </FieldGroup>
-                  </div>
-
-                  <div className="grid gap-5 sm:grid-cols-2">
-                    <FieldGroup label="Phone Number" required>
-                      <div className="relative flex items-center">
-                        <div className="absolute left-0 flex items-center pl-3.5 pointer-events-none">
-                          <Phone className="h-4 w-4 text-gray-400 mr-1" />
-                          <span className="text-sm font-bold text-gray-500">
-                            +91
-                          </span>
-                        </div>
-                        <input
-                          type="tel"
-                          maxLength="10"
-                          value={form.contactNumber.replace(/^\+91\s*/, "")}
-                          onChange={(e) => {
-                            const digits = e.target.value
-                              .replace(/\D/g, "")
-                              .slice(0, 10);
-                            setForm({
-                              ...form,
-                              contactNumber: `+91 ${digits}`,
-                            });
-                          }}
-                          placeholder="9876543210"
-                          className={`${inputClass} pl-18`}
-                        />
-                      </div>
-                    </FieldGroup>
-
-                    <FieldGroup label="Email Address">
-                      <div className="relative flex items-center">
-                        <div className="absolute left-0 flex items-center pl-3.5 pointer-events-none">
-                          <Mail className="h-4 w-4 text-gray-400" />
-                        </div>
-                        <input
-                          type="email"
-                          value={form.email}
-                          disabled
-                          className={`${inputDisabledClass} pl-10`}
-                        />
-                      </div>
-                    </FieldGroup>
-                  </div>
-                </div>
-              ) : (
-                /* ── READ-ONLY MODE ── */
-                <div className="flex flex-col gap-6">
-                  <InfoRow
-                    icon={<User size={20} className="text-gray-500" />}
-                    label={displayName}
-                    sub="Full Name"
-                  />
-                  {displayEmail && (
-                    <InfoRow
-                      icon={<Mail size={20} className="text-gray-500" />}
-                      label={displayEmail}
-                      sub="Email Address"
-                    />
-                  )}
-                  {displayPhone && (
-                    <InfoRow
-                      icon={<Phone size={20} className="text-gray-500" />}
-                      label={displayPhone}
-                      sub="Phone Number"
-                    />
-                  )}
-                  {displayDob && (
-                    <InfoRow
-                      icon={<Calendar size={20} className="text-gray-500" />}
-                      label={displayDob}
-                      sub="Date of Birth"
-                    />
-                  )}
-                  {!displayEmail && !displayPhone && !displayDob && (
-                    <div className="text-center py-8 text-gray-400">
-                      <User size={40} className="mx-auto mb-3 opacity-30" />
-                      <p className="font-bold">No information added yet.</p>
-                      <p className="text-sm mt-1">
-                        Click &quot;Edit Profile&quot; to fill in your details.
-                      </p>
-                    </div>
-                  )}
+                <div className={styles.profileFields}>
+                  <div><h3 className="text-sm font-bold">Work experience</h3><p className={styles.bio}>{profile.workExperience || "Not added"}</p></div>
+                  <div><h3 className="text-sm font-bold">Certifications</h3><p className={styles.bio}>{profile.certifications || "Not added"}</p></div>
                 </div>
               )}
-            </div>
-          </div>
+            </Section>
 
-          {isEditing ? (
-            /* ── EDIT MODE SECTIONS ── */
-            <>
-              {/* ── Education Details ── */}
-              <SectionCard
-                title="Education Details"
-                icon={GraduationCap}
-                shadowColor="#FABE28"
-              >
-                <div className="space-y-5">
-                  {form.education.map((edu, idx) => (
-                    <div
-                      key={idx}
-                      className="relative rounded-xl border-2 border-gray-200 bg-gray-50/60 p-5 space-y-4 transition-all hover:border-gray-300"
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-extrabold text-gray-500 uppercase tracking-wider">
-                          Education #{idx + 1}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => removeEducation(idx)}
-                          className="flex items-center gap-1 text-xs font-bold text-red-500 hover:text-red-700 transition-colors"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                          Remove
-                        </button>
-                      </div>
-
-                      <div className="grid gap-4 sm:grid-cols-2">
-                        <FieldGroup label="Degree Type" required>
-                          <select
-                            value={edu.type}
-                            onChange={(e) =>
-                              updateEducation(idx, "type", e.target.value)
-                            }
-                            className={selectClass}
-                          >
-                            {EDUCATION_TYPES.map((t) => (
-                              <option key={t} value={t}>
-                                {t}
-                              </option>
-                            ))}
-                          </select>
-                        </FieldGroup>
-
-                        <FieldGroup label="Institution Name" required>
-                          <input
-                            type="text"
-                            placeholder="e.g. Delhi University"
-                            value={edu.institutionName}
-                            onChange={(e) =>
-                              updateEducation(
-                                idx,
-                                "institutionName",
-                                e.target.value
-                              )
-                            }
-                            className={inputClass}
-                          />
-                        </FieldGroup>
-                      </div>
-
-                      <div className="grid gap-4 sm:grid-cols-3">
-                        <FieldGroup label="From Year" required>
-                          <input
-                            type="number"
-                            min="1950"
-                            max={new Date().getFullYear()}
-                            placeholder="2018"
-                            value={edu.fromYear}
-                            onChange={(e) =>
-                              updateEducation(idx, "fromYear", e.target.value)
-                            }
-                            className={inputClass}
-                          />
-                        </FieldGroup>
-
-                        <FieldGroup label="To Year" required>
-                          <input
-                            type="number"
-                            min="1950"
-                            max={new Date().getFullYear() + 10}
-                            placeholder="2022"
-                            value={edu.toYear}
-                            onChange={(e) =>
-                              updateEducation(idx, "toYear", e.target.value)
-                            }
-                            className={inputClass}
-                          />
-                        </FieldGroup>
-
-                        <FieldGroup label="Score" required>
-                          <input
-                            type="number"
-                            min="0"
-                            max="100"
-                            step="0.01"
-                            placeholder="8.5 CGPA"
-                            value={edu.score}
-                            onChange={(e) =>
-                              updateEducation(idx, "score", e.target.value)
-                            }
-                            className={inputClass}
-                          />
-                        </FieldGroup>
-                      </div>
-                    </div>
-                  ))}
-
-                  <button
-                    type="button"
-                    onClick={addEducation}
-                    className="flex w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-gray-300 bg-white py-3 text-sm font-bold text-gray-500 transition-all hover:border-black hover:text-black hover:bg-gray-50"
-                  >
-                    <Plus className="h-4 w-4" />
-                    Add Education
-                  </button>
-                </div>
-              </SectionCard>
-
-              {/* ── Work Experience Details ── */}
-              <SectionCard
-                title="Work Experience Details"
-                icon={Briefcase}
-                shadowColor="#F08B4D"
-              >
-                <FieldGroup label="Work Experience">
-                  <input
-                    type="text"
-                    value={form.workExperience}
-                    onChange={(e) =>
-                      setForm({ ...form, workExperience: e.target.value })
-                    }
-                    placeholder="e.g. 2 years in Marketing at Accenture"
-                    className={inputClass}
-                  />
-                </FieldGroup>
-              </SectionCard>
-
-              {/* ── Certifications ── */}
-              <SectionCard
-                title="Certifications"
-                icon={Award}
-                shadowColor="#EC4899"
-              >
-                <FieldGroup label="Certifications">
-                  <textarea
-                    value={form.certifications}
-                    onChange={(e) =>
-                      setForm({ ...form, certifications: e.target.value })
-                    }
-                    placeholder="List your significant certifications (e.g. Google Analytics Certification from Google, 2025)"
-                    rows={3}
-                    className={`${inputClass} resize-none`}
-                  />
-                </FieldGroup>
-              </SectionCard>
-
-              {/* ── CAT Score (Percentile) ── */}
-              <SectionCard
-                title="CAT Score (Percentile)"
-                icon={BarChart3}
-                shadowColor="#5B6EF5"
-              >
-                <div className="grid gap-5 sm:grid-cols-3">
-                  <FieldGroup label="LRDI">
-                    <input
-                      type="number"
-                      min="0"
-                      max="100"
-                      step="0.01"
-                      value={form.catHistory.LRDI}
-                      onChange={(e) =>
-                        setForm({
-                          ...form,
-                          catHistory: {
-                            ...form.catHistory,
-                            LRDI: e.target.value,
-                          },
-                        })
-                      }
-                      placeholder="Percentile"
-                      className={inputClass}
-                    />
-                  </FieldGroup>
-
-                  <FieldGroup label="VARC">
-                    <input
-                      type="number"
-                      min="0"
-                      max="100"
-                      step="0.01"
-                      value={form.catHistory.VARC}
-                      onChange={(e) =>
-                        setForm({
-                          ...form,
-                          catHistory: {
-                            ...form.catHistory,
-                            VARC: e.target.value,
-                          },
-                        })
-                      }
-                      placeholder="Percentile"
-                      className={inputClass}
-                    />
-                  </FieldGroup>
-
-                  <FieldGroup label="Quants">
-                    <input
-                      type="number"
-                      min="0"
-                      max="100"
-                      step="0.01"
-                      value={form.catHistory.Quants}
-                      onChange={(e) =>
-                        setForm({
-                          ...form,
-                          catHistory: {
-                            ...form.catHistory,
-                            Quants: e.target.value,
-                          },
-                        })
-                      }
-                      placeholder="Percentile"
-                      className={inputClass}
-                    />
-                  </FieldGroup>
-                </div>
-              </SectionCard>
-
-              {/* ── Other MBA Test Score ── */}
-              <SectionCard
-                title="Other MBA Test Score"
-                icon={BookOpen}
-                shadowColor="#06B6D4"
-              >
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <FieldGroup label="Test Name (e.g. GMAT, XAT)">
-                    <input
-                      type="text"
-                      value={form.otherMbaTest.testName}
-                      onChange={(e) =>
-                        setForm({
-                          ...form,
-                          otherMbaTest: { ...form.otherMbaTest, testName: e.target.value },
-                        })
-                      }
-                      placeholder="e.g. GMAT"
-                      className={inputClass}
-                    />
-                  </FieldGroup>
-                  <FieldGroup label="Cumulative Score">
-                    <input
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      value={form.otherMbaTest.score}
-                      onChange={(e) =>
-                        setForm({
-                          ...form,
-                          otherMbaTest: { ...form.otherMbaTest, score: e.target.value },
-                        })
-                      }
-                      placeholder="e.g. 720"
-                      className={inputClass}
-                    />
-                  </FieldGroup>
-                </div>
-              </SectionCard>
-
-            </>
-          ) : (
-            /* ── READ-ONLY SECTIONS ── */
-            <>
-              {/* ── Education Details ── */}
-              {profileData?.education?.length > 0 && (
-                <SectionCard
-                  title="Education Details"
-                  icon={GraduationCap}
-                  shadowColor="#FABE28"
-                >
-                  <div className="space-y-4">
-                    {profileData.education.map((edu, idx) => (
-                      <div
-                        key={idx}
-                        className="rounded-xl border border-gray-200 bg-gray-50/60 p-4"
-                      >
-                        <div className="flex items-center justify-between mb-2">
-                          <span className="text-sm font-bold text-gray-900">
-                            {edu.type}
-                          </span>
-                          <span className="text-xs font-bold text-gray-500">
-                            {edu.fromYear} – {edu.toYear}
-                          </span>
-                        </div>
-                        <p className="text-sm text-gray-700">
-                          {edu.institutionName}
-                        </p>
-                        {edu.score && (
-                          <p className="text-xs text-gray-500 mt-1">
-                            Score: {edu.score}
-                          </p>
-                        )}
-                      </div>
-                    ))}
+            <Section title="Exam scores">
+              <div className={styles.profileGroup}>
+                <h3>CAT section percentiles</h3>
+                {form ? (
+                  <div className={styles.profileFields}>
+                    {CAT_SECTIONS.map(([key, label]) => <Field key={key} label={label} type="number" min={0} max={100}
+                      step="0.01" {...nestedField("catHistory", key)} />)}
                   </div>
-                </SectionCard>
-              )}
-
-              {/* ── Work Experience ── */}
-              {profileData?.workExperience && (
-                <SectionCard
-                  title="Work Experience Details"
-                  icon={Briefcase}
-                  shadowColor="#F08B4D"
-                >
-                  <InfoRow
-                    icon={<Briefcase size={20} className="text-gray-500" />}
-                    label={profileData.workExperience}
-                    sub="Work Experience"
-                  />
-                </SectionCard>
-              )}
-
-              {/* ── Certifications ── */}
-              {profileData?.certifications && (
-                <SectionCard
-                  title="Certifications"
-                  icon={Award}
-                  shadowColor="#EC4899"
-                >
-                  <p className="text-sm text-gray-700 whitespace-pre-wrap leading-relaxed">
-                    {profileData.certifications}
-                  </p>
-                </SectionCard>
-              )}
-
-              {/* ── CAT Score ── */}
-              {hasCatScores && (
-                <SectionCard
-                  title="CAT Score (Percentile)"
-                  icon={BarChart3}
-                  shadowColor="#5B6EF5"
-                >
-                  <div className="grid gap-4 sm:grid-cols-3">
-                    {profileData.catHistory?.LRDI != null && (
-                      <div className="rounded-xl border border-gray-200 bg-gray-50 p-4 text-center">
-                        <p className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">
-                          LRDI
-                        </p>
-                        <p className="text-2xl font-black text-gray-900">
-                          {profileData.catHistory.LRDI}
-                        </p>
-                      </div>
-                    )}
-                    {profileData.catHistory?.VARC != null && (
-                      <div className="rounded-xl border border-gray-200 bg-gray-50 p-4 text-center">
-                        <p className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">
-                          VARC
-                        </p>
-                        <p className="text-2xl font-black text-gray-900">
-                          {profileData.catHistory.VARC}
-                        </p>
-                      </div>
-                    )}
-                    {profileData.catHistory?.Quants != null && (
-                      <div className="rounded-xl border border-gray-200 bg-gray-50 p-4 text-center">
-                        <p className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">
-                          Quants
-                        </p>
-                        <p className="text-2xl font-black text-gray-900">
-                          {profileData.catHistory.Quants}
-                        </p>
-                      </div>
-                    )}
+                ) : <Values items={CAT_SECTIONS.map(([key, label]) => [label, profile.catHistory?.[key]])} />}
+              </div>
+              <div className={styles.profileGroup}>
+                <h3>Other MBA exam</h3>
+                {form ? (
+                  <div className={styles.profileFields}>
+                    <Field label="Exam name" placeholder="E.g. GMAT or XAT" {...nestedField("otherMbaTest", "testName")} />
+                    <Field label="Score" type="number" min={0} step="any" {...nestedField("otherMbaTest", "score")} />
                   </div>
-                </SectionCard>
-              )}
+                ) : <Values items={[["Exam name", profile.otherMbaTest?.testName], ["Score", profile.otherMbaTest?.score]]} />}
+              </div>
+            </Section>
 
-              {/* ── Other MBA Score ── */}
-              {profileData?.otherMbaTest && profileData.otherMbaTest.testName && (
-                <SectionCard
-                  title="Other MBA Test Score"
-                  icon={BookOpen}
-                  shadowColor="#06B6D4"
-                >
-                  <InfoRow
-                    icon={<BookOpen size={20} className="text-gray-500" />}
-                    label={`${profileData.otherMbaTest.testName} Score: ${profileData.otherMbaTest.score}`}
-                  />
-                </SectionCard>
-              )}
-
-              {/* Empty state if no detailed info */}
-              {!profileData?.education?.length &&
-                !profileData?.workExperience &&
-                !profileData?.certifications &&
-                !hasCatScores &&
-                (!profileData?.otherMbaTest?.testName) && (
-                  <div
-                    className="rounded-2xl border-2 border-dashed border-gray-300 bg-white p-10 text-center"
-                  >
-                    <GraduationCap
-                      size={40}
-                      className="mx-auto mb-3 text-gray-300"
-                    />
-                    <p className="font-bold text-gray-400">
-                      No additional details added yet.
-                    </p>
-                    <p className="text-sm text-gray-400 mt-1">
-                      Click &quot;Edit Profile&quot; above to add your education,
-                      experience, and scores.
-                    </p>
-                  </div>
-                )}
-            </>
-          )}
-
-          <div className="mt-6">
-            <DocumentManager />
-          </div>
+            <Section title="Profile résumé">
+              {form ? (
+                <FileUpload className={formStyles.upload} accent="var(--accent)" accept={RESUME_FILE_TYPES}
+                  label={profile.resumeUrl || resume ? "Replace résumé" : "Choose résumé"}
+                  fileName={resume?.name || (profile.resumeUrl ? "Résumé on file" : undefined)}
+                  description={resume ? "Uploads when you save changes." : "PDF, DOC or DOCX under 10 MB."}
+                  disabled={saving} onSelect={setResume} onRemove={resume ? () => setResume(null) : undefined} />
+              ) : profile.resumeUrl ? (
+                <div><a className={styles.secondary} href={resolveUploadUrl(profile.resumeUrl)} target="_blank" rel="noopener noreferrer">
+                  <Download size={16} aria-hidden="true" /> Download résumé
+                </a></div>
+              ) : <p className={styles.muted}>No résumé on file.</p>}
+            </Section>
+            {form && actions}
+          </fieldset>
         </div>
-      </div>
+      </form>
+      <div className="mt-4"><DocumentManager /></div>
     </div>
   );
 }

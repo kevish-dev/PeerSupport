@@ -4,10 +4,14 @@ import { useState, useEffect } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { toast } from "sonner";
-import { ArrowLeft, ArrowRight, CheckCircle, Calendar, Clock, Mail, Phone, Video } from "lucide-react";
+import { ArrowLeft, ArrowRight, CheckCircle, Calendar, Mail, Phone, Video } from "lucide-react";
 import { publicMentorApi, bookingApi, resolveUploadUrl } from "../../../../../lib/api";
 import { checkoutMobileNumber, checkoutRequestKey, openCashfreeCheckout } from "../../../../../lib/cashfreeCheckout";
 import useAuthStore from "../../../../../store/useAuthStore";
+
+import BookingProgress from "../../../../../components/mentee/BookingProgress";
+import WorkspacePageHeader from "../../../../../components/shared/WorkspacePageHeader";
+import styles from "../../../../../components/shared/Workspace.module.css";
 
 function formatTime(t) {
   if (!t) return "";
@@ -17,35 +21,6 @@ function formatTime(t) {
 }
 
 /* ── Stepper ── */
-function Stepper({ step }) {
-  const steps = ["Session Details", "Your Information", "Payment"];
-  return (
-    <div className="rounded-2xl border-2 border-black bg-white p-4 shadow-[3px_3px_0px_0px_#F59E0B]">
-      <div className="flex items-center justify-between">
-        {steps.map((label, i) => {
-          const num = i + 1;
-          const done = step > num;
-          const active = step === num;
-          return (
-            <div key={label} className="flex items-center gap-2 flex-1">
-              {i > 0 && <div className={`h-0.5 flex-1 ${done ? "bg-[#F59E0B]" : "bg-gray-200"}`} />}
-              <div className="flex flex-col items-center gap-1">
-                <div className={`flex h-8 w-8 items-center justify-center rounded-full border-2 text-xs font-bold transition-all ${
-                  done ? "border-[#22C55E] bg-[#22C55E] text-white" : active ? "border-[#F59E0B] bg-[#F59E0B] text-white" : "border-gray-300 bg-white text-gray-400"
-                }`}>
-                  {done ? <CheckCircle className="h-4 w-4" /> : num}
-                </div>
-                <span className={`text-[10px] font-bold ${active || done ? "text-gray-900" : "text-gray-400"}`}>{label}</span>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
-/* ── Main Page ── */
 export default function BookSessionPage() {
   const maintenance = useMaintenanceStore((state) => state.status?.active);
   const params = useParams();
@@ -93,8 +68,19 @@ export default function BookSessionPage() {
     }
   }, [user]);
 
-  if (loading) return <div className="flex min-h-screen items-center justify-center bg-[#FAF9F7]"><div className="h-10 w-10 animate-spin rounded-full border-4 border-gray-200 border-t-[#8B5CF6]" /></div>;
-  if (!mentor || !service) { router.push(`/mentee/find-mentors/${params.mentorId}`); return null; }
+  if (loading || !mentor || !service) {
+    return (
+      <div className={styles.page}>
+        <WorkspacePageHeader title="Book a Session" />
+        {loading ? <p role="status">Loading booking details…</p> : (
+          <div className={styles.notice}>
+            <p role="alert">This booking option is unavailable. Choose an available service and time on the mentor’s profile.</p>
+            <Link className={`${styles.secondary} mt-2`} href={`/mentee/find-mentors/${params.mentorId}`}>Back to profile</Link>
+          </div>
+        )}
+      </div>
+    );
+  }
 
   const handlePay = async () => {
     if (!agreedTerms) { toast.error("Please agree to terms"); return; }
@@ -128,131 +114,130 @@ export default function BookSessionPage() {
   return (
     <>
 
-      <div className="min-h-screen bg-[#FAF9F7] font-sans">
-        <div className="mx-auto max-w-2xl px-4 py-6 sm:px-6">
+      <div className={styles.page}>
+        <div className="max-w-3xl">
           {/* Back */}
-          <Link href={`/mentee/find-mentors/${params.mentorId}`} className="mb-6 inline-flex items-center gap-2 rounded-xl border-2 border-black bg-white px-4 py-2 text-sm font-bold text-gray-900 shadow-[3px_3px_0px_0px_#1E1E1E] transition hover:shadow-[4px_4px_0px_0px_#1E1E1E] no-underline">
+          <Link href={`/mentee/find-mentors/${params.mentorId}`} className="mb-6 inline-flex items-center gap-2 border border-[var(--rule)] bg-[var(--surface)] px-4 py-2 text-sm font-bold text-[var(--ink)] transition no-underline">
             <ArrowLeft className="h-4 w-4" /> Back to Profile
           </Link>
 
-          <h1 className="text-3xl font-black text-gray-900">Book a Session</h1>
-          <p className="mt-1 text-sm text-gray-500">Schedule your mentoring session with {mentor.name}</p>
+          <WorkspacePageHeader title="Book a Session" description={`Schedule your mentoring session with ${mentor.name}.`} />
 
           {/* Mentor mini card */}
-          <div className="mt-5 flex items-center gap-4 rounded-2xl border-2 border-black bg-white p-4 shadow-[3px_3px_0px_0px_#8B5CF6]">
-            <div className="h-12 w-12 shrink-0 overflow-hidden rounded-xl border-2 border-black bg-[#F3E8FF]">
-              {mentor.profilePicture ? <img src={resolveUploadUrl(mentor.profilePicture)} alt="" className="h-full w-full object-cover" /> : <div className="flex h-full w-full items-center justify-center font-black text-[#8B5CF6]">{mentor.name?.charAt(0)}</div>}
+          <div className="mt-5 flex items-center gap-4 border border-[var(--rule)] bg-[var(--surface)] p-4 ">
+            <div className="h-12 w-12 shrink-0 overflow-hidden border border-[var(--rule)] bg-[var(--tint)]">
+              {mentor.profilePicture ? <img src={resolveUploadUrl(mentor.profilePicture)} alt="" className="h-full w-full object-cover" /> : <div className="flex h-full w-full items-center justify-center font-black text-[var(--accent)]">{mentor.name?.charAt(0)}</div>}
             </div>
             <div>
-              <h3 className="font-extrabold text-gray-900">{mentor.name}</h3>
-              <p className="text-xs font-semibold text-[#8B5CF6]">{mentor.expertiseTags?.slice(0,2).join(" & ") || "Consulting & Strategy"}</p>
+              <h3 className="font-extrabold text-[var(--ink)]">{mentor.name}</h3>
+              <p className="text-xs font-semibold text-[var(--accent)]">{mentor.expertiseTags?.slice(0,2).join(" & ") || "Mentor"}</p>
             </div>
           </div>
 
           {/* Selected session summary */}
-          <div className="mt-4 rounded-2xl border-2 border-black bg-[#FFFBEB] p-4 shadow-[3px_3px_0px_0px_#F59E0B]">
-            <div className="flex items-center gap-2 mb-3"><CheckCircle className="h-4 w-4 text-[#F59E0B]" /><span className="text-sm font-extrabold text-gray-900">Your Selected Session Details</span></div>
-            <p className="text-xs text-gray-500 mb-3">Review your selections below and continue filling in additional details</p>
-            <div className="grid grid-cols-3 gap-3">
-              <div className="rounded-xl border border-gray-200 bg-white p-3"><p className="text-[10px] font-semibold text-gray-400">Service</p><p className="text-sm font-bold text-gray-900">{serviceLabel}</p><p className="text-xs text-[#22C55E] font-semibold">{duration >= 60 ? `${duration/60} hour` : `${duration} min`}</p></div>
-              <div className="rounded-xl border border-gray-200 bg-white p-3"><p className="text-[10px] font-semibold text-gray-400">Date</p><p className="text-sm font-bold text-gray-900">{dateLabel}</p></div>
-              <div className="rounded-xl border border-gray-200 bg-white p-3"><p className="text-[10px] font-semibold text-gray-400">Time</p><p className="text-sm font-bold text-gray-900">{formatTime(slotTime)}</p></div>
+          <div className="mt-4 border border-[var(--rule)] bg-[var(--gold-tint)] p-4 ">
+            <div className="flex items-center gap-2 mb-3"><CheckCircle className="h-4 w-4 text-[#72521f]" /><span className="text-sm font-extrabold text-[var(--ink)]">Your Selected Session Details</span></div>
+            <p className="text-xs text-[var(--muted)] mb-3">Review your selections below and continue filling in additional details</p>
+            <div className={styles.workspaceSummary}>
+              <div className="border border-[var(--rule)] bg-[var(--surface)] p-3"><p className="text-[10px] font-semibold text-[var(--muted)]">Service</p><p className="text-sm font-bold text-[var(--ink)]">{serviceLabel}</p><p className="text-xs text-[#214e34] font-semibold">{duration >= 60 ? `${duration/60} hour` : `${duration} min`}</p></div>
+              <div className="border border-[var(--rule)] bg-[var(--surface)] p-3"><p className="text-[10px] font-semibold text-[var(--muted)]">Date</p><p className="text-sm font-bold text-[var(--ink)]">{dateLabel}</p></div>
+              <div className="border border-[var(--rule)] bg-[var(--surface)] p-3"><p className="text-[10px] font-semibold text-[var(--muted)]">Time</p><p className="text-sm font-bold text-[var(--ink)]">{formatTime(slotTime)}</p></div>
             </div>
           </div>
 
           {/* Stepper */}
-          <div className="mt-5"><Stepper step={step} /></div>
+          <div className="mt-5"><BookingProgress step={step} /></div>
 
           {/* ── Step 1: Session Details ── */}
           {step === 1 && (
-            <div className="mt-5 rounded-2xl border-2 border-black bg-white p-6 shadow-[3px_3px_0px_0px_#06B6D4]">
-              <h2 className="text-lg font-black text-gray-900 mb-5">Session Details</h2>
+            <div className="mt-5 border border-[var(--rule)] bg-[var(--surface)] p-6 ">
+              <h2 className="text-lg font-black text-[var(--ink)] mb-5">Session Details</h2>
               <div className="space-y-5">
                 <div>
-                  <label className="block text-sm font-bold text-gray-900 mb-2">What would you like to discuss? *</label>
-                  <textarea value={purpose} onChange={(e) => setPurpose(e.target.value)} rows={4} placeholder="Briefly describe what you'd like to cover in this session..." className="w-full rounded-xl border-2 border-gray-200 bg-gray-50 p-4 text-sm text-gray-900 placeholder-gray-400 focus:border-[#8B5CF6] focus:outline-none resize-none" />
+                  <label className="block text-sm font-bold text-[var(--ink)] mb-2">What would you like to discuss? *</label>
+                  <textarea aria-label="What would you like to discuss?" value={purpose} onChange={(e) => setPurpose(e.target.value)} rows={4} placeholder="Briefly describe what you'd like to cover in this session..." className="w-full border border-[var(--rule)] bg-[var(--tint)] p-4 text-sm text-[var(--ink)] placeholder-gray-400 focus:border-[var(--accent)] resize-none" />
                 </div>
                 <div>
-                  <label className="block text-sm font-bold text-gray-900 mb-2">Specific Questions (Optional)</label>
-                  <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} placeholder="Any specific questions you'd like the mentor to prepare for?" className="w-full rounded-xl border-2 border-gray-200 bg-gray-50 p-4 text-sm text-gray-900 placeholder-gray-400 focus:border-[#8B5CF6] focus:outline-none resize-none" />
+                  <label className="block text-sm font-bold text-[var(--ink)] mb-2">Specific Questions (Optional)</label>
+                  <textarea aria-label="Specific questions" value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} placeholder="Any specific questions you'd like the mentor to prepare for?" className="w-full border border-[var(--rule)] bg-[var(--tint)] p-4 text-sm text-[var(--ink)] placeholder-gray-400 focus:border-[var(--accent)] resize-none" />
                 </div>
-                <label className="flex items-start gap-3 rounded-xl bg-[#FFF7ED] border border-[#FDBA74] p-4 cursor-pointer">
+                <label className="flex items-start gap-3 bg-[var(--gold-tint)] border border-[var(--rule)] p-4 cursor-pointer">
                   <input type="checkbox" checked={checkFeedback} onChange={(e) => setCheckFeedback(e.target.checked)} className="mt-0.5 h-4 w-4 accent-[#F59E0B]" />
-                  <div><p className="text-sm font-bold text-gray-900">Ask mentor to check previous session feedback</p><p className="text-xs text-gray-500">The mentor will review your past session notes before this meeting for better continuity</p></div>
+                  <div><p className="text-sm font-bold text-[var(--ink)]">Ask mentor to check previous session feedback</p><p className="text-xs text-[var(--muted)]">The mentor will review your past session notes before this meeting for better continuity</p></div>
                 </label>
               </div>
-              <div className="mt-6 flex items-center justify-between border-t border-gray-100 pt-4">
-                <button disabled className="flex items-center gap-2 rounded-xl border-2 border-gray-200 px-5 py-2.5 text-sm font-bold text-gray-300"><ArrowLeft className="h-4 w-4" /> Previous</button>
-                <button onClick={() => { if (canGoStep2) setStep(2); else toast.error("Please describe your discussion topic (min 10 chars)"); }} className="flex items-center gap-2 rounded-xl border-2 border-black bg-[#06B6D4] px-6 py-2.5 text-sm font-extrabold text-white shadow-[3px_3px_0px_0px_#0E7490] transition hover:-translate-y-0.5">Continue <ArrowRight className="h-4 w-4" /></button>
+              <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--rule)] pt-4">
+                <button disabled className="flex items-center gap-2 border border-[var(--rule)] px-5 py-2.5 text-sm font-bold text-gray-300"><ArrowLeft className="h-4 w-4" /> Previous</button>
+                <button onClick={() => { if (canGoStep2) setStep(2); else toast.error("Please describe your discussion topic (min 10 chars)"); }} className="flex items-center gap-2 border border-[var(--rule)] bg-[var(--ink)] px-6 py-2.5 text-sm font-extrabold text-white transition ">Continue <ArrowRight className="h-4 w-4" /></button>
               </div>
             </div>
           )}
 
           {/* ── Step 2: Your Information ── */}
           {step === 2 && (
-            <div className="mt-5 rounded-2xl border-2 border-black bg-white p-6 shadow-[3px_3px_0px_0px_#06B6D4]">
-              <h2 className="text-lg font-black text-gray-900 mb-5">Your Information</h2>
+            <div className="mt-5 border border-[var(--rule)] bg-[var(--surface)] p-6 ">
+              <h2 className="text-lg font-black text-[var(--ink)] mb-5">Your Information</h2>
               <div className="space-y-5">
                 <div>
-                  <label className="block text-sm font-bold text-gray-900 mb-2">Email Address *</label>
-                  <div className="flex items-center gap-3 rounded-xl border-2 border-gray-200 bg-gray-50 px-4 py-3"><Mail className="h-4 w-4 text-gray-400 shrink-0" /><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="your.email@example.com" className="flex-1 bg-transparent text-sm text-gray-900 placeholder-gray-400 focus:outline-none" /></div>
-                  <p className="mt-1 text-xs text-gray-400">Session confirmation and meeting link will be sent here</p>
+                  <label className="block text-sm font-bold text-[var(--ink)] mb-2">Email Address *</label>
+                  <div className="flex items-center gap-3 border border-[var(--rule)] bg-[var(--tint)] px-4 py-3"><Mail className="h-4 w-4 text-[var(--muted)] shrink-0" /><input type="email" aria-label="Email address" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="your.email@example.com" className="min-w-0 flex-1 bg-transparent text-base text-[var(--ink)] placeholder-gray-400 focus:outline-none" /></div>
+                  <p className="mt-1 text-xs text-[var(--muted)]">Session confirmation and meeting link will be sent here</p>
                 </div>
                 <div>
-                  <label className="block text-sm font-bold text-gray-900 mb-2">Phone Number *</label>
-                  <div className="flex items-center gap-3 rounded-xl border-2 border-gray-200 bg-gray-50 px-4 py-3"><Phone className="h-4 w-4 text-gray-400 shrink-0" /><input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} maxLength={17} placeholder="+91 XXXXX XXXXX" className="flex-1 bg-transparent text-sm text-gray-900 placeholder-gray-400 focus:outline-none" /></div>
-                  <p className="mt-1 text-xs text-gray-400">For session reminders and updates</p>
+                  <label className="block text-sm font-bold text-[var(--ink)] mb-2">Phone Number *</label>
+                  <div className="flex items-center gap-3 border border-[var(--rule)] bg-[var(--tint)] px-4 py-3"><Phone className="h-4 w-4 text-[var(--muted)] shrink-0" /><input type="tel" aria-label="Phone number" value={phone} onChange={(e) => setPhone(e.target.value)} maxLength={17} placeholder="+91 XXXXX XXXXX" className="min-w-0 flex-1 bg-transparent text-base text-[var(--ink)] placeholder-gray-400 focus:outline-none" /></div>
+                  <p className="mt-1 text-xs text-[var(--muted)]">For session reminders and updates</p>
                 </div>
-                <div className="rounded-xl border border-gray-200 bg-gray-50 p-4 text-sm space-y-2">
-                  <h4 className="font-bold text-gray-900">Session Summary</h4>
-                  <div className="flex justify-between"><span className="text-gray-500">Service:</span><span className="font-bold">{serviceLabel}</span></div>
-                  <div className="flex justify-between"><span className="text-gray-500">Date & Time:</span><span className="font-bold">{dateLabel} at {formatTime(slotTime)}</span></div>
-                  <div className="flex justify-between"><span className="text-gray-500">Duration:</span><span className="font-bold">{duration >= 60 ? `${duration/60} hour` : `${duration} min`}</span></div>
+                <div className="border border-[var(--rule)] bg-[var(--tint)] p-4 text-sm space-y-2">
+                  <h4 className="font-bold text-[var(--ink)]">Session Summary</h4>
+                  <div className="flex justify-between"><span className="text-[var(--muted)]">Service:</span><span className="font-bold">{serviceLabel}</span></div>
+                  <div className="flex justify-between"><span className="text-[var(--muted)]">Date & Time:</span><span className="font-bold">{dateLabel} at {formatTime(slotTime)}</span></div>
+                  <div className="flex justify-between"><span className="text-[var(--muted)]">Duration:</span><span className="font-bold">{duration >= 60 ? `${duration/60} hour` : `${duration} min`}</span></div>
                 </div>
-                <div className="flex items-start gap-3 rounded-xl bg-[#EFF6FF] border border-[#93C5FD] p-4">
+                <div className="flex items-start gap-3 bg-[var(--tint)] border border-[var(--rule)] p-4">
                   <Video className="h-5 w-5 text-[#3B82F6] shrink-0 mt-0.5" />
-                  <div><p className="text-sm font-bold text-gray-900">Video Call Platform</p><p className="text-xs text-gray-500">The session will be conducted via Google Meet. A meeting link will be sent to your email before the scheduled time.</p></div>
+                  <div><p className="text-sm font-bold text-[var(--ink)]">Video Call Platform</p><p className="text-xs text-[var(--muted)]">The session will be conducted via Google Meet. A meeting link will be sent to your email before the scheduled time.</p></div>
                 </div>
               </div>
-              <div className="mt-6 flex items-center justify-between border-t border-gray-100 pt-4">
-                <button onClick={() => setStep(1)} className="flex items-center gap-2 rounded-xl border-2 border-black bg-white px-5 py-2.5 text-sm font-bold text-gray-900 shadow-[3px_3px_0px_0px_#1E1E1E]"><ArrowLeft className="h-4 w-4" /> Previous</button>
-                <button onClick={() => { if (canGoStep3) setStep(3); else toast.error("Please fill email and phone number"); }} className="flex items-center gap-2 rounded-xl border-2 border-black bg-[#06B6D4] px-6 py-2.5 text-sm font-extrabold text-white shadow-[3px_3px_0px_0px_#0E7490] transition hover:-translate-y-0.5">Continue <ArrowRight className="h-4 w-4" /></button>
+              <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--rule)] pt-4">
+                <button onClick={() => setStep(1)} className="flex items-center gap-2 border border-[var(--rule)] bg-[var(--surface)] px-5 py-2.5 text-sm font-bold text-[var(--ink)] "><ArrowLeft className="h-4 w-4" /> Previous</button>
+                <button onClick={() => { if (canGoStep3) setStep(3); else toast.error("Please fill email and phone number"); }} className="flex items-center gap-2 border border-[var(--rule)] bg-[var(--ink)] px-6 py-2.5 text-sm font-extrabold text-white transition ">Continue <ArrowRight className="h-4 w-4" /></button>
               </div>
             </div>
           )}
 
           {/* ── Step 3: Payment ── */}
           {step === 3 && (
-            <div className="mt-5 rounded-2xl border-2 border-black bg-white p-6 shadow-[3px_3px_0px_0px_#06B6D4]">
-              <h2 className="text-lg font-black text-gray-900 mb-5">Payment Details</h2>
+            <div className="mt-5 border border-[var(--rule)] bg-[var(--surface)] p-6 ">
+              <h2 className="text-lg font-black text-[var(--ink)] mb-5">Payment Details</h2>
               <div className="space-y-5">
                 {/* Price breakdown */}
-                <div className="rounded-xl bg-gray-50 border border-gray-200 p-4 text-sm space-y-3">
-                  <h4 className="font-bold text-gray-900">Price Breakdown</h4>
-                  <div className="flex justify-between"><span className="text-gray-600">{serviceLabel} ({duration >= 60 ? `${duration/60} hour` : `${duration} min`})</span><span className="font-bold">₹{price.toFixed(2)}</span></div>
-                  <div className="border-t border-gray-200 pt-2 flex justify-between"><span className="font-bold text-gray-900">Total Amount</span><span className="font-black text-[#22C55E]">₹{price.toFixed(2)}</span></div>
+                <div className="bg-[var(--tint)] border border-[var(--rule)] p-4 text-sm space-y-3">
+                  <h4 className="font-bold text-[var(--ink)]">Price Breakdown</h4>
+                  <div className="flex justify-between"><span className="text-[var(--muted)]">{serviceLabel} ({duration >= 60 ? `${duration/60} hour` : `${duration} min`})</span><span className="font-bold">₹{price.toFixed(2)}</span></div>
+                  <div className="border-t border-[var(--rule)] pt-2 flex justify-between"><span className="font-bold text-[var(--ink)]">Total Amount</span><span className="font-black text-[#214e34]">₹{price.toFixed(2)}</span></div>
                 </div>
                 {/* Confirmation */}
-                <div className="rounded-xl border border-gray-200 bg-gray-50 p-4 text-sm space-y-2">
-                  <h4 className="flex items-center gap-2 font-bold text-gray-900"><Calendar className="h-4 w-4" /> Session Confirmation</h4>
-                  <div className="flex justify-between"><span className="text-gray-500">Mentor:</span><span className="font-bold">{mentor.name}</span></div>
-                  <div className="flex justify-between"><span className="text-gray-500">Service:</span><span className="font-bold">{serviceLabel}</span></div>
-                  <div className="flex justify-between"><span className="text-gray-500">Date:</span><span className="font-bold">{dateLabel}</span></div>
-                  <div className="flex justify-between"><span className="text-gray-500">Time:</span><span className="font-bold">{formatTime(slotTime)}</span></div>
+                <div className="border border-[var(--rule)] bg-[var(--tint)] p-4 text-sm space-y-2">
+                  <h4 className="flex items-center gap-2 font-bold text-[var(--ink)]"><Calendar className="h-4 w-4" /> Session Confirmation</h4>
+                  <div className="flex justify-between"><span className="text-[var(--muted)]">Mentor:</span><span className="font-bold">{mentor.name}</span></div>
+                  <div className="flex justify-between"><span className="text-[var(--muted)]">Service:</span><span className="font-bold">{serviceLabel}</span></div>
+                  <div className="flex justify-between"><span className="text-[var(--muted)]">Date:</span><span className="font-bold">{dateLabel}</span></div>
+                  <div className="flex justify-between"><span className="text-[var(--muted)]">Time:</span><span className="font-bold">{formatTime(slotTime)}</span></div>
                 </div>
                 {/* Cancellation Policy */}
-                <div className="rounded-xl bg-[#FFF7ED] border border-[#FDBA74] p-4">
-                  <p className="text-xs text-gray-700"><span className="font-bold text-gray-900">Cancellation Policy:</span> Cancel more than 24 hours before the session for a 95% refund, or within 24 hours for a 75% refund. If the mentor cancels, you receive a full refund.</p>
+                <div className="bg-[var(--gold-tint)] border border-[var(--rule)] p-4">
+                  <p className="text-xs text-[var(--ink)]"><span className="font-bold text-[var(--ink)]">Cancellation Policy:</span> Read the <Link href="/refund-policy" className="font-bold underline" target="_blank" rel="noreferrer">refund policy</Link> for cancellation windows and refund amounts.</p>
                 </div>
                 {/* Terms */}
-                <label className="flex items-center gap-3 rounded-xl border border-gray-200 p-4 cursor-pointer">
-                  <input type="checkbox" checked={agreedTerms} onChange={(e) => setAgreedTerms(e.target.checked)} className="h-4 w-4 accent-[#8B5CF6]" />
-                  <span className="text-sm text-gray-600">I agree to the <span className="font-bold text-[#8B5CF6]">terms and conditions</span> and the <a href="/refund-policy" target="_blank" rel="noreferrer" className="font-bold text-[#8B5CF6]">cancellation policy</a></span>
+                <label className="flex items-center gap-3 border border-[var(--rule)] p-4 cursor-pointer">
+                  <input type="checkbox" checked={agreedTerms} onChange={(e) => setAgreedTerms(e.target.checked)} className="h-4 w-4 accent-[var(--accent)]" />
+                  <span className="text-sm text-[var(--muted)]">I agree to the <Link href="/terms-of-service" target="_blank" rel="noreferrer" className="font-bold text-[var(--accent)] underline">terms and conditions</Link> and the <a href="/refund-policy" target="_blank" rel="noreferrer" className="font-bold text-[var(--accent)]">cancellation policy</a></span>
                 </label>
               </div>
-              <div className="mt-6 flex items-center justify-between border-t border-gray-100 pt-4">
-                <button onClick={() => setStep(2)} className="flex items-center gap-2 rounded-xl border-2 border-black bg-white px-5 py-2.5 text-sm font-bold text-gray-900 shadow-[3px_3px_0px_0px_#1E1E1E]"><ArrowLeft className="h-4 w-4" /> Previous</button>
-                <button onClick={handlePay} disabled={maintenance || submitting || !agreedTerms} className="flex items-center gap-2 rounded-xl border-2 border-black bg-[#22C55E] px-6 py-2.5 text-sm font-extrabold text-white shadow-[3px_3px_0px_0px_#166534] transition hover:-translate-y-0.5 disabled:opacity-50">
+              <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--rule)] pt-4">
+                <button onClick={() => setStep(2)} className="flex items-center gap-2 border border-[var(--rule)] bg-[var(--surface)] px-5 py-2.5 text-sm font-bold text-[var(--ink)] "><ArrowLeft className="h-4 w-4" /> Previous</button>
+                <button onClick={handlePay} disabled={maintenance || submitting || !agreedTerms} className="flex items-center gap-2 border border-[var(--rule)] bg-[var(--ink)] px-6 py-2.5 text-sm font-extrabold text-white transition disabled:opacity-50">
                   Pay ₹{price.toFixed(2)}
                 </button>
               </div>

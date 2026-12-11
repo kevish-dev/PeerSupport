@@ -4,8 +4,11 @@ import { useState, useEffect, useCallback } from "react";
 import { v2Api, mentorServiceApi } from "../../../lib/api";
 import { toast } from "sonner";
 import {
-  Loader2, Plus, Trash2, X, ChevronLeft, ChevronRight, Copy, Repeat,
+  Loader2, Plus, Trash2, ChevronLeft, ChevronRight, Copy, Repeat,
 } from "lucide-react";
+
+import WorkspaceDialog from "../../shared/WorkspaceDialog";
+import styles from "../../shared/Workspace.module.css";
 
 /* ── helpers ────────────────────────────────────────────────────── */
 
@@ -94,6 +97,7 @@ export default function AvailabilityCalendar() {
   const [windows, setWindows] = useState([]);
   const [mentorServices, setMentorServices] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [selectedDate, setSelectedDate] = useState(null);
@@ -123,8 +127,9 @@ export default function AvailabilityCalendar() {
       ]);
       setWindows(availRes?.data?.windows || []);
       setMentorServices(svcRes?.data?.services || []);
+      setLoadFailed(false);
     } catch {
-      toast.error("Failed to load availability");
+      setLoadFailed(true);
     } finally {
       setLoading(false);
     }
@@ -440,79 +445,56 @@ export default function AvailabilityCalendar() {
 
   /* ── render ──────────────────────────────────────────────────── */
 
-  if (loading) {
-    return (
-      <div
-        className="rounded-[24px] border-[3px] border-gray-200 bg-white overflow-hidden animate-pulse"
-        style={{ boxShadow: "6px 6px 0 0 #E5E7EB" }}
-      >
-        <div className="flex items-center justify-between px-8 py-6 border-b-2 border-gray-200">
-          <div className="h-10 w-10 rounded-xl bg-gray-200"></div>
-          <div className="flex flex-col items-center gap-2">
-            <div className="h-7 w-48 bg-gray-200 rounded"></div>
-            <div className="h-3 w-40 bg-gray-200 rounded"></div>
-          </div>
-          <div className="h-10 w-10 rounded-xl bg-gray-200"></div>
-        </div>
-        <div className="grid grid-cols-7 border-b-[3px] border-gray-200">
-          {Array.from({ length: 7 }).map((_, i) => (
-            <div key={i} className="h-10 border-r border-gray-200 bg-gray-50"></div>
-          ))}
-        </div>
-        <div className="grid grid-cols-7">
-          {Array.from({ length: 35 }).map((_, i) => (
-            <div key={i} className="h-[96px] border-b border-r border-gray-200 flex flex-col p-2.5">
-              <div className="h-5 w-5 bg-gray-200 rounded-full"></div>
-            </div>
-          ))}
-        </div>
-      </div>
-    );
-  }
+  if (loading) return <p role="status">Loading your schedule…</p>;
+  if (loadFailed) return (
+    <div className={`${styles.panel} ${styles.panelPadding} ${styles.stack}`}>
+      <p role="alert">We couldn’t load your availability.</p>
+      <div><button type="button" className={styles.secondary} onClick={loadData}>Try again</button></div>
+    </div>
+  );
 
   const activeServices = mentorServices.filter((ms) => ms.isActive);
 
   return (
     <>
       {/* ── Calendar Card ── */}
-      <div
-        className="rounded-[24px] border-[3px] border-black bg-white overflow-hidden"
-        style={{ boxShadow: "6px 6px 0 0 #5061E4" }}
-      >
+      <div className={styles.panel}>
         {/* Month navigation */}
-        <div className="flex items-center justify-between px-8 py-6">
+        <div className={styles.calendarNav}>
           <button
             onClick={prevMonth}
-            className="flex items-center justify-center h-10 w-10 rounded-xl border-[3px] border-black bg-white hover:bg-gray-50 active:translate-x-0.5 active:translate-y-0.5 transition-all"
+            aria-label="Previous month"
+            className={styles.calendarArrow}
           >
             <ChevronLeft size={18} strokeWidth={3} />
           </button>
           <div className="text-center">
-            <h3 className="text-xl font-black text-black">{monthLabel}</h3>
-            <p className="text-xs font-medium text-gray-400 mt-0.5">
-              Click a date to set your availability
+            <h3 className="text-xl font-black text-[var(--ink)]">{monthLabel}</h3>
+            <p className="text-xs font-medium text-[var(--muted)] mt-0.5">
+              Select a date to add or edit hours
             </p>
             <button
               onClick={openWeekly}
-              className="mt-2 inline-flex items-center gap-1.5 rounded-lg border-2 border-black bg-white px-3 py-1.5 text-[11px] font-black text-[#5061E4] hover:bg-[#F8F8FF] active:translate-x-0.5 active:translate-y-0.5 transition-all"
+              className={`${styles.secondary} mt-2`}
             >
               <Repeat size={12} strokeWidth={3} /> Weekly Schedule
             </button>
           </div>
           <button
             onClick={nextMonth}
-            className="flex items-center justify-center h-10 w-10 rounded-xl border-[3px] border-black bg-white hover:bg-gray-50 active:translate-x-0.5 active:translate-y-0.5 transition-all"
+            aria-label="Next month"
+            className={styles.calendarArrow}
           >
             <ChevronRight size={18} strokeWidth={3} />
           </button>
         </div>
 
         {/* Day headers */}
-        <div className="grid grid-cols-7 border-t-[3px] border-black">
+        <div className="grid grid-cols-7 border-t border-[var(--rule)]">
           {["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"].map((d) => (
             <div
               key={d}
-              className="text-center text-[11px] font-black uppercase tracking-widest text-gray-400 py-3 border-b border-gray-100"
+              className="text-center text-[10px] font-bold text-[var(--muted)] py-3 border-b border-[var(--rule)]"
             >
               {d}
             </div>
@@ -526,7 +508,7 @@ export default function AvailabilityCalendar() {
               return (
                 <div
                   key={`pad-${idx}`}
-                  className="h-[96px] border-b border-r border-gray-200"
+                  className={`${styles.calendarCell} border-b border-r border-[var(--rule)]`}
                 />
               );
             }
@@ -543,6 +525,8 @@ export default function AvailabilityCalendar() {
               <button
                 key={dateStr}
                 onClick={() => openModal(date)}
+                aria-current={today ? "date" : undefined}
+                aria-label={`${formatDisplayDate(dateStr)}, ${slotCount} ${slotCount === 1 ? "slot" : "slots"}${recurring ? " from weekly schedule" : ""}`}
                 disabled={past}
                 draggable={draggable && !past}
                 onDragStart={(e) => draggable && handleDragStart(e, dateStr)}
@@ -550,15 +534,15 @@ export default function AvailabilityCalendar() {
                 onDragLeave={handleDragLeave}
                 onDragEnd={handleDragEnd}
                 onDrop={(e) => !past && handleDrop(e, dateStr)}
-                className={`relative h-[96px] flex flex-col items-start justify-start p-2.5 border-b border-r border-gray-200 transition-all group ${
+                className={`${styles.calendarCell} relative flex flex-col items-start justify-start px-1 py-1 sm:px-2 border-b border-r border-[var(--rule)] motion-safe:transition-colors group ${
                   past
                     ? "opacity-35 cursor-not-allowed"
-                    : "hover:bg-[#F0F9FF] cursor-pointer"
-                } ${hasSlots ? "bg-[#F0FDF9]" : ""} ${
-                  today ? "bg-[#FFF8ED]" : ""
+                    : "hover:bg-[var(--tint)] cursor-pointer"
+                } ${hasSlots ? "bg-[var(--tint)]" : ""} ${
+                  today ? "bg-[var(--gold-tint)]" : ""
                 } ${
                   dragOverDate === dateStr && dragSourceDate !== dateStr
-                    ? "bg-[#EDE9FE]! ring-2 ring-inset ring-[#5061E4]"
+                    ? "bg-[var(--tint)]! ring-2 ring-inset ring-[var(--accent)]"
                     : ""
                 } ${
                   dragSourceDate === dateStr ? "opacity-50 scale-95" : ""
@@ -568,12 +552,12 @@ export default function AvailabilityCalendar() {
                 <span
                   className={`text-sm font-bold ${
                     today
-                      ? "h-7 w-7 flex items-center justify-center rounded-full bg-[#F59E0B] text-white border-2 border-[#D97706]"
+                      ? "size-5 sm:size-7 flex items-center justify-center bg-[var(--soft)] text-[var(--ink)]"
                       : recurring
-                      ? "text-[#5061E4] font-black"
+                      ? "text-[var(--accent)] font-black"
                       : hasSlots
-                      ? "text-[#10B981] font-black"
-                      : "text-gray-600"
+                      ? "text-[#214e34] font-black"
+                      : "text-[var(--muted)]"
                   }`}
                 >
                   {date.getDate()}
@@ -584,36 +568,23 @@ export default function AvailabilityCalendar() {
                   <Repeat
                     size={11}
                     strokeWidth={3}
-                    className="absolute right-2 top-2.5 text-[#5061E4]"
+                    className="absolute right-1 top-1 hidden sm:block text-[var(--accent)]"
                   />
                 )}
 
-                {/* Slot indicators — bottom center */}
                 {hasSlots && (
-                  <div className="absolute bottom-2 left-1/2 -translate-x-1/2 flex items-center gap-0.5">
-                    {Array.from({ length: Math.min(slotCount, 3) }).map((_, i) => (
-                      <span
-                        key={i}
-                        className={`h-1.5 w-1.5 rounded-full ${
-                          recurring ? "bg-[#5061E4]" : "bg-[#10B981]"
-                        }`}
-                      />
-                    ))}
-                    <span
-                      className={`text-[10px] font-bold ml-0.5 ${
-                        recurring ? "text-[#5061E4]" : "text-[#10B981]"
-                      }`}
-                    >
-                      {slotCount} slot{slotCount > 1 ? "s" : ""}
-                    </span>
-                  </div>
+                  <span className={`absolute bottom-1 left-1/2 -translate-x-1/2 whitespace-nowrap text-[10px] font-bold ${
+                    recurring ? "text-[var(--accent)]" : "text-[#214e34]"
+                  }`}>
+                    {slotCount}<span className={styles.calendarCount}> {slotCount === 1 ? "slot" : "slots"}</span>
+                  </span>
                 )}
 
                 {/* Hover plus icon */}
                 {!past && !hasSlots && (
                   <Plus
                     size={14}
-                    className="absolute left-1/2 top-1/2 -translate-x-1/2 text-gray-300 opacity-0 group-hover:opacity-100 transition-opacity"
+                    className="absolute left-1/2 top-1/2 -translate-x-1/2 text-[var(--muted)] opacity-0 group-hover:opacity-100 transition-opacity"
                   />
                 )}
               </button>
@@ -622,65 +593,39 @@ export default function AvailabilityCalendar() {
         </div>
 
         {/* Legend */}
-        <div className="flex items-center gap-6 px-8 py-4 border-t border-gray-100">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-3 py-3 border-t border-[var(--rule)] sm:px-5">
           <div className="flex items-center gap-2">
-            <span className="h-3 w-3 rounded-full bg-[#F59E0B] border border-[#D97706]" />
-            <span className="text-xs font-semibold text-gray-500">Today</span>
+            <span className="h-3 w-3 rounded-full bg-[var(--soft)] border border-[var(--rule)]" />
+            <span className="text-xs font-semibold text-[var(--muted)]">Today</span>
           </div>
           <div className="flex items-center gap-2">
-            <span className="h-3 w-3 rounded-full bg-[#10B981]" />
-            <span className="text-xs font-semibold text-gray-500">Has availability</span>
+            <span className="h-3 w-3 rounded-full bg-[#28543a]" />
+            <span className="text-xs font-semibold text-[var(--muted)]">Has availability</span>
           </div>
           <div className="flex items-center gap-2">
-            <Repeat size={12} strokeWidth={3} className="text-[#5061E4]" />
-            <span className="text-xs font-semibold text-gray-500">From weekly schedule</span>
+            <Repeat size={12} strokeWidth={3} className="text-[var(--accent)]" />
+            <span className="text-xs font-semibold text-[var(--muted)]">From weekly schedule</span>
           </div>
-          <div className="flex items-center gap-2">
-            <Plus size={12} className="text-gray-400" />
-            <span className="text-xs font-semibold text-gray-500">Hover to add</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <Copy size={12} className="text-gray-400" />
-            <span className="text-xs font-semibold text-gray-500">Drag to copy</span>
+          <div className="hidden items-center gap-2 [@media(pointer:fine)]:flex">
+            <Copy size={12} className="text-[var(--muted)]" />
+            <span className="text-xs font-semibold text-[var(--muted)]">Drag to copy</span>
           </div>
         </div>
       </div>
 
       {/* ── Weekly Schedule Modal ── */}
       {weeklyOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div
-            className="absolute inset-0 bg-black/40 backdrop-blur-sm"
-            onClick={() => setWeeklyOpen(false)}
-          />
-
-          <div
-            className="relative w-full max-w-[600px] max-h-[90vh] rounded-[24px] border-[3px] border-black bg-white flex flex-col overflow-hidden"
-            style={{ boxShadow: "6px 6px 0 0 #5061E4" }}
-          >
-            <div className="flex items-start justify-between px-7 pt-6 pb-4">
-              <div>
-                <h3 className="text-xl font-black text-black">Weekly Schedule</h3>
-                <p className="text-sm font-medium text-gray-500 mt-0.5">
-                  Repeats every week. A date you set individually overrides this.
-                </p>
-              </div>
-              <button
-                onClick={() => setWeeklyOpen(false)}
-                className="flex items-center justify-center h-9 w-9 rounded-full border-2 border-gray-200 hover:border-black transition-all"
-              >
-                <X size={16} />
-              </button>
-            </div>
-
-            <div className="flex-1 overflow-y-auto px-7 pb-4">
+        <WorkspaceDialog title="Weekly schedule"
+          description="These hours repeat each week. Hours for an individual date take priority."
+          busy={savingWeekly} onClose={() => setWeeklyOpen(false)}>
+            <div className={`${styles.dialogBody} min-h-0 flex-1 overflow-y-auto`}>
               {weeklyWindows.length === 0 && (
-                <div className="rounded-2xl border-2 border-dashed border-gray-200 py-10 text-center">
-                  <Repeat size={22} className="mx-auto text-gray-300" />
-                  <p className="mt-2 text-sm font-bold text-gray-900">
+                <div className="border border-dashed border-[var(--rule)] py-10 text-center">
+                  <Repeat size={22} className="mx-auto text-[var(--muted)]" />
+                  <p className="mt-2 text-sm font-bold text-[var(--ink)]">
                     No weekly schedule yet
                   </p>
-                  <p className="mt-1 text-xs font-medium text-gray-500">
+                  <p className="mt-1 text-xs font-medium text-[var(--muted)]">
                     Add recurring hours so mentees can book without you setting each date.
                   </p>
                 </div>
@@ -688,21 +633,22 @@ export default function AvailabilityCalendar() {
 
               <div className="space-y-5">
                 {weeklyWindows.map((w, idx) => (
-                  <div key={idx} className="rounded-2xl border-2 border-gray-200 p-5">
+                  <div key={idx} className="border border-[var(--rule)] p-5">
                     <div className="flex items-center justify-between mb-4">
-                      <span className="text-xs font-black uppercase tracking-widest text-gray-400">
+                      <span className="text-xs font-black uppercase tracking-widest text-[var(--muted)]">
                         Recurring Slot {idx + 1}
                       </span>
                       <button
                         onClick={() => removeWeeklyWindow(idx)}
-                        className="text-gray-300 hover:text-red-500 transition-colors"
+                        aria-label={`Remove recurring slot ${idx + 1}`}
+                        className="text-[var(--muted)] hover:text-red-500 transition-colors"
                       >
                         <Trash2 size={16} />
                       </button>
                     </div>
 
                     <div className="mb-4">
-                      <label className="text-[10px] font-black uppercase tracking-wider text-gray-400 mb-1.5 block">
+                      <label className="text-[10px] font-black uppercase tracking-wider text-[var(--muted)] mb-1.5 block">
                         Day
                       </label>
                       <div className="flex flex-wrap gap-1.5">
@@ -711,10 +657,11 @@ export default function AvailabilityCalendar() {
                             key={d.value}
                             type="button"
                             onClick={() => updateWeeklyWindow(idx, "dayOfWeek", d.value)}
-                            className={`rounded-lg border-2 px-3 py-1.5 text-[11px] font-black transition-all ${
+                            aria-pressed={w.dayOfWeek === d.value}
+                            className={`border px-3 py-1.5 text-[11px] font-black motion-safe:transition-colors ${
                               w.dayOfWeek === d.value
-                                ? "border-[#5061E4] bg-[#5061E4] text-white"
-                                : "border-gray-200 bg-white text-gray-500 hover:border-gray-400"
+                                ? "border-[var(--accent)] bg-[var(--ink)] text-white"
+                                : "border-[var(--rule)] bg-[var(--surface)] text-[var(--muted)] hover:border-[var(--rule)]"
                             }`}
                           >
                             {d.short}
@@ -724,29 +671,31 @@ export default function AvailabilityCalendar() {
                     </div>
 
                     <div className="flex items-center gap-3 mb-4">
-                      <div className="flex-1">
-                        <label className="text-[10px] font-black uppercase tracking-wider text-gray-400 mb-1.5 block">
+                      <div className="min-w-0 flex-1">
+                        <label className="text-[10px] font-black uppercase tracking-wider text-[var(--muted)] mb-1.5 block">
                           From
                         </label>
                         <select
                           value={w.startTime}
+                          aria-label={`Recurring slot ${idx + 1} start time`}
                           onChange={(e) => updateWeeklyWindow(idx, "startTime", e.target.value)}
-                          className="w-full rounded-xl border-[2.5px] border-black px-3 py-2.5 text-sm font-bold bg-white focus:outline-none focus:ring-4 focus:ring-[#5061E4]/10 appearance-none cursor-pointer"
+                          className="w-full border border-[var(--rule)] px-3 py-2.5 text-sm font-bold bg-[var(--surface)] focus:ring-4 focus:ring-[var(--accent)]/10 cursor-pointer"
                         >
                           {TIME_OPTIONS.map((o) => (
                             <option key={o.value} value={o.value}>{o.label}</option>
                           ))}
                         </select>
                       </div>
-                      <span className="text-gray-300 mt-5 font-bold">→</span>
-                      <div className="flex-1">
-                        <label className="text-[10px] font-black uppercase tracking-wider text-gray-400 mb-1.5 block">
+                      <span className="text-[var(--muted)] mt-5 font-bold">→</span>
+                      <div className="min-w-0 flex-1">
+                        <label className="text-[10px] font-black uppercase tracking-wider text-[var(--muted)] mb-1.5 block">
                           To
                         </label>
                         <select
                           value={w.endTime}
+                          aria-label={`Recurring slot ${idx + 1} end time`}
                           onChange={(e) => updateWeeklyWindow(idx, "endTime", e.target.value)}
-                          className="w-full rounded-xl border-[2.5px] border-black px-3 py-2.5 text-sm font-bold bg-white focus:outline-none focus:ring-4 focus:ring-[#5061E4]/10 appearance-none cursor-pointer"
+                          className="w-full border border-[var(--rule)] px-3 py-2.5 text-sm font-bold bg-[var(--surface)] focus:ring-4 focus:ring-[var(--accent)]/10 cursor-pointer"
                         >
                           {TIME_OPTIONS.map((o) => (
                             <option key={o.value} value={o.value}>{o.label}</option>
@@ -756,7 +705,7 @@ export default function AvailabilityCalendar() {
                     </div>
 
                     <div>
-                      <label className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-2 block">
+                      <label className="text-[10px] font-black uppercase tracking-widest text-[var(--muted)] mb-2 block">
                         Services Offered During This Time
                       </label>
                       <div className="flex flex-wrap gap-2">
@@ -767,10 +716,11 @@ export default function AvailabilityCalendar() {
                               key={ms.id}
                               type="button"
                               onClick={() => toggleWeeklyService(idx, ms.id)}
-                              className={`flex items-center gap-1.5 rounded-full border-2 px-3.5 py-1.5 text-xs font-bold transition-all ${
+                              aria-pressed={isSelected}
+                              className={`flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-bold motion-safe:transition-colors ${
                                 isSelected
-                                  ? "border-[#10B981] bg-[#10B981] text-white shadow-sm"
-                                  : "border-gray-200 bg-white text-gray-500 hover:border-gray-400"
+                                  ? "border-[#10B981] bg-[#28543a] text-white "
+                                  : "border-[var(--rule)] bg-[var(--surface)] text-[var(--muted)] hover:border-[var(--rule)]"
                               }`}
                             >
                               {ms.title || ms.serviceName}
@@ -791,66 +741,58 @@ export default function AvailabilityCalendar() {
 
               <button
                 onClick={addWeeklyWindow}
-                className="mt-4 w-full flex items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-gray-300 py-3.5 text-sm font-bold text-[#5061E4] hover:border-[#5061E4] hover:bg-[#F8F8FF] transition-all"
+                className="mt-4 w-full flex items-center justify-center gap-2 border border-dashed border-[var(--rule)] py-3.5 text-sm font-bold text-[var(--accent)] hover:border-[var(--accent)] hover:bg-[var(--tint)] motion-safe:transition-colors"
               >
                 <Plus size={16} strokeWidth={2.5} /> Add Recurring Slot
               </button>
             </div>
 
-            <div className="flex items-center gap-3 px-7 py-5 border-t-2 border-gray-100">
-              <div className="flex items-center gap-3 ml-auto">
+            <div className={styles.dialogActions}>
+              <div className={styles.actions}>
                 <button
                   onClick={() => setWeeklyOpen(false)}
                   disabled={savingWeekly}
-                  className="rounded-xl border-[3px] border-black bg-white px-6 py-2.5 text-sm font-black hover:bg-gray-50 disabled:opacity-50 transition-all"
+                  className="border border-[var(--rule)] bg-[var(--surface)] px-6 py-2.5 text-sm font-black hover:bg-[var(--tint)] disabled:opacity-50 motion-safe:transition-colors"
                 >
                   Cancel
                 </button>
                 <button
                   onClick={handleSaveWeekly}
                   disabled={savingWeekly}
-                  className="flex items-center gap-2 rounded-xl border-[3px] border-black bg-[#5061E4] px-6 py-2.5 text-sm font-black text-white shadow-[3px_3px_0_0_#000] hover:opacity-90 active:translate-x-0.5 active:translate-y-0.5 active:shadow-none disabled:opacity-50 transition-all"
+                  className="flex items-center gap-2 border border-[var(--rule)] bg-[var(--ink)] px-6 py-2.5 text-sm font-black text-white hover:opacity-90 disabled:opacity-50 motion-safe:transition-colors"
                 >
                   {savingWeekly && <Loader2 size={14} className="animate-spin" />}
                   Save Weekly Schedule
                 </button>
               </div>
             </div>
-          </div>
-        </div>
+        </WorkspaceDialog>
       )}
 
       {/* ── Copy Confirmation Modal ── */}
       {copyModal.open && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setCopyModal({ open: false, from: null, to: null })} />
-          <div
-            className="relative w-full max-w-md rounded-[24px] border-[3px] border-black bg-white p-7 text-center"
-            style={{ boxShadow: "6px 6px 0 0 #5061E4" }}
-          >
-            <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border-[3px] border-black bg-[#EDE9FE]">
-              <Copy size={24} className="text-[#5061E4]" />
-            </div>
-            <h3 className="text-lg font-black text-black mb-1">Copy Availability?</h3>
-            <p className="text-sm text-gray-500 font-medium mb-1">
+        <WorkspaceDialog title="Copy availability" busy={copying}
+          onClose={() => setCopyModal({ open: false, from: null, to: null })}>
+          <div className={styles.dialogBody}>
+            <p className="text-sm text-[var(--muted)] font-medium mb-1">
               Copy all time slots from
             </p>
-            <p className="text-sm font-bold text-[#5061E4] mb-1">
+            <p className="text-sm font-bold text-[var(--accent)] mb-1">
               {formatDisplayDate(copyModal.from)}
             </p>
-            <p className="text-sm text-gray-500 font-medium mb-1">to</p>
-            <p className="text-sm font-bold text-[#5061E4] mb-5">
+            <p className="text-sm text-[var(--muted)] font-medium mb-1">to</p>
+            <p className="text-sm font-bold text-[var(--accent)] mb-5">
               {formatDisplayDate(copyModal.to)}
             </p>
             {/* Preview of what will be copied */}
-            <div className="rounded-xl border-2 border-gray-200 bg-[#FAFAFA] p-3 mb-5 text-left">
+            <div className="border border-[var(--rule)] bg-[var(--surface)] p-3 mb-5 text-left">
               {windows.filter((w) => w.specificDate === copyModal.from).map((w, i) => (
-                <div key={i} className="flex items-center gap-2 text-xs font-bold text-gray-600 py-1">
-                  <span className="h-1.5 w-1.5 rounded-full bg-[#10B981]" />
+                <div key={i} className="flex items-center gap-2 text-xs font-bold text-[var(--muted)] py-1">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#28543a]" />
                   {TIME_OPTIONS.find((o) => o.value === w.startTime)?.label || w.startTime}
                   {" → "}
                   {TIME_OPTIONS.find((o) => o.value === w.endTime)?.label || w.endTime}
-                  <span className="text-gray-400 ml-auto">
+                  <span className="text-[var(--muted)] ml-auto">
                     {w.services?.length || 0} service{(w.services?.length || 0) !== 1 ? "s" : ""}
                   </span>
                 </div>
@@ -860,68 +802,45 @@ export default function AvailabilityCalendar() {
               <button
                 onClick={() => setCopyModal({ open: false, from: null, to: null })}
                 disabled={copying}
-                className="flex-1 rounded-xl border-[3px] border-black bg-white py-2.5 text-sm font-black hover:bg-gray-50 disabled:opacity-50 transition-all"
+                className="flex-1 border border-[var(--rule)] bg-[var(--surface)] py-2.5 text-sm font-black hover:bg-[var(--tint)] disabled:opacity-50 motion-safe:transition-colors"
               >
                 Cancel
               </button>
               <button
                 onClick={handleCopyConfirm}
                 disabled={copying}
-                className="flex-1 flex items-center justify-center gap-2 rounded-xl border-[3px] border-black bg-[#5061E4] py-2.5 text-sm font-black text-white shadow-[3px_3px_0_0_#000] hover:opacity-90 active:translate-x-0.5 active:translate-y-0.5 active:shadow-none disabled:opacity-50 transition-all"
+                className="flex-1 flex items-center justify-center gap-2 border border-[var(--rule)] bg-[var(--ink)] py-2.5 text-sm font-black text-white hover:opacity-90 disabled:opacity-50 motion-safe:transition-colors"
               >
                 {copying && <Loader2 size={14} className="animate-spin" />}
                 Copy Slots
               </button>
             </div>
           </div>
-        </div>
+        </WorkspaceDialog>
       )}
 
       {/* ── Set Availability Modal ── */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div
-            className="absolute inset-0 bg-black/40 backdrop-blur-sm"
-            onClick={() => setModalOpen(false)}
-          />
-
-          <div
-            className="relative w-full max-w-[560px] max-h-[90vh] rounded-[24px] border-[3px] border-black bg-white flex flex-col overflow-hidden"
-            style={{ boxShadow: "6px 6px 0 0 #5061E4" }}
-          >
-            {/* Modal header */}
-            <div className="flex items-start justify-between px-7 pt-6 pb-4">
-              <div>
-                <h3 className="text-xl font-black text-black">Set Availability</h3>
-                <p className="text-sm font-bold text-[#5061E4] mt-0.5">
-                  {formatDisplayDate(selectedDate)}
-                </p>
-              </div>
-              <button
-                onClick={() => setModalOpen(false)}
-                className="flex items-center justify-center h-9 w-9 rounded-full border-2 border-gray-200 hover:border-black transition-all"
-              >
-                <X size={16} />
-              </button>
-            </div>
-
+        <WorkspaceDialog title="Set availability" description={formatDisplayDate(selectedDate)}
+          busy={saving} onClose={() => setModalOpen(false)}>
             {/* Modal body — scrollable */}
-            <div className="flex-1 overflow-y-auto px-7 pb-4">
+            <div className={`${styles.dialogBody} min-h-0 flex-1 overflow-y-auto`}>
               <div className="space-y-5">
                 {formWindows.map((fw, idx) => (
                   <div
                     key={idx}
-                    className="rounded-2xl border-2 border-gray-200 p-5"
+                    className="border border-[var(--rule)] p-5"
                   >
                     {/* Time frame header */}
                     <div className="flex items-center justify-between mb-4">
-                      <span className="text-xs font-black uppercase tracking-widest text-gray-400">
+                      <span className="text-xs font-black uppercase tracking-widest text-[var(--muted)]">
                         Time Frame {idx + 1}
                       </span>
                       {formWindows.length > 1 && (
                         <button
                           onClick={() => removeTimeFrame(idx)}
-                          className="text-gray-300 hover:text-red-500 transition-colors"
+                          aria-label={`Remove slot ${idx + 1}`}
+                          className="text-[var(--muted)] hover:text-red-500 transition-colors"
                         >
                           <Trash2 size={16} />
                         </button>
@@ -930,16 +849,17 @@ export default function AvailabilityCalendar() {
 
                     {/* FROM / TO selects */}
                     <div className="flex items-center gap-3 mb-4">
-                      <div className="flex-1">
-                        <label className="text-[10px] font-black uppercase tracking-wider text-gray-400 mb-1.5 block">
+                      <div className="min-w-0 flex-1">
+                        <label className="text-[10px] font-black uppercase tracking-wider text-[var(--muted)] mb-1.5 block">
                           From
                         </label>
                         <select
                           value={fw.startTime}
+                          aria-label={`Slot ${idx + 1} start time`}
                           onChange={(e) =>
                             updateTimeFrame(idx, "startTime", e.target.value)
                           }
-                          className="w-full rounded-xl border-[2.5px] border-black px-3 py-2.5 text-sm font-bold bg-white focus:outline-none focus:ring-4 focus:ring-[#5061E4]/10 appearance-none cursor-pointer"
+                          className="w-full border border-[var(--rule)] px-3 py-2.5 text-sm font-bold bg-[var(--surface)] focus:ring-4 focus:ring-[var(--accent)]/10 cursor-pointer"
                         >
                           {TIME_OPTIONS.map((o) => (
                             <option key={o.value} value={o.value}>
@@ -948,17 +868,18 @@ export default function AvailabilityCalendar() {
                           ))}
                         </select>
                       </div>
-                      <span className="text-gray-300 mt-5 font-bold">→</span>
-                      <div className="flex-1">
-                        <label className="text-[10px] font-black uppercase tracking-wider text-gray-400 mb-1.5 block">
+                      <span className="text-[var(--muted)] mt-5 font-bold">→</span>
+                      <div className="min-w-0 flex-1">
+                        <label className="text-[10px] font-black uppercase tracking-wider text-[var(--muted)] mb-1.5 block">
                           To
                         </label>
                         <select
                           value={fw.endTime}
+                          aria-label={`Slot ${idx + 1} end time`}
                           onChange={(e) =>
                             updateTimeFrame(idx, "endTime", e.target.value)
                           }
-                          className="w-full rounded-xl border-[2.5px] border-black px-3 py-2.5 text-sm font-bold bg-white focus:outline-none focus:ring-4 focus:ring-[#5061E4]/10 appearance-none cursor-pointer"
+                          className="w-full border border-[var(--rule)] px-3 py-2.5 text-sm font-bold bg-[var(--surface)] focus:ring-4 focus:ring-[var(--accent)]/10 cursor-pointer"
                         >
                           {TIME_OPTIONS.map((o) => (
                             <option key={o.value} value={o.value}>
@@ -971,7 +892,7 @@ export default function AvailabilityCalendar() {
 
                     {/* Services chips */}
                     <div>
-                      <label className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-2 block">
+                      <label className="text-[10px] font-black uppercase tracking-widest text-[var(--muted)] mb-2 block">
                         Services Offered During This Time
                       </label>
                       <div className="flex flex-wrap gap-2">
@@ -982,10 +903,11 @@ export default function AvailabilityCalendar() {
                               key={ms.id}
                               type="button"
                               onClick={() => toggleService(idx, ms.id)}
-                              className={`flex items-center gap-1.5 rounded-full border-2 px-3.5 py-1.5 text-xs font-bold transition-all ${
+                              aria-pressed={isSelected}
+                              className={`flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-bold motion-safe:transition-colors ${
                                 isSelected
-                                  ? "border-[#10B981] bg-[#10B981] text-white shadow-sm"
-                                  : "border-gray-200 bg-white text-gray-500 hover:border-gray-400"
+                                  ? "border-[#10B981] bg-[#28543a] text-white "
+                                  : "border-[var(--rule)] bg-[var(--surface)] text-[var(--muted)] hover:border-[var(--rule)]"
                               }`}
                             >
                               {isSelected && (
@@ -1018,45 +940,44 @@ export default function AvailabilityCalendar() {
               {/* Add another time frame */}
               <button
                 onClick={addTimeFrame}
-                className="mt-4 w-full flex items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-gray-300 py-3.5 text-sm font-bold text-[#5061E4] hover:border-[#5061E4] hover:bg-[#F8F8FF] transition-all"
+                className="mt-4 w-full flex items-center justify-center gap-2 border border-dashed border-[var(--rule)] py-3.5 text-sm font-bold text-[var(--accent)] hover:border-[var(--accent)] hover:bg-[var(--tint)] motion-safe:transition-colors"
               >
                 <Plus size={16} strokeWidth={2.5} /> Add Another Time Frame
               </button>
             </div>
 
             {/* Modal footer */}
-            <div className="flex items-center gap-3 px-7 py-5 border-t-2 border-gray-100">
+            <div className={styles.dialogActions}>
               {/* Remove day button (only if existing availability) */}
               {windows.some((w) => w.specificDate === selectedDate) && (
                 <button
                   onClick={handleRemoveDay}
                   disabled={saving}
-                  className="flex items-center gap-2 rounded-xl border-2 border-red-200 px-4 py-2.5 text-sm font-bold text-red-500 hover:bg-red-50 disabled:opacity-50 transition-all mr-auto"
+                  className="flex items-center gap-2 border border-red-200 px-4 py-2.5 text-sm font-bold text-red-500 hover:bg-red-50 disabled:opacity-50 motion-safe:transition-colors mr-auto"
                 >
                   <Trash2 size={14} /> Remove
                 </button>
               )}
 
-              <div className="flex items-center gap-3 ml-auto">
+              <div className={styles.actions}>
                 <button
                   onClick={() => setModalOpen(false)}
                   disabled={saving}
-                  className="rounded-xl border-[3px] border-black bg-white px-6 py-2.5 text-sm font-black hover:bg-gray-50 disabled:opacity-50 transition-all"
+                  className="border border-[var(--rule)] bg-[var(--surface)] px-6 py-2.5 text-sm font-black hover:bg-[var(--tint)] disabled:opacity-50 motion-safe:transition-colors"
                 >
                   Cancel
                 </button>
                 <button
                   onClick={handleSave}
                   disabled={saving}
-                  className="flex items-center gap-2 rounded-xl border-[3px] border-black bg-[#5061E4] px-6 py-2.5 text-sm font-black text-white shadow-[3px_3px_0_0_#000] hover:opacity-90 active:translate-x-0.5 active:translate-y-0.5 active:shadow-none disabled:opacity-50 transition-all"
+                  className="flex items-center gap-2 border border-[var(--rule)] bg-[var(--ink)] px-6 py-2.5 text-sm font-black text-white hover:opacity-90 disabled:opacity-50 motion-safe:transition-colors"
                 >
                   {saving && <Loader2 size={14} className="animate-spin" />}
                   Save Availability
                 </button>
               </div>
             </div>
-          </div>
-        </div>
+        </WorkspaceDialog>
       )}
     </>
   );

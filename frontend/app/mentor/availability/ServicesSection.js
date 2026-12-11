@@ -1,9 +1,12 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { Plus, Edit2, Clock, Timer, X, Loader2, Trash2, IndianRupee } from "lucide-react";
+import { Plus, Edit2, Clock, Timer } from "lucide-react";
 import { mentorServiceApi } from "../../../lib/api";
 import { toast } from "sonner";
+import WorkspaceDialog from "../../../components/shared/WorkspaceDialog";
+import { OnboardingField as Field } from "../../../components/onboarding/OnboardingFlow";
+import styles from "../../../components/shared/Workspace.module.css";
 
 const DURATION_OPTIONS = [
   { value: 15, label: "15 min" },
@@ -30,6 +33,7 @@ const EMPTY_FORM = {
 export default function ServicesSection() {
   const [services, setServices] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [showModal, setShowModal] = useState(false);
   const [editingService, setEditingService] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
@@ -40,8 +44,9 @@ export default function ServicesSection() {
     try {
       const res = await mentorServiceApi.getMine();
       setServices(res.data?.services || []);
+      setLoadFailed(false);
     } catch {
-      toast.error("Failed to load services");
+      setLoadFailed(true);
     } finally {
       setLoading(false);
     }
@@ -75,7 +80,9 @@ export default function ServicesSection() {
     setForm(EMPTY_FORM);
   };
 
-  const handleSave = async () => {
+  const handleSave = async (event) => {
+    event.preventDefault();
+    if (saving) return;
     if (!form.title.trim()) return toast.error("Title is required");
     const price = Number(form.price);
     if (!price || price < 50 || price > 2000) return toast.error("Price must be ₹50 – ₹2000");
@@ -118,272 +125,89 @@ export default function ServicesSection() {
     }
   };
 
-  const formatPrice = (p) =>
-    new Intl.NumberFormat("en-IN").format(p);
+  const field = (name, parse = (value) => value) => ({
+    value: form[name],
+    onChange: (event) => {
+      const value = parse(event.target.value);
+      setForm((current) => ({ ...current, [name]: value }));
+    },
+  });
 
-  if (loading) {
-    return (
-      <>
-        {/* Header row skeleton */}
-        <div className="flex items-center justify-between mb-6">
-          <div />
-          <div className="h-11 w-40 rounded-xl bg-gray-200 animate-pulse border-[3px] border-gray-200"></div>
-        </div>
-        {/* Service cards grid skeleton */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <div key={i} className="rounded-[20px] border-[2.5px] border-gray-200 bg-white p-6 flex flex-col gap-3 animate-pulse">
-              <div className="flex items-start justify-between">
-                <div className="h-6 w-48 bg-gray-200 rounded"></div>
-                <div className="h-9 w-9 bg-gray-200 rounded-lg"></div>
-              </div>
-              <div className="h-4 w-3/4 bg-gray-200 rounded mt-1"></div>
-              <div className="flex items-baseline gap-2 mt-2">
-                <div className="h-8 w-24 bg-gray-200 rounded"></div>
-              </div>
-              <div className="flex flex-col gap-2 mt-2">
-                <div className="h-10 w-full bg-gray-200 rounded-xl"></div>
-                <div className="h-10 w-full bg-gray-200 rounded-xl"></div>
-              </div>
-              <div className="flex items-center justify-between pt-2 mt-4 border-t border-gray-100">
-                <div className="h-4 w-16 bg-gray-200 rounded"></div>
-                <div className="h-7 w-12 bg-gray-200 rounded-full"></div>
-              </div>
-            </div>
-          ))}
-        </div>
-      </>
-    );
-  }
+  if (loading) return <p role="status">Loading your services…</p>;
+  if (loadFailed) return (
+    <div className={`${styles.panel} ${styles.panelPadding} ${styles.stack}`}>
+      <p role="alert">We couldn’t load your services.</p>
+      <div><button type="button" className={styles.secondary} onClick={loadServices}>Try again</button></div>
+    </div>
+  );
 
   return (
-    <>
-      {/* Header row */}
-      <div className="flex items-center justify-between mb-6">
-        <div />
-        <button
-          onClick={openCreate}
-          className="flex items-center gap-2 rounded-xl border-[3px] border-black bg-[#5061E4] px-5 py-2.5 text-sm font-black text-white shadow-[3px_3px_0_0_#000] hover:opacity-90 active:translate-x-0.5 active:translate-y-0.5 active:shadow-none transition-all"
-        >
-          <Plus size={16} strokeWidth={3} /> Add a Service
-        </button>
+    <section aria-labelledby="mentor-services-heading">
+      <div className={styles.serviceHeader}>
+        <h2 className={styles.sectionTitle} id="mentor-services-heading">Bookable services</h2>
+        <button type="button" className={styles.primary} onClick={openCreate}><Plus size={17} aria-hidden="true" /> Add a service</button>
       </div>
 
-      {/* Empty state */}
-      {services.length === 0 && (
-        <div className="rounded-[20px] border-[3px] border-dashed border-gray-300 bg-white p-16 text-center">
-          <IndianRupee size={40} className="mx-auto mb-3 text-gray-300" />
-          <p className="font-bold text-gray-400">No services yet</p>
-          <p className="text-sm text-gray-400 mt-1">Click &quot;Add a Service&quot; to create your first offering.</p>
+      {!services.length && (
+        <div className={`${styles.panel} ${styles.panelPadding} ${styles.stack}`}>
+          <strong>No services yet</strong>
+          <p className={styles.muted}>Create a service before adding it to your booking hours.</p>
         </div>
       )}
 
-      {/* Service cards grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {services.map((svc) => (
-          <div
-            key={svc.id}
-            className="rounded-[20px] border-[2.5px] border-[#C4B5FD] bg-white p-6 flex flex-col gap-3 transition-all hover:shadow-lg"
-          >
-            {/* Title row */}
-            <div className="flex items-start justify-between">
-              <h3 className="text-lg font-black text-black leading-tight pr-2">
-                {svc.title}
-              </h3>
-              <button
-                onClick={() => openEdit(svc)}
-                className="shrink-0 flex items-center justify-center h-9 w-9 rounded-lg border-[2px] border-gray-200 bg-white text-gray-500 hover:border-black hover:text-black transition-all"
-              >
-                <Edit2 size={15} />
+      <div className={styles.serviceGrid}>
+        {services.map((service) => (
+          <article key={service.id} className={`${styles.panel} ${styles.panelPadding} ${styles.stack} ${styles.serviceCard}`}>
+            <h3 className={styles.sectionTitle}>{service.title}</h3>
+            <p className={styles.muted}>{service.description || "No description added."}</p>
+            <div className={styles.serviceMeta}>
+              <strong>₹{new Intl.NumberFormat("en-IN").format(service.price)}</strong>
+              <span className="inline-flex items-center gap-1"><Clock size={15} aria-hidden="true" /> {service.durationMinutes} min</span>
+              {service.bufferMinutes > 0 && (
+                <span className="inline-flex items-center gap-1"><Timer size={15} aria-hidden="true" /> {service.bufferMinutes} min buffer</span>
+              )}
+            </div>
+            <div className={styles.serviceFooter}>
+              <button type="button" role="switch" aria-checked={service.isActive}
+                aria-label={`Bookings for ${service.title}`}
+                disabled={togglingId !== null}
+                onClick={() => handleToggle(service)}
+                className={service.isActive ? styles.primary : styles.secondary}>
+                {service.isActive ? "Active" : "Inactive"}
+              </button>
+              <button type="button" onClick={() => openEdit(service)} className={styles.secondary} aria-label={`Edit ${service.title}`}>
+                <Edit2 size={15} aria-hidden="true" /> Edit
               </button>
             </div>
-
-            {/* Description */}
-            {svc.description && (
-              <p className="text-sm text-gray-500 leading-relaxed -mt-1">
-                {svc.description}
-              </p>
-            )}
-
-            {/* Price */}
-            <div className="flex items-baseline gap-2 mt-1">
-              <span className="text-sm font-bold text-gray-400">₹</span>
-              <span className="text-2xl font-black text-black">
-                ₹{formatPrice(svc.price)}
-              </span>
-            </div>
-
-            {/* Duration & Buffer pills */}
-            <div className="flex flex-col gap-2 mt-1">
-              <div className="flex items-center justify-between rounded-xl bg-[#F9FAFB] border border-gray-100 px-4 py-2.5">
-                <span className="text-sm font-semibold text-gray-500 flex items-center gap-2">
-                  <Clock size={14} /> Duration:
-                </span>
-                <span className="text-sm font-bold text-black">
-                  {svc.durationMinutes} min
-                </span>
-              </div>
-              <div className="flex items-center justify-between rounded-xl bg-[#F9FAFB] border border-gray-100 px-4 py-2.5">
-                <span className="text-sm font-semibold text-gray-500 flex items-center gap-2">
-                  <Timer size={14} /> Buffer Time:
-                </span>
-                <span className="text-sm font-bold text-black">
-                  {svc.bufferMinutes > 0 ? `${svc.bufferMinutes} min` : "None"}
-                </span>
-              </div>
-            </div>
-
-            {/* Active toggle */}
-            <div className="flex items-center justify-between pt-2 mt-auto border-t border-gray-100">
-              <span className={`text-sm font-bold ${svc.isActive ? "text-emerald-600" : "text-gray-400"}`}>
-                {svc.isActive ? "Active" : "Inactive"}
-              </span>
-              <button
-                onClick={() => handleToggle(svc)}
-                disabled={togglingId === svc.id}
-                className={`relative inline-flex h-7 w-12 items-center rounded-full border-[2px] transition-all duration-200 ${
-                  svc.isActive
-                    ? "bg-emerald-500 border-emerald-600"
-                    : "bg-gray-200 border-gray-300"
-                } ${togglingId === svc.id ? "opacity-50" : "cursor-pointer"}`}
-              >
-                <span
-                  className={`inline-block h-5 w-5 rounded-full bg-white shadow-sm transform transition-transform duration-200 ${
-                    svc.isActive ? "translate-x-[22px]" : "translate-x-[3px]"
-                  }`}
-                />
-              </button>
-            </div>
-          </div>
+          </article>
         ))}
       </div>
 
-      {/* ── Create / Edit Modal ── */}
       {showModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          {/* Overlay */}
-          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={closeModal} />
-
-          {/* Modal card */}
-          <div
-            className="relative w-full max-w-lg rounded-[24px] border-[3px] border-black bg-white overflow-hidden"
-            style={{ boxShadow: "6px 6px 0 0 #5061E4" }}
-          >
-            {/* Modal header */}
-            <div className="flex items-center justify-between px-7 py-5 border-b-[3px] border-black">
-              <h3 className="text-lg font-black text-black">
-                {editingService ? "Edit Service" : "Add New Service"}
-              </h3>
-              <button
-                onClick={closeModal}
-                className="flex items-center justify-center h-8 w-8 rounded-lg border-[2px] border-gray-200 hover:border-black transition-all"
-              >
-                <X size={16} />
+        <WorkspaceDialog title={editingService ? "Edit service" : "Add a service"} onClose={closeModal} busy={saving}>
+          <form onSubmit={handleSave}>
+            <fieldset className={`${styles.dialogBody} ${styles.stack}`} disabled={saving}>
+              <Field label="Service title" placeholder="E.g. Mock interview" required {...field("title")} />
+              <Field label="Description (optional)" as="textarea" rows={3} {...field("description")} />
+              <Field label="Price in ₹" type="number" min={50} max={2000} step="any" required {...field("price")} />
+              <div className={styles.profileFields}>
+                <Field label="Session duration" as="select" {...field("durationMinutes", Number)}>
+                  {DURATION_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                </Field>
+                <Field label="Buffer between sessions" as="select" {...field("bufferMinutes", Number)}>
+                  {BUFFER_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                </Field>
+              </div>
+            </fieldset>
+            <div className={styles.dialogActions}>
+              <button type="button" className={styles.secondary} onClick={closeModal} disabled={saving}>Cancel</button>
+              <button type="submit" className={styles.primary} disabled={saving}>
+                {saving ? "Saving…" : editingService ? "Save changes" : "Create service"}
               </button>
             </div>
-
-            {/* Modal body */}
-            <div className="p-7 flex flex-col gap-5">
-              {/* Title */}
-              <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-black uppercase tracking-wider text-gray-400">
-                  Service Title <span className="text-red-400">*</span>
-                </label>
-                <input
-                  value={form.title}
-                  onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
-                  placeholder="e.g. Mock Interview, Resume Review"
-                  className="rounded-xl border-[3px] border-black px-4 py-3 text-base font-bold focus:outline-none focus:ring-4 focus:ring-[#5061E4]/20"
-                />
-              </div>
-
-              {/* Description */}
-              <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-black uppercase tracking-wider text-gray-400">
-                  Description <span className="text-gray-300">(optional)</span>
-                </label>
-                <textarea
-                  rows={2}
-                  value={form.description}
-                  onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
-                  placeholder="Brief description of this service"
-                  className="rounded-xl border-[3px] border-black px-4 py-3 text-base font-bold resize-none focus:outline-none focus:ring-4 focus:ring-[#5061E4]/20"
-                />
-              </div>
-
-              {/* Price */}
-              <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-black uppercase tracking-wider text-gray-400">
-                  Price (₹50 – ₹2,000) <span className="text-red-400">*</span>
-                </label>
-                <div className="relative">
-                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-base font-black text-gray-400">₹</span>
-                  <input
-                    type="number"
-                    min={50}
-                    max={2000}
-                    value={form.price}
-                    onChange={(e) => setForm((f) => ({ ...f, price: e.target.value }))}
-                    placeholder="500"
-                    className="w-full rounded-xl border-[3px] border-black pl-9 pr-4 py-3 text-base font-bold focus:outline-none focus:ring-4 focus:ring-[#5061E4]/20"
-                  />
-                </div>
-              </div>
-
-              {/* Duration & Buffer row */}
-              <div className="grid grid-cols-2 gap-4">
-                <div className="flex flex-col gap-1.5">
-                  <label className="text-xs font-black uppercase tracking-wider text-gray-400">
-                    Duration <span className="text-red-400">*</span>
-                  </label>
-                  <select
-                    value={form.durationMinutes}
-                    onChange={(e) => setForm((f) => ({ ...f, durationMinutes: Number(e.target.value) }))}
-                    className="rounded-xl border-[3px] border-black px-4 py-3 text-base font-bold bg-white focus:outline-none focus:ring-4 focus:ring-[#5061E4]/20"
-                  >
-                    {DURATION_OPTIONS.map((o) => (
-                      <option key={o.value} value={o.value}>{o.label}</option>
-                    ))}
-                  </select>
-                </div>
-                <div className="flex flex-col gap-1.5">
-                  <label className="text-xs font-black uppercase tracking-wider text-gray-400">
-                    Buffer
-                  </label>
-                  <select
-                    value={form.bufferMinutes}
-                    onChange={(e) => setForm((f) => ({ ...f, bufferMinutes: Number(e.target.value) }))}
-                    className="rounded-xl border-[3px] border-black px-4 py-3 text-base font-bold bg-white focus:outline-none focus:ring-4 focus:ring-[#5061E4]/20"
-                  >
-                    {BUFFER_OPTIONS.map((o) => (
-                      <option key={o.value} value={o.value}>{o.label}</option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-            </div>
-
-            {/* Modal footer */}
-            <div className="flex items-center justify-end gap-3 px-7 py-5 border-t-[3px] border-black bg-[#FAFAFA]">
-              <button
-                onClick={closeModal}
-                disabled={saving}
-                className="rounded-xl border-[3px] border-black bg-white px-5 py-2.5 text-sm font-black hover:bg-gray-50 disabled:opacity-50 transition-all"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleSave}
-                disabled={saving}
-                className="flex items-center gap-2 rounded-xl border-[3px] border-black bg-[#5061E4] px-6 py-2.5 text-sm font-black text-white shadow-[3px_3px_0_0_#000] hover:opacity-90 active:translate-x-0.5 active:translate-y-0.5 active:shadow-none disabled:opacity-50 transition-all"
-              >
-                {saving && <Loader2 size={14} className="animate-spin" />}
-                {editingService ? "Save Changes" : "Create Service"}
-              </button>
-            </div>
-          </div>
-        </div>
+          </form>
+        </WorkspaceDialog>
       )}
-    </>
+    </section>
   );
 }

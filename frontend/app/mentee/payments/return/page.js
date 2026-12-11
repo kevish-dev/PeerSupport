@@ -7,6 +7,9 @@ import { paymentApi } from "../../../../lib/api";
 import { openCashfreeCheckout } from "../../../../lib/cashfreeCheckout";
 import { useMaintenanceStore } from "../../../../store/useMaintenanceStore";
 
+import WorkspacePageHeader from "../../../../components/shared/WorkspacePageHeader";
+import styles from "../../../../components/shared/Workspace.module.css";
+
 export default function PaymentReturnPage() {
   const maintenance = useMaintenanceStore((state) => state.status?.active);
   const [status, setStatus] = useState(null);
@@ -85,26 +88,26 @@ export default function PaymentReturnPage() {
     : status ? "This checkout has ended. See My Sessions for the latest booking status." : "";
 
   return (
-    <section className="mx-auto mt-12 max-w-xl rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
-      <h1 className="text-2xl font-bold text-gray-900">{title}</h1>
-      <div aria-live="polite" className="mt-3 space-y-2 text-sm text-gray-600">
-        <p>{description}</p>
-        {status?.bookingId && <p>Booking reference <span className="font-mono">{status.bookingId}</span></p>}
-        {error && <p className="text-red-700">{error}</p>}
-      </div>
-      <div className="mt-6 flex flex-wrap gap-3">
-        <Link href="/mentee/sessions" className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white">My Sessions</Link>
-        {(pending || (!status && error)) && !checking && (
-          <button onClick={() => { setChecking(true); setCheck((count) => count + 1); }}
-            className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-semibold">Check again</button>
-        )}
-        {pending && !maintenance && new Date(status.expiresAt) > new Date() && (
-          <button onClick={resume} disabled={resuming}
-            className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-semibold disabled:opacity-50">
-            {resuming ? "Opening Cashfree…" : "Return to checkout"}
-          </button>
-        )}
-      </div>
-    </section>
+    <div className={styles.page}>
+      <WorkspacePageHeader title={title} />
+      <section className={`${styles.panel} ${styles.panelPadding} ${styles.stack} max-w-2xl`} aria-label="Payment status">
+        <div aria-live="polite" className={styles.stack}>
+          {description && <p className={styles.muted}>{description}</p>}
+          {status?.bookingId && <p>Booking reference <span className="font-mono">{status.bookingId}</span></p>}
+          {error && <p role="alert" className={styles.notice} data-tone="error">{error}</p>}
+        </div>
+        <div className={styles.actions}>
+          <Link href="/mentee/sessions" className={styles.primary}>My Sessions</Link>
+          {(pending || (!status && error)) && !checking && (
+            <button type="button" className={styles.secondary} onClick={() => { setChecking(true); setCheck((count) => count + 1); }}>Check again</button>
+          )}
+          {pending && !maintenance && new Date(status.expiresAt) > new Date() && (
+            <button type="button" onClick={resume} disabled={resuming} className={styles.secondary}>
+              {resuming ? "Opening Cashfree…" : "Return to checkout"}
+            </button>
+          )}
+        </div>
+      </section>
+    </div>
   );
 }

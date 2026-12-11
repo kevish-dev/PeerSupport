@@ -13,6 +13,8 @@ import {
   normalizeMentorPath,
 } from "./mentorNavigation";
 
+import brand from "../../app/landingTheme.module.css";
+import styles from "../shared/Workspace.module.css";
 import WorkspaceNavigation from "../shared/WorkspaceNavigation";
 
 export default function MentorSidebarShell({ children }) {
@@ -73,7 +75,7 @@ export default function MentorSidebarShell({ children }) {
   }
 
   return (
-    <main className="h-screen bg-[#FAF9F6] flex flex-col md:flex-row text-black overflow-hidden">
+    <div className={`${brand.theme} ${styles.shell}`}>
       <WorkspaceNavigation
         role="Mentor"
         items={MENTOR_NAV_ITEMS.map((item) => ({ ...item, locked: item.requiresApproval && !approved }))}
@@ -81,27 +83,19 @@ export default function MentorSidebarShell({ children }) {
         homeHref={approved ? "/mentor/dashboard" : "/mentor/profile"}
       />
 
-      <section className="flex-1 flex flex-col h-screen relative">
+      <main className={styles.content} id="mentor-content">
         {showRestrictedView ? (
-          <div className="px-8 lg:px-12 h-full overflow-y-auto w-full">
-            <div className="rounded-3xl border-2 border-black bg-[#fff7dd] p-6 sm:p-8">
-              <p className="text-xs font-bold uppercase tracking-[0.18em] text-black/60">Access Restricted</p>
-              <h3 className="mt-2 text-3xl font-extrabold tracking-[-0.03em]">{approvalMeta.title}</h3>
-              <p className="mt-3 max-w-2xl text-base text-black/80">{approvalMeta.description}</p>
-              <div className="mt-6 flex flex-wrap gap-3">
-                <Link
-                  href="/mentor/profile"
-                  className="rounded-xl border-2 border-black bg-[#111827] px-5 py-2.5 text-sm font-bold text-white transition-transform hover:-translate-y-0.5"
-                >
-                  Open Profile
-                </Link>
-              </div>
-            </div>
+          <div className={styles.page}>
+            <section className={`${styles.panel} ${styles.panelPadding} ${styles.stack}`}>
+              <h1 className={styles.title}>{approvalMeta.title}</h1>
+              <p className={styles.muted}>{approvalMeta.description}</p>
+              <div><Link href="/mentor/profile" className={styles.primary}>Open Profile</Link></div>
+            </section>
           </div>
         ) : (
           children
         )}
-      </section>
-    </main>
+      </main>
+    </div>
   );
 }

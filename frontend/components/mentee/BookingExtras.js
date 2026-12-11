@@ -4,7 +4,9 @@ import { useEffect, useState } from "react";
 import { FileText, MessageSquareQuote } from "lucide-react";
 import Link from "next/link";
 import { menteeDocumentApi } from "../../lib/api";
-import { Card, Checkbox, Skeleton, cx, formatDate } from "../ui/kit";
+import { cx, formatDate } from "../ui/kit";
+
+import styles from "../shared/Workspace.module.css";
 
 /**
  * The optional extras a mentee can attach while booking:
@@ -65,33 +67,26 @@ export default function BookingExtras({ mentorProfileId, value, onChange }) {
     });
   };
 
-  if (loading) {
-    return (
-      <div className="space-y-3">
-        <Skeleton className="h-24" />
-        <Skeleton className="h-32" />
-      </div>
-    );
-  }
+  if (loading) return <p role="status">Loading documents and previous feedback…</p>;
 
   return (
     <div className="space-y-4">
       {/* ── Share documents ── */}
-      <Card className="p-4">
+      <section className={`${styles.panel} ${styles.panelPadding}`}>
         <div className="mb-1 flex items-center gap-2">
-          <FileText className="h-4 w-4 text-[#5061E4]" />
-          <h3 className="text-sm font-bold text-gray-900">Share your profile</h3>
+          <FileText className="h-4 w-4 text-[var(--accent)]" />
+          <h3 className="text-sm font-bold text-[var(--ink)]">Share your profile</h3>
         </div>
-        <p className="mb-3 text-xs text-gray-500">
+        <p className="mb-3 text-xs text-[var(--muted)]">
           Pick what the mentor should read before the session. Optional.
         </p>
 
         {allDocuments.length === 0 ? (
-          <div className="rounded-lg border border-dashed border-gray-200 px-4 py-5 text-center">
-            <p className="text-xs text-gray-500">You haven&apos;t uploaded any documents yet.</p>
+          <div className="border border-dashed border-[var(--rule)] px-4 py-5 text-center">
+            <p className="text-xs text-[var(--muted)]">You haven&apos;t uploaded any documents yet.</p>
             <Link
               href="/mentee/profile"
-              className="mt-1.5 inline-block text-xs font-semibold text-[#5061E4] hover:underline"
+              className="mt-1.5 inline-block text-xs font-semibold text-[var(--accent)] hover:underline"
             >
               Add a resume or SOP
             </Link>
@@ -102,21 +97,21 @@ export default function BookingExtras({ mentorProfileId, value, onChange }) {
               <label
                 key={doc.id}
                 className={cx(
-                  "flex cursor-pointer items-center gap-3 rounded-lg border p-3 transition-all",
+                  "flex cursor-pointer items-center gap-3 border p-3 motion-safe:transition-colors",
                   (value.sharedDocumentIds ?? []).includes(doc.id)
-                    ? "border-[#5061E4] bg-[#F8F9FF]"
-                    : "border-gray-200 hover:border-gray-300"
+                    ? "border-[var(--accent)] bg-[var(--tint)]"
+                    : "border-[var(--rule)] hover:border-[var(--rule)]"
                 )}
               >
                 <input
                   type="checkbox"
                   checked={(value.sharedDocumentIds ?? []).includes(doc.id)}
                   onChange={() => toggleDocument(doc.id)}
-                  className="h-4 w-4 shrink-0 cursor-pointer rounded border-gray-300 accent-[#5061E4]"
+                  className="h-4 w-4 shrink-0 cursor-pointer border-[var(--rule)] accent-[var(--accent)]"
                 />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium text-gray-900">{doc.name}</p>
-                  <p className="mt-0.5 text-[11px] text-gray-500">
+                  <p className="truncate text-sm font-medium text-[var(--ink)]">{doc.name}</p>
+                  <p className="mt-0.5 text-[11px] text-[var(--muted)]">
                     {doc.type === "SOP" ? `SOP · ${doc.targetCollege}` : "Resume"}
                   </p>
                 </div>
@@ -124,32 +119,29 @@ export default function BookingExtras({ mentorProfileId, value, onChange }) {
             ))}
           </div>
         )}
-      </Card>
+      </section>
 
       {/* ── Resurface previous feedback ── */}
       {previousFeedback && (
-        <Card className="p-4">
+        <section className={`${styles.panel} ${styles.panelPadding}`}>
           <div className="mb-3 flex items-center gap-2">
-            <MessageSquareQuote className="h-4 w-4 text-[#5061E4]" />
-            <h3 className="text-sm font-bold text-gray-900">Previous feedback</h3>
+            <MessageSquareQuote className="h-4 w-4 text-[var(--accent)]" />
+            <h3 className="text-sm font-bold text-[var(--ink)]">Previous feedback</h3>
           </div>
 
-          <Checkbox
-            checked={value.sharedFeedbackBookingId === previousFeedback.bookingId}
-            onChange={(e) =>
-              onChange({
+          <label className="flex items-start gap-3">
+            <input type="checkbox" className="mt-1 size-4 shrink-0 accent-[var(--accent)]"
+              checked={value.sharedFeedbackBookingId === previousFeedback.bookingId}
+              onChange={(event) => onChange({
                 ...value,
-                sharedFeedbackBookingId: e.target.checked
-                  ? previousFeedback.bookingId
-                  : undefined,
-              })
-            }
-            label="Share the feedback from our last session"
-            description={`${previousFeedback.serviceName} on ${formatDate(
-              previousFeedback.sessionDate
-            )} — helps your mentor pick up where you left off.`}
-          />
-        </Card>
+                sharedFeedbackBookingId: event.target.checked ? previousFeedback.bookingId : undefined,
+              })} />
+            <span>
+              <span className="block text-sm font-bold">Share the feedback from our last session</span>
+              <span className={`text-xs ${styles.muted}`}>{previousFeedback.serviceName} on {formatDate(previousFeedback.sessionDate)}</span>
+            </span>
+          </label>
+        </section>
       )}
     </div>
   );

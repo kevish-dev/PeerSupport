@@ -9,6 +9,8 @@ import {
   normalizeMenteePath,
 } from "./menteeNavigation";
 import { Home, CalendarDays, Compass, UserRound, BarChart3, CircleHelp } from "lucide-react";
+import brand from "../../app/landingTheme.module.css";
+import styles from "../shared/Workspace.module.css";
 import WorkspaceNavigation from "../shared/WorkspaceNavigation";
 
 const BOOKING_INTENT_KEY = "peersupport:booking-return";
@@ -104,12 +106,12 @@ export default function MenteeSidebarShell({ children }) {
   }
 
   return (
-    <main className="h-screen bg-[#FFF7F5] flex flex-col md:flex-row text-black overflow-hidden">
+    <div className={`${brand.theme} ${styles.shell}`}>
       <WorkspaceNavigation role="Mentee" items={navigation} activePath={normalizedPath} homeHref="/mentee/dashboard" />
 
-      <section className="flex-1 flex flex-col h-screen overflow-y-scroll relative">
+      <main className={styles.content} id="mentee-content">
         {children}
-      </section>
-    </main>
+      </main>
+    </div>
   );
 }
