@@ -39,17 +39,21 @@ const sampleStories = [
 export default async function TestimonialStories() {
   const isPreview = process.env.NODE_ENV === "development";
   const data = isPreview ? null : await readPublicIndex("/content/testimonials?limit=3", true);
-  const stories = isPreview
-    ? sampleStories
-    : (data?.testimonials ?? []).filter(({ sessionType }) => Object.hasOwn(testimonialTopics, sessionType));
-  if (!stories.length) return null;
+  const publishedStories = (data?.testimonials ?? []).filter(({ sessionType }) => Object.hasOwn(testimonialTopics, sessionType));
+  const showingSamples = publishedStories.length === 0;
+  const stories = showingSamples ? sampleStories : publishedStories;
 
   return (
-    <section className={styles.section} aria-labelledby="testimonials-heading">
+    <section className={styles.section} aria-labelledby="testimonials-heading"
+      aria-describedby={showingSamples ? "testimonials-sample-note" : undefined}
+      data-nosnippet={showingSamples ? "" : undefined}>
       <TestimonialStoryList
         header={(
           <header className={styles.header} data-replay-public-copy="">
-            <h2 id="testimonials-heading"><HeadingReveal>What MBA aspirants say</HeadingReveal></h2>
+            <div>
+              <h2 id="testimonials-heading"><HeadingReveal>What MBA aspirants say</HeadingReveal></h2>
+              {showingSamples && <p id="testimonials-sample-note" className={styles.sampleNote}>Sample testimonials for preview. The stories and ratings are fictional.</p>}
+            </div>
             <Link className={styles.directory} href="/find-mentors">
               Find a mentor <ArrowUpRight size={16} aria-hidden="true" />
             </Link>
@@ -62,7 +66,7 @@ export default async function TestimonialStories() {
       >
         {stories.map((story) => {
           const topic = testimonialTopics[story.sessionType];
-          const photo = isPreview || story.authorImageUrl?.startsWith("https://") ? story.authorImageUrl : null;
+          const photo = showingSamples || story.authorImageUrl?.startsWith("https://") ? story.authorImageUrl : null;
           return (
             <figure className={styles.ticket} key={story.id}>
               <div className={styles.ticketBody} data-replay-private="">
@@ -86,8 +90,9 @@ export default async function TestimonialStories() {
                     <strong>{story.authorName}</strong>
                     {story.authorRole && <span>{story.authorRole}</span>}
                   </div>
-                  {(story.verifiedSession || story.rating != null) && (
+                  {(showingSamples || story.verifiedSession || story.rating != null) && (
                     <div className={styles.details}>
+                      {showingSamples && <span>Sample testimonial</span>}
                       {story.verifiedSession && <span><Check size={14} aria-hidden="true" /> Verified session</span>}
                       {story.rating != null && (
                         <span><Star size={14} aria-hidden="true" /> {story.rating}<span className="sr-only"> out of 5</span></span>

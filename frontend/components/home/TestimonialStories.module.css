@@ -25,6 +25,12 @@
   text-wrap: balance;
 }
 
+.sampleNote {
+  margin: 0.65rem 0 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
 .directory,
 .topic {
   display: inline-flex;
