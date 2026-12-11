@@ -1,0 +1,68 @@
+"use client";
+
+import { useEffect, useId, useRef, useState } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { Menu, X } from "lucide-react";
+import HeaderAuthButton from "../auth/HeaderAuthButton";
+import SiteWordmark from "./SiteWordmark";
+import brand from "../../app/landingTheme.module.css";
+import styles from "./PublicNavbar.module.css";
+
+const navigation = [
+  { label: "Find a mentor", href: "/find-mentors", relatedPath: "/mentors" },
+  { label: "CAT mentorship", href: "/cat-mentorship" },
+  { label: "Mock interviews", href: "/mba-mock-interviews" },
+  { label: "Resources", href: "/resources", relatedPath: "/student-stories" },
+  { label: "Become a mentor", href: "/auth?mode=register&role=MENTOR" },
+  { label: "Help", href: "/faq" },
+];
+
+export default function PublicNavbar() {
+  const pathname = usePathname();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuId = useId();
+  const toggle = useRef(null);
+  const closeMenu = () => setMenuOpen(false);
+
+  useEffect(() => setMenuOpen(false), [pathname]);
+
+  function handleKeyDown(event) {
+    if (event.key !== "Escape" || !menuOpen) return;
+    closeMenu();
+    toggle.current?.focus();
+  }
+
+  return (
+    <header className={`${brand.theme} ${styles.header}`} onKeyDown={handleKeyDown}>
+      <SiteWordmark onClick={closeMenu} />
+      <button
+        ref={toggle}
+        type="button"
+        className={styles.menuToggle}
+        aria-label={menuOpen ? "Close menu" : "Open menu"}
+        aria-controls={menuId}
+        aria-expanded={menuOpen}
+        onClick={() => setMenuOpen((open) => !open)}
+      >
+        {menuOpen ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}
+      </button>
+      <nav id={menuId} aria-label="Main navigation" className={styles.nav} data-open={menuOpen} data-replay-public-copy="">
+        {navigation.map(({ label, href, relatedPath }) => {
+          const current = pathname === href;
+          const active = current || pathname?.startsWith(href + "/")
+            || (relatedPath && (pathname === relatedPath || pathname?.startsWith(relatedPath + "/")));
+          return (
+            <Link key={href} href={href} aria-current={current ? "page" : undefined}
+              data-active={active ? "" : undefined} onClick={closeMenu}>
+              {label}
+            </Link>
+          );
+        })}
+      </nav>
+      <div className={styles.account} data-replay-private="">
+        <HeaderAuthButton className={styles.control} checkSession={pathname !== "/auth" && pathname !== "/onboarding"} onClick={closeMenu} />
+      </div>
+    </header>
+  );
+}

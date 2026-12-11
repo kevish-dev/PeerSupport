@@ -23,6 +23,7 @@ export default function FileUpload({
   busyLabel = "Uploading…",
   disabled,
   compact = false,
+  accent = "#5061E4",
   className,
 }) {
   const id = useId();
@@ -84,6 +85,8 @@ export default function FileUpload({
         }}
       />
       <div
+        data-file-upload-zone=""
+        data-dragging={dragging}
         onDragEnter={(event) => {
           if (!event.dataTransfer.types.includes("Files")) return;
           event.preventDefault();
@@ -117,6 +120,7 @@ export default function FileUpload({
         <button
           ref={buttonRef}
           type="button"
+          data-file-upload-button=""
           disabled={unavailable}
           aria-label={label}
           aria-describedby={[description && `${id}-description`, error && `${id}-error`].filter(Boolean).join(" ") || undefined}
@@ -127,7 +131,7 @@ export default function FileUpload({
           onBlur={() => setHovering(false)}
           className="flex min-h-10 min-w-0 flex-1 items-center gap-1.5 rounded-xl px-2 py-1.5 text-left text-xs font-semibold text-gray-800 hover:bg-indigo-50 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-indigo-500 disabled:opacity-55"
         >
-          <span className="shrink-0"><UploadIcon compact open={!unavailable && (hovering || dragging)} accent="#5061E4" /></span>
+          <span className="shrink-0"><UploadIcon compact open={!unavailable && (hovering || dragging)} accent={accent} /></span>
           <span className="min-w-0">
             <span className="block">{busy ? busyLabel : label}</span>
             {fileName && <span title={fileName} className="block truncate font-normal text-gray-600">{fileName}</span>}
@@ -136,6 +140,7 @@ export default function FileUpload({
         {fileName && onRemove && (
           <button
             type="button"
+            data-file-upload-remove=""
             aria-label={removeLabel}
             title={removeLabel}
             disabled={unavailable}

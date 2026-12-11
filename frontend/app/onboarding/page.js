@@ -1,98 +1,83 @@
 "use client";
 
-import { isStaff, staffHome } from "../../lib/staffRoles";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import useAuthStore from "../../store/useAuthStore";
 import MentorOnboardingWizard from "../../components/mentor/MentorOnboardingWizard";
 import MenteeOnboardingWizard from "../../components/mentee/MenteeOnboardingWizard";
 import { menteeProfileApi, mentorProfileApi } from "../../lib/api";
+import { isStaff, staffHome } from "../../lib/staffRoles";
+import brand from "../landingTheme.module.css";
+import styles from "../../components/onboarding/Onboarding.module.css";
+
+const loadingProfile = { status: "loading", data: null };
+
+function OnboardingProfile({ api, profileId, Wizard, onComplete }) {
+  const [profile, setProfile] = useState(profileId ? loadingProfile : { status: "ready", data: null });
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    if (!profileId) return;
+    let active = true;
+    api.getMine().then((result) => {
+      if (active) setProfile({ status: "ready", data: result.data?.profile || null });
+    }).catch((error) => {
+      if (active) setProfile({ status: error.status === 404 ? "ready" : "error", data: null });
+    });
+    return () => { active = false; };
+  }, [api, profileId, attempt]);
+
+  if (profile.status === "error") {
+    return (
+      <div className={styles.status}>
+        <p role="alert">We couldn’t load your saved profile. Try again to continue.</p>
+        <button type="button" className={styles.secondary} onClick={() => {
+          setProfile(loadingProfile);
+          setAttempt((previous) => previous + 1);
+        }}>Try again</button>
+      </div>
+    );
+  }
+
+  if (profile.status === "loading") {
+    return <p className={styles.status} role="status">Loading your saved profile…</p>;
+  }
+
+  return <Wizard existingProfile={profile.data} onComplete={onComplete} />;
+}
 
 export default function OnboardingPage() {
   const router = useRouter();
   const { user, isLoading, hasCheckedSession, fetchCurrentUser } = useAuthStore();
-  const [profileData, setProfileData] = useState(null);
-  const [isFetching, setIsFetching] = useState(true);
+  const isMentee = user?.role === "MENTEE";
+  const isMentor = user?.role === "MENTOR";
+  const profilePath = isMentee ? "/mentee/profile" : "/mentor/profile";
+  let redirect = null;
+  if (!user) redirect = "/auth?mode=login";
+  else if (isStaff(user.role)) redirect = staffHome(user.role);
+  else if (!isMentee && !isMentor) redirect = "/";
+  else if (user.onboardingCompleted) redirect = profilePath;
 
   useEffect(() => {
-    if (!hasCheckedSession) {
-      fetchCurrentUser();
-    }
+    if (!hasCheckedSession) fetchCurrentUser();
   }, [hasCheckedSession, fetchCurrentUser]);
 
   useEffect(() => {
-    const fetchProfile = async () => {
-       if (user && isStaff(user.role)) {
-         router.replace(staffHome(user.role));
-         return;
-       }
-       if (!user) {
-         setIsFetching(false);
-         return;
-       }
-       if (user.onboardingCompleted) {
-         router.replace(`/${user.role.toLowerCase()}/profile`);
-         return;
-       }
+    if (hasCheckedSession && !isLoading && redirect) router.replace(redirect);
+  }, [hasCheckedSession, isLoading, redirect, router]);
 
-       const hasExistingProfile =
-         (user.role === 'MENTEE' && Boolean(user.menteeProfileId)) ||
-         (user.role === 'MENTOR' && Boolean(user.mentorProfileId));
-
-       if (!hasExistingProfile) {
-         setProfileData(null);
-         setIsFetching(false);
-         return;
-       }
-
-       try {
-         setIsFetching(true);
-         if (user.role === 'MENTEE') {
-            const result = await menteeProfileApi.getMine();
-            setProfileData(result.data?.profile || null);
-         } else if (user.role === 'MENTOR') {
-            const result = await mentorProfileApi.getMine();
-            setProfileData(result.data?.profile || null);
-         }
-       } catch (err) {
-         setProfileData(null);
-       } finally {
-         setIsFetching(false);
-       }
-    };
-    
-    if (hasCheckedSession && !user) {
-      router.replace("/auth?mode=login");
-    } else if (hasCheckedSession && user) {
-       fetchProfile();
-    }
-  }, [user, hasCheckedSession, router]);
-
-  if (!hasCheckedSession || isLoading || isFetching) {
-    return (
-      <main className="min-h-screen bg-[#FCF8F5] px-4 py-10 flex items-center justify-center">
-         <div className="text-center font-bold text-xl">Loading onboarding...</div>
-      </main>
-    );
-  }
-
-  if (!user || isStaff(user.role)) return null;
-
+  const profileId = isMentee ? user?.menteeProfileId : user?.mentorProfileId;
   return (
-    <main className="min-h-screen bg-[#FCF8F5]">
-      {user.role === 'MENTEE' ? (
-        <MenteeOnboardingWizard 
-           existingProfile={profileData} 
-           onComplete={() => {
-             router.replace("/mentee/profile");
-           }}
-        />
+    <main className={`${brand.theme} ${styles.page}`}>
+      {!hasCheckedSession || isLoading || redirect ? (
+        <p className={styles.status} role="status">Loading onboarding…</p>
       ) : (
-        <MentorOnboardingWizard 
-           existingProfile={profileData} 
-           onComplete={() => {
-             router.replace("/mentor/profile");
-           }}
+        <OnboardingProfile
+          key={`${user.id}:${profileId || "new"}`}
+          api={isMentee ? menteeProfileApi : mentorProfileApi}
+          profileId={profileId}
+          Wizard={isMentee ? MenteeOnboardingWizard : MentorOnboardingWizard}
+          onComplete={() => router.replace(profilePath)}
         />
       )}
     </main>

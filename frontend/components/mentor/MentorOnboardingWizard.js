@@ -1,32 +1,34 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import {
-  ArrowLeft,
-  Check,
-  User,
-  GraduationCap,
-  Briefcase,
-  BookOpen,
-  CheckCircle,
-  Mail,
-  Phone,
-  Sparkles,
-  HelpCircle,
-} from "lucide-react";
+import { UserRound } from "lucide-react";
 import useAuthStore from "../../store/useAuthStore";
 import { mentorProfileApi, resolveUploadUrl } from "../../lib/api";
-import UniversalButton from "../ui/universalButton";
 import CollegeDocumentUpload from "./CollegeDocumentUpload";
 import FileUpload, { PHOTO_FILE_TYPES } from "../ui/file-upload";
+import OnboardingFlow, { OnboardingField as Field, OnboardingGroup as Group } from "../onboarding/OnboardingFlow";
+import styles from "../onboarding/Onboarding.module.css";
 
 const STEPS = [
-  { id: 1, code: "basic_info", title: "Basic Info", fullTitle: "Basic Information", icon: User },
-  { id: 2, code: "education", title: "Education", fullTitle: "Education Details", icon: GraduationCap },
-  { id: 3, code: "professional_background", title: "Background", fullTitle: "Professional Background", icon: Briefcase },
-  { id: 4, code: "expertise", title: "Expertise", fullTitle: "Expertise & Profile", icon: BookOpen },
+  { code: "basic_info", title: "Your details", detail: "Add a profile photo and the contact details for your account." },
+  { code: "education", title: "Education", detail: "Add your MBA and undergraduate education so aspirants can find relevant experience." },
+  { code: "professional_background", title: "Work background", detail: "Tell us about your work experience, if you have any. LinkedIn is optional." },
+  { code: "expertise", title: "Mentor profile", detail: "Choose the topics you can help with and write a short introduction for mentees." },
+  { code: "expertise", title: "Mentoring insights", detail: "Answer five questions about your B-school experience for the PeerSupport team to review." },
+];
+
+const MBA_COLLEGES = [
+  "IIM Ahmedabad", "IIM Bangalore", "IIM Calcutta", "IIM Lucknow", "IIM Kozhikode",
+  "FMS Delhi", "XLRI Jamshedpur", "SPJIMR Mumbai", "ISB Hyderabad",
+];
+
+const MENTORING_QUESTIONS = [
+  ["mentoringQ1", "What did your institute’s selection process involve?", "Describe the rounds you went through, such as a written test, group discussion, or personal interview."],
+  ["mentoringQ2", "How did the process differ for fresh graduates and applicants with work experience?", "Share patterns you observed in the questions or how candidates were evaluated."],
+  ["mentoringQ3", "What should aspirants know before choosing your B-school?", "Share what sets the school apart from other options they might consider."],
+  ["mentoringQ4", "What were the highlights and challenges of campus life?", "Think about academics, clubs, workload, or the campus community."],
+  ["mentoringQ5", "What three things help a candidate do well in the interview?", "Give practical advice based on what you saw or experienced."],
 ];
 
 const trackOnboarding = (event, stepNumber) => {
@@ -144,10 +146,11 @@ export default function MentorOnboardingWizard({
   onComplete,
 }) {
   const { user, setUser } = useAuthStore();
-  const router = useRouter();
 
   const [currentStep, setCurrentStep] = useState(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState("");
+  const [loadedDraftKey, setLoadedDraftKey] = useState(null);
   const draftKey = user?.id ? `mentor-onboarding-draft:${user.id}` : null;
   useEffect(() => {
     if (draftKey) trackOnboarding("started");
@@ -167,7 +170,7 @@ export default function MentorOnboardingWizard({
       existingProfile?.profilePhotoUrl || user?.profilePicture || "",
     fullName: user?.name || "",
     email: user?.email || "",
-    contactNumber: existingProfile?.contactNumber || "",
+    contactNumber: (existingProfile?.contactNumber || "").replace(/^\+91\s*/, "").replace(/\D/g, "").slice(0, 10),
 
     mbaCollege: initialEducation.mba?.college || "",
     mbaSpecialization: initialEducation.mba?.specialization || "",
@@ -219,47 +222,37 @@ export default function MentorOnboardingWizard({
 
   useEffect(() => {
     if (!draftKey || existingProfile) return;
-    const draft = window.localStorage.getItem(draftKey);
-    if (!draft) return;
     try {
-      const parsed = JSON.parse(draft);
-      if (parsed.formData) {
-        setFormData((current) => ({
-          ...current,
-          ...parsed.formData,
-          profilePhotoUrl:
-            parsed.formData.profilePhotoUrl ||
-            current.profilePhotoUrl ||
-            user?.profilePicture ||
-            "",
-        }));
+      const draft = window.localStorage.getItem(draftKey);
+      if (draft) {
+        const parsed = JSON.parse(draft);
+        if (parsed.formData) {
+          setFormData((current) => ({
+            ...current,
+            ...parsed.formData,
+            profilePhotoUrl: parsed.formData.profilePhotoUrl || current.profilePhotoUrl || "",
+          }));
+        }
+        if (typeof parsed.hasWorkExperience === "boolean") setHasWorkExperience(parsed.hasWorkExperience);
+        if (Number.isInteger(parsed.currentStep)) {
+          setCurrentStep(Math.min(STEPS.length, Math.max(1, parsed.currentStep)));
+        }
       }
-      if (typeof parsed.hasWorkExperience === "boolean") {
-        setHasWorkExperience(parsed.hasWorkExperience);
-      }
-      if (Number.isInteger(parsed.currentStep))
-        setCurrentStep(Math.min(4, Math.max(1, parsed.currentStep)));
     } catch {
-      window.localStorage.removeItem(draftKey);
+      // Continue with the default values when the saved draft cannot be read.
+    } finally {
+      setLoadedDraftKey(draftKey);
     }
-  }, [draftKey, existingProfile, user?.profilePicture]);
+  }, [draftKey, existingProfile]);
 
   useEffect(() => {
-    if (!draftKey || existingProfile) return;
-    window.localStorage.setItem(
-      draftKey,
-      JSON.stringify({
-        formData: {
-          ...formData,
-          profilePhotoUrl: formData.profilePhotoUrl?.startsWith("blob:")
-            ? ""
-            : formData.profilePhotoUrl,
-        },
-        hasWorkExperience,
-        currentStep,
-      })
-    );
-  }, [draftKey, existingProfile, formData, hasWorkExperience, currentStep]);
+    if (!draftKey || existingProfile || loadedDraftKey !== draftKey) return;
+    try {
+      window.localStorage.setItem(draftKey, JSON.stringify({ formData, hasWorkExperience, currentStep }));
+    } catch {
+      // The form remains usable when browser storage is unavailable.
+    }
+  }, [draftKey, existingProfile, loadedDraftKey, formData, hasWorkExperience, currentStep]);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -291,159 +284,68 @@ export default function MentorOnboardingWizard({
     }
   };
 
-  const validateStep = (stepNumber, showError = true) => {
-    // Step 1: Basic Information
-    if (stepNumber === 1) {
-      if (!files.profilePhoto && !formData.profilePhotoUrl) {
-        if (showError) toast.error("Profile picture is required.");
-        return false;
-      }
-      if (!formData.fullName.trim()) {
-        if (showError) toast.error("Full name is required.");
-        return false;
-      }
-      if (!formData.email.trim()) {
-        if (showError) toast.error("Email is required.");
-        return false;
-      }
-      if (!formData.contactNumber.trim()) {
-        if (showError) toast.error("Contact number is required.");
-        return false;
-      }
-
-      const digitsOnly = formData.contactNumber.replace(/\D/g, "");
-      if (digitsOnly.length !== 10) {
-        if (showError) toast.error("Contact number must be exactly 10 digits.");
-        return false;
-      }
-      return true;
+  function getStepError(step) {
+    if (step === 1) {
+      if (!files.profilePhoto && !formData.profilePhotoUrl) return "Choose a profile photo to continue.";
+      if (formData.fullName.trim().length < 2) return "Enter a full name with at least two characters.";
+      if (!/^\d{10}$/.test(formData.contactNumber)) return "Enter a 10-digit mobile number.";
     }
 
-    // Step 2: Education Details
-    if (stepNumber === 2) {
-      const currentYear = new Date().getFullYear();
-      const mbaYear = Number(formData.mbaYear);
-      const ugYear = Number(formData.ugYear);
-      if (!formData.mbaCollege.trim() || !formData.ugCollege.trim() || !formData.ugDegree.trim()) {
-        if (showError) toast.error("Please complete your MBA and undergraduate education details.");
-        return false;
+    if (step === 2) {
+      const education = [formData.mbaCollege, formData.ugCollege, formData.ugDegree];
+      if (education.some((value) => value.trim().length < 2)) return "Complete your MBA and undergraduate education details.";
+      const lastYear = new Date().getFullYear() + 10;
+      const years = [Number(formData.mbaYear), Number(formData.ugYear)];
+      if (years.some((year) => !Number.isInteger(year) || year < 1950 || year > lastYear)) {
+        return "Enter valid graduation years for both qualifications.";
       }
-      if (
-        !Number.isInteger(mbaYear) ||
-        mbaYear < 1950 ||
-        mbaYear > currentYear + 10 ||
-        !Number.isInteger(ugYear) ||
-        ugYear < 1950 ||
-        ugYear > currentYear + 10
-      ) {
-        if (showError) toast.error("Please enter valid graduation years.");
-        return false;
-      }
-      return true;
     }
 
-    // Step 3: Professional Background
-    if (stepNumber === 3) {
-      if (formData.linkedInUrl && formData.linkedInUrl.trim()) {
+    if (step === 3) {
+      const linkedIn = formData.linkedInUrl.trim();
+      if (linkedIn) {
         try {
-          new URL(formData.linkedInUrl);
-          if (!formData.linkedInUrl.toLowerCase().includes("linkedin.com")) {
-            if (showError) toast.error("Please provide a valid LinkedIn URL.");
-            return false;
-          }
-        } catch (_) {
-          if (showError) toast.error("Please enter a valid URL including http/https.");
-          return false;
+          const url = new URL(linkedIn);
+          const isLinkedIn = url.hostname === "linkedin.com" || url.hostname.endsWith(".linkedin.com");
+          if (!isLinkedIn || !["http:", "https:"].includes(url.protocol)) return "Enter a valid LinkedIn profile URL.";
+        } catch {
+          return "Enter a valid LinkedIn profile URL starting with https://.";
         }
       }
-      if (hasWorkExperience) {
-        const yearsNum = Number(formData.workExperienceYears);
-        if (
-          formData.workExperienceYears === "" ||
-          Number.isNaN(yearsNum) ||
-          yearsNum < 0 ||
-          !formData.company.trim() ||
-          !formData.role.trim()
-        ) {
-          if (showError) toast.error("Please provide your years of experience, company, and role.");
-          return false;
-        }
-      }
-      return true;
-    }
-
-    // Step 4: Expertise & Profile
-    if (stepNumber === 4) {
-      if (!formData.bio.trim()) {
-        if (showError) toast.error("Bio is required.");
-        return false;
-      }
-      if (formData.expertiseTags.length === 0) {
-        if (showError) toast.error("Select at least one area of expertise.");
-        return false;
-      }
-      const mentoringAnswers = [
-        formData.mentoringQ1,
-        formData.mentoringQ2,
-        formData.mentoringQ3,
-        formData.mentoringQ4,
-        formData.mentoringQ5,
-      ];
-      if (mentoringAnswers.some((answer) => !answer || !answer.trim())) {
-        if (showError) toast.error("Please complete all mentoring questions.");
-        return false;
-      }
-      if (mentoringAnswers.some((answer) => answer.trim().length < 30)) {
-        if (showError) toast.error("Please write at least 30 characters for each mentoring response.");
-        return false;
-      }
-      return true;
-    }
-
-    return true;
-  };
-
-  const validateAndTrackStep = (stepNumber) => {
-    const isValid = validateStep(stepNumber, true);
-    if (!isValid) trackOnboarding("validation_failed", stepNumber);
-    if (isValid && stepNumber < STEPS.length) trackOnboarding("step_completed", stepNumber);
-    return isValid;
-  };
-
-  const handleStepClick = (targetStep) => {
-    if (isSubmitting) return;
-    if (targetStep === currentStep) return;
-
-    // Moving backwards is always allowed directly
-    if (targetStep < currentStep) {
-      setCurrentStep(targetStep);
-      return;
-    }
-
-    // Moving forwards: validate current step and all intermediate steps sequentially
-    for (let s = currentStep; s < targetStep; s++) {
-      const isValid = validateAndTrackStep(s);
-      if (!isValid) {
-        if (s !== currentStep) {
-          setCurrentStep(s);
-        }
-        return;
+      const years = Number(formData.workExperienceYears);
+      if (hasWorkExperience && (
+        !formData.workExperienceYears.trim() || !Number.isFinite(years) || years < 0 || years > 60
+        || !formData.company.trim() || !formData.role.trim()
+      )) {
+        return "Enter your company, role, and years of work experience.";
       }
     }
 
-    setCurrentStep(targetStep);
-  };
-
-  const handleNext = () => {
-    if (currentStep >= 4) return;
-    if (validateAndTrackStep(currentStep)) {
-      setCurrentStep((prev) => prev + 1);
+    if (step === 4) {
+      if (!formData.expertiseTags.length) return "Choose at least one area of expertise.";
+      if (formData.bio.trim().length < 10) return "Write a bio with at least 10 characters.";
     }
-  };
 
-  const handlePrevious = () => {
-    if (currentStep > 1) setCurrentStep((prev) => prev - 1);
-  };
+    if (step === 5) {
+      const incomplete = MENTORING_QUESTIONS.findIndex(([name]) => formData[name].trim().length < 30);
+      if (incomplete !== -1) return `Write at least 30 characters for question ${incomplete + 1}.`;
+    }
+
+    return "";
+  }
+
+  function validateStep(step) {
+    const message = getStepError(step);
+    if (!message) return true;
+    trackOnboarding("validation_failed", step);
+    setError(message);
+    return false;
+  }
+
+  function goToStep(step) {
+    setError("");
+    setCurrentStep(step);
+  }
 
   const buildPayload = () => {
     const payload = new FormData();
@@ -452,7 +354,7 @@ export default function MentorOnboardingWizard({
     payload.append("contactNumber", formData.contactNumber.trim());
     payload.append("bio", formData.bio);
     payload.append("expertiseTags", JSON.stringify(formData.expertiseTags));
-    payload.append("linkedInUrl", formData.linkedInUrl || "");
+    payload.append("linkedInUrl", formData.linkedInUrl.trim());
     payload.append(
       "education",
       JSON.stringify({
@@ -512,683 +414,176 @@ export default function MentorOnboardingWizard({
     if (result?.data?.user) {
       setUser(result.data.user);
     }
-    if (draftKey) window.localStorage.removeItem(draftKey);
+    if (draftKey) {
+      try {
+        window.localStorage.removeItem(draftKey);
+      } catch {
+        // Profile submission has already succeeded.
+      }
+    }
     toast.success(result?.message || "Mentor profile saved");
     onComplete?.();
   };
 
-  const handleSubmit = async () => {
-    if (!validateAndTrackStep(4)) return;
+  async function handleAdvance() {
+    setError("");
+    if (!validateStep(currentStep)) return;
+
+    if (currentStep < STEPS.length) {
+      if (currentStep <= 3) trackOnboarding("step_completed", currentStep);
+      goToStep(currentStep + 1);
+      return;
+    }
+
+    // A restored draft can be missing a required file, even on the last step.
+    for (let step = 1; step < currentStep; step += 1) {
+      if (!validateStep(step)) {
+        setCurrentStep(step);
+        return;
+      }
+    }
 
     setIsSubmitting(true);
     try {
       await submitProfile(buildPayload());
     } catch (err) {
-      trackOnboarding("submission_failed", 4);
-      toast.error(err?.message || "Failed to save profile");
+      trackOnboarding("submission_failed", 5);
+      setError(err?.message || "We couldn’t save your profile. Try again.");
     } finally {
       setIsSubmitting(false);
     }
-  };
+  }
+
+  const maxGraduationYear = new Date().getFullYear() + 10;
+  const photo = photoPreviewUrl || resolveUploadUrl(formData.profilePhotoUrl);
+  const field = (name) => ({ name, value: formData[name], onChange: handleChange });
 
   return (
-    <div className="w-full max-w-3xl mx-auto px-3 sm:px-6 py-4 sm:py-8">
-      {/* Back Button */}
-      <button
-        onClick={() => router.push("/")}
-        className="inline-flex items-center text-xs sm:text-sm text-gray-600 hover:text-black mb-4 font-semibold transition-colors cursor-pointer"
-      >
-        <ArrowLeft className="w-3.5 h-3.5 mr-1" />
-        Back to Home
-      </button>
-
-      {/* Header */}
-      <div className="mb-5 sm:mb-6">
-        <h1 className="text-xl sm:text-2xl lg:text-3xl font-black text-gray-900 leading-tight">
-          Complete Your Mentor Profile
-        </h1>
-        <p className="text-xs sm:text-sm text-gray-500 mt-1">
-          Help us know you better to connect you with the right mentees
-        </p>
-      </div>
-
-      {/* ── Stepper Header (Minimal & Fully Responsive) ── */}
-      <div className="bg-white border-2 border-black rounded-xl sm:rounded-2xl p-3 sm:p-5 mb-5 shadow-[3px_3px_0_#FFB705] sm:shadow-[3px_3px_0_#FFB705]">
-        <div className="flex w-full items-center justify-between">
-          {STEPS.map((step, idx) => {
-            const isActive = step.id === currentStep;
-            const isCompleted = !isActive && step.id < currentStep;
-
-            return (
-              <React.Fragment key={step.id}>
-                <button
-                  type="button"
-                  onClick={() => handleStepClick(step.id)}
-                  disabled={isSubmitting}
-                  aria-current={isActive ? "step" : undefined}
-                  aria-label={`Step ${step.id}: ${step.fullTitle}${isActive ? " (Current)" : isCompleted ? " (Completed)" : ""}`}
-                  title={isActive ? `Current Step: ${step.fullTitle}` : isCompleted ? `Go to ${step.fullTitle} (Completed)` : `Go to ${step.fullTitle}`}
-                  className={`flex flex-col items-center shrink-0 transition-transform duration-150 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-black rounded-lg group ${
-                    isSubmitting ? "opacity-60 cursor-not-allowed" : "hover:scale-105 active:scale-95"
-                  }`}
-                >
-                  <div
-                    className={`w-8 h-8 xs:w-9 xs:h-9 sm:w-11 sm:h-11 rounded-full border-2 flex items-center justify-center transition-all shrink-0 ${
-                      isActive
-                        ? "border-black bg-[#FFB705] text-black shadow-sm ring-2 ring-[#FFB705]/40"
-                        : isCompleted
-                          ? "border-black bg-[#FFB705] text-black"
-                          : "border-gray-200 text-gray-400 bg-white group-hover:border-gray-300 group-hover:text-gray-600"
-                    }`}
-                  >
-                    {isCompleted ? (
-                      <CheckCircle className="w-4 h-4 sm:w-5 sm:h-5 text-black" />
-                    ) : (
-                      <step.icon className="w-4 h-4 sm:w-5 sm:h-5" />
-                    )}
-                  </div>
-                  <span
-                    className={`text-[10px] sm:text-xs font-bold text-center mt-1 transition-colors leading-tight max-w-[64px] sm:max-w-none truncate ${
-                      isActive || isCompleted
-                        ? "text-gray-900"
-                        : "text-gray-400 group-hover:text-gray-600"
-                    }`}
-                  >
-                    <span className="hidden sm:inline">{step.fullTitle}</span>
-                    <span className="sm:hidden">{step.title}</span>
-                  </span>
-                </button>
-
-                {idx < STEPS.length - 1 && (
-                  <div className="flex-1 h-[2px] mx-1 xs:mx-1.5 sm:mx-3 relative top-[-10px] sm:top-[-12px] min-w-[6px]">
-                    <div
-                      className={`h-full w-full transition-colors duration-300 ${
-                        step.id < currentStep ? "bg-black" : "bg-gray-200"
-                      }`}
-                    />
-                  </div>
-                )}
-              </React.Fragment>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* ── Form Content Card ── */}
-      <div className="bg-white border-2 border-black rounded-xl sm:rounded-2xl p-4 sm:p-7 shadow-[3px_3px_0_#4f46e5] sm:shadow-[3px_3px_0_rgba(79,70,229,0.8)] min-h-[380px] flex flex-col justify-between">
-        <div>
-          {/* Step Title Header */}
-          <div className="flex items-center justify-between pb-3.5 mb-5 border-b border-gray-100">
-            <h2 className="text-base sm:text-lg font-black text-gray-900">
-              {STEPS[currentStep - 1].fullTitle}
-            </h2>
-            <span className="text-xs font-bold text-[#5f6cf3] bg-[#5f6cf3]/10 px-2.5 py-0.5 rounded-full">
-              Step {currentStep} of 4
-            </span>
-          </div>
-
-          {/* ══════════ STEP 1: BASIC INFORMATION ══════════ */}
-          {currentStep === 1 && (
-            <div className="space-y-4 sm:space-y-5">
-              {/* Profile Photo */}
-              <div>
-                <label className="block text-xs sm:text-sm font-bold text-gray-800 mb-2">
-                  Profile Picture <span className="text-red-500">*</span>
-                </label>
-                <div className="flex items-center gap-3.5 sm:gap-4">
-                  <div className="w-16 h-16 sm:w-20 sm:h-20 shrink-0 rounded-full border-2 border-dashed border-gray-300 flex items-center justify-center bg-gray-50 overflow-hidden shadow-xs">
-                    {photoPreviewUrl || formData.profilePhotoUrl ? (
-                      <img
-                        src={
-                          photoPreviewUrl ||
-                          resolveUploadUrl(formData.profilePhotoUrl)
-                        }
-                        alt="Profile"
-                        className="w-full h-full object-cover"
-                        referrerPolicy="no-referrer"
-                      />
-                    ) : (
-                      <span className="text-2xl text-gray-300">👤</span>
-                    )}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <FileUpload
-                      compact
-                      label={files.profilePhoto || formData.profilePhotoUrl ? "Change profile photo" : "Choose profile photo"}
-                      accept={PHOTO_FILE_TYPES}
-                      fileName={files.profilePhoto?.name}
-                      onSelect={handlePhotoChange}
-                      onRemove={() => setFiles((prev) => ({ ...prev, profilePhoto: null }))}
-                      busyLabel="Preparing photo…"
-                      description="JPG, PNG, WEBP, HEIC or HEIF · Under 10 MB"
-                      disabled={isSubmitting}
-                    />
-                  </div>
-                </div>
+    <OnboardingFlow
+      title="Set up your mentor profile"
+      description="Show aspirants what you can help with and share the experience behind your advice."
+      steps={STEPS}
+      step={currentStep}
+      onBack={goToStep}
+      onAdvance={handleAdvance}
+      onInvalid={() => trackOnboarding("validation_failed", currentStep)}
+      busy={isSubmitting}
+      error={error}
+      submitLabel="Submit mentor profile"
+    >
+      {currentStep === 1 && (
+        <>
+          <Group title="Profile photo" detail="Choose a clear photo mentees can recognize. It will appear on your mentor profile.">
+            <div className={styles.photo}>
+              <div className={styles.photoPreview}>
+                {photo ? <img src={photo} alt="Your profile photo" referrerPolicy="no-referrer" /> : <UserRound size={28} aria-hidden="true" />}
               </div>
-
-              {/* Full Name */}
-              <div>
-                <label className="block text-xs sm:text-sm font-bold text-gray-800 mb-1.5">
-                  Full Name <span className="text-red-500">*</span>
-                </label>
-                <div className="relative flex items-center">
-                  <User
-                    size={16}
-                    className="absolute left-3 text-orange-400 font-bold"
-                  />
-                  <input
-                    type="text"
-                    name="fullName"
-                    value={formData.fullName}
-                    onChange={handleChange}
-                    placeholder="Enter your full name"
-                    className="w-full h-10 sm:h-11 rounded-xl border border-gray-300 bg-[#fff5f2] px-3 pl-9 text-xs sm:text-sm outline-none focus:border-black focus:ring-1 focus:ring-black transition-all"
-                  />
-                </div>
-              </div>
-
-              {/* Email Address */}
-              <div>
-                <label className="block text-xs sm:text-sm font-bold text-gray-800 mb-1.5">
-                  Email Address <span className="text-red-500">*</span>
-                </label>
-                <div className="relative flex items-center">
-                  <Mail
-                    size={16}
-                    className="absolute left-3 text-orange-400 font-bold"
-                  />
-                  <input
-                    type="email"
-                    name="email"
-                    value={formData.email}
-                    disabled
-                    placeholder="your.email@example.com"
-                    className="w-full h-10 sm:h-11 rounded-xl border border-gray-300 bg-[#fff5f2] px-3 pl-9 text-xs sm:text-sm outline-none text-gray-500 cursor-not-allowed"
-                  />
-                </div>
-              </div>
-
-              {/* Contact Number */}
-              <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <label className="block text-xs sm:text-sm font-bold text-gray-800">
-                    Contact Number <span className="text-red-500">*</span>
-                  </label>
-                  <span className="text-[11px] text-gray-400 font-medium">
-                    {formData.contactNumber.length}/10 digits
-                  </span>
-                </div>
-                <div className="relative flex items-center">
-                  <Phone
-                    size={16}
-                    className="absolute left-3 text-orange-400 font-bold"
-                  />
-                  <input
-                    type="tel"
-                    inputMode="numeric"
-                    pattern="[0-9]*"
-                    name="contactNumber"
-                    value={formData.contactNumber}
-                    onChange={handleChange}
-                    maxLength={10}
-                    placeholder="Enter 10-digit mobile number"
-                    className="w-full h-10 sm:h-11 rounded-xl border border-gray-300 bg-[#fff5f2] px-3 pl-9 text-xs sm:text-sm outline-none focus:border-black focus:ring-1 focus:ring-black transition-all"
-                  />
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* ══════════ STEP 2: EDUCATION DETAILS ══════════ */}
-          {currentStep === 2 && (
-            <div className="space-y-4 sm:space-y-5">
-              {/* MBA Details Card */}
-              <div className="bg-[#fff5f2] border border-gray-200 rounded-xl p-3.5 sm:p-5">
-                <h3 className="text-xs sm:text-sm font-bold text-gray-800 mb-3 flex items-center gap-1.5">
-                  <span>🎓</span> MBA Details
-                </h3>
-                <div className="space-y-3">
-                  <div>
-                    <label className="block text-xs font-bold text-gray-700 mb-1">
-                      MBA College/B-School <span className="text-red-500">*</span>
-                    </label>
-                    <select
-                      name="mbaCollege"
-                      value={formData.mbaCollege}
-                      onChange={handleChange}
-                      className="w-full h-10 sm:h-11 rounded-xl border border-gray-300 bg-white px-3 text-xs sm:text-sm outline-none focus:border-black transition-all cursor-pointer"
-                    >
-                      <option value="">Select your B-School</option>
-                      <option value="IIM Ahmedabad">IIM Ahmedabad</option>
-                      <option value="IIM Bangalore">IIM Bangalore</option>
-                      <option value="IIM Calcutta">IIM Calcutta</option>
-                      <option value="IIM Lucknow">IIM Lucknow</option>
-                      <option value="IIM Kozhikode">IIM Kozhikode</option>
-                      <option value="FMS Delhi">FMS Delhi</option>
-                      <option value="XLRI Jamshedpur">XLRI Jamshedpur</option>
-                      <option value="SPJIMR Mumbai">SPJIMR Mumbai</option>
-                      <option value="ISB Hyderabad">ISB Hyderabad</option>
-                      <option value="Other">Other</option>
-                    </select>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-xs font-bold text-gray-700 mb-1">
-                        Specialization <span className="text-gray-400 font-normal">(optional)</span>
-                      </label>
-                      <input
-                        type="text"
-                        name="mbaSpecialization"
-                        value={formData.mbaSpecialization}
-                        onChange={handleChange}
-                        placeholder="e.g., Finance, Marketing"
-                        className="w-full h-10 sm:h-11 rounded-xl border border-gray-300 bg-white px-3 text-xs sm:text-sm outline-none focus:border-black transition-all"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-bold text-gray-700 mb-1">
-                        Graduation Year <span className="text-red-500">*</span>
-                      </label>
-                      <input
-                        type="number"
-                        min="1950"
-                        max={new Date().getFullYear() + 10}
-                        name="mbaYear"
-                        value={formData.mbaYear}
-                        onChange={handleChange}
-                        placeholder="e.g., 2024"
-                        className="w-full h-10 sm:h-11 rounded-xl border border-gray-300 bg-white px-3 text-xs sm:text-sm outline-none focus:border-black transition-all"
-                      />
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <CollegeDocumentUpload
-                file={files.collegeDocument}
-                hasSavedDocument={Boolean(existingProfile?.collegeDocumentUrl)}
-                onChange={(file) => setFiles((prev) => ({ ...prev, collegeDocument: file }))}
-                disabled={isSubmitting}
+              <FileUpload
+                className={styles.upload}
+                accent="var(--accent)"
+                label={photo ? "Change profile photo" : "Choose a profile photo"}
+                accept={PHOTO_FILE_TYPES}
+                fileName={files.profilePhoto?.name}
+                description="Required · JPG, PNG, WEBP, HEIC or HEIF · Under 10 MB"
+                onSelect={handlePhotoChange}
+                onRemove={files.profilePhoto ? () => setFiles((prev) => ({ ...prev, profilePhoto: null })) : undefined}
+                busyLabel="Preparing photo…"
               />
-
-              {/* Undergraduate Details Card */}
-              <div className="bg-[#fff5f2] border border-gray-200 rounded-xl p-3.5 sm:p-5">
-                <h3 className="text-xs sm:text-sm font-bold text-gray-800 mb-3 flex items-center gap-1.5">
-                  <span>🏫</span> Undergraduate Details
-                </h3>
-                <div className="space-y-3">
-                  <div>
-                    <label className="block text-xs font-bold text-gray-700 mb-1">
-                      College/University <span className="text-red-500">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      name="ugCollege"
-                      value={formData.ugCollege}
-                      onChange={handleChange}
-                      placeholder="Enter your undergraduate college name"
-                      className="w-full h-10 sm:h-11 rounded-xl border border-gray-300 bg-white px-3 text-xs sm:text-sm outline-none focus:border-black transition-all"
-                    />
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <div>
-                      <label className="block text-xs font-bold text-gray-700 mb-1">
-                        Degree <span className="text-red-500">*</span>
-                      </label>
-                      <input
-                        type="text"
-                        name="ugDegree"
-                        value={formData.ugDegree}
-                        onChange={handleChange}
-                        placeholder="B.Tech, B.Com"
-                        className="w-full h-10 sm:h-11 rounded-xl border border-gray-300 bg-white px-3 text-xs sm:text-sm outline-none focus:border-black transition-all"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-bold text-gray-700 mb-1">
-                        Specialization <span className="text-gray-400 font-normal">(optional)</span>
-                      </label>
-                      <input
-                        type="text"
-                        name="ugSpecialization"
-                        value={formData.ugSpecialization}
-                        onChange={handleChange}
-                        placeholder="CS, ECE, etc."
-                        className="w-full h-10 sm:h-11 rounded-xl border border-gray-300 bg-white px-3 text-xs sm:text-sm outline-none focus:border-black transition-all"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-bold text-gray-700 mb-1">
-                        Year <span className="text-red-500">*</span>
-                      </label>
-                      <input
-                        type="number"
-                        min="1950"
-                        max={new Date().getFullYear() + 10}
-                        name="ugYear"
-                        value={formData.ugYear}
-                        onChange={handleChange}
-                        placeholder="e.g., 2020"
-                        className="w-full h-10 sm:h-11 rounded-xl border border-gray-300 bg-white px-3 text-xs sm:text-sm outline-none focus:border-black transition-all"
-                      />
-                    </div>
-                  </div>
-                </div>
-              </div>
             </div>
-          )}
+          </Group>
+          <div className={`${styles.fields} ${styles.columns}`}>
+            <Field label="Full name" autoComplete="name" minLength={2} maxLength={100} required {...field("fullName")} />
+            <Field label="Account email" type="email" value={formData.email} readOnly />
+            <Field label="Mobile number" hint="Enter the 10 digits after +91." type="tel" inputMode="numeric"
+              autoComplete="tel-national" pattern="[0-9]{10}" maxLength={10} required {...field("contactNumber")} />
+          </div>
+        </>
+      )}
 
-          {/* ══════════ STEP 3: PROFESSIONAL BACKGROUND ══════════ */}
-          {currentStep === 3 && (
-            <div className="space-y-4 sm:space-y-5">
-              <div>
-                <label className="block text-xs sm:text-sm font-bold text-gray-800 mb-1.5">
-                  LinkedIn Profile URL <span className="text-xs font-normal text-gray-400">(optional)</span>
-                </label>
-                <div className="relative flex items-center">
-                  <span className="absolute left-3 font-bold text-blue-600 text-xs">
-                    in
-                  </span>
-                  <input
-                    type="url"
-                    name="linkedInUrl"
-                    value={formData.linkedInUrl}
-                    onChange={handleChange}
-                    placeholder="https://linkedin.com/in/your-profile"
-                    className="w-full h-10 sm:h-11 rounded-xl border border-gray-300 bg-[#fff5f2] pl-9 pr-3 text-xs sm:text-sm outline-none focus:border-black focus:ring-1 focus:ring-black transition-all"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs sm:text-sm font-bold text-gray-800 mb-2">
-                  Do you have work experience?
-                </label>
-                <div className="flex items-center gap-6">
-                  <label className="flex items-center gap-2 cursor-pointer text-xs sm:text-sm font-semibold text-gray-800">
-                    <input
-                      type="radio"
-                      name="hasWorkExperience"
-                      checked={hasWorkExperience}
-                      onChange={() => setHasWorkExperience(true)}
-                      className="accent-[#5f6cf3] w-4 h-4 cursor-pointer"
-                    />
-                    <span>Yes</span>
-                  </label>
-                  <label className="flex items-center gap-2 cursor-pointer text-xs sm:text-sm font-semibold text-gray-800">
-                    <input
-                      type="radio"
-                      name="hasWorkExperience"
-                      checked={!hasWorkExperience}
-                      onChange={() => {
-                        setHasWorkExperience(false);
-                        setFormData((prev) => ({
-                          ...prev,
-                          workExperienceYears: "",
-                          company: "",
-                          role: "",
-                        }));
-                      }}
-                      className="accent-[#5f6cf3] w-4 h-4 cursor-pointer"
-                    />
-                    <span>No (Fresher)</span>
-                  </label>
-                </div>
-              </div>
-
-              {hasWorkExperience && (
-                <div className="bg-[#fff5f2] border border-gray-200 rounded-xl p-3.5 sm:p-5 space-y-3.5">
-                  <div>
-                    <label className="block text-xs font-bold text-gray-700 mb-1">
-                      Years of Work Experience <span className="text-red-500">*</span>
-                    </label>
-                    <input
-                      type="number"
-                      min="0"
-                      step="0.5"
-                      name="workExperienceYears"
-                      value={formData.workExperienceYears}
-                      onChange={handleChange}
-                      placeholder="e.g., 3"
-                      className="w-full h-10 sm:h-11 rounded-xl border border-gray-300 bg-white px-3 text-xs sm:text-sm outline-none focus:border-black transition-all"
-                    />
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-xs font-bold text-gray-700 mb-1">
-                        Current/Previous Company <span className="text-red-500">*</span>
-                      </label>
-                      <input
-                        type="text"
-                        name="company"
-                        value={formData.company}
-                        onChange={handleChange}
-                        placeholder="Company name"
-                        className="w-full h-10 sm:h-11 rounded-xl border border-gray-300 bg-white px-3 text-xs sm:text-sm outline-none focus:border-black transition-all"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-bold text-gray-700 mb-1">
-                        Current/Previous Role <span className="text-red-500">*</span>
-                      </label>
-                      <input
-                        type="text"
-                        name="role"
-                        value={formData.role}
-                        onChange={handleChange}
-                        placeholder="e.g., Product Manager, Consultant"
-                        className="w-full h-10 sm:h-11 rounded-xl border border-gray-300 bg-white px-3 text-xs sm:text-sm outline-none focus:border-black transition-all"
-                      />
-                    </div>
-                  </div>
-                </div>
-              )}
+      {currentStep === 2 && (
+        <>
+          <Group title="MBA or postgraduate studies">
+            <Field label="B-school" list="onboarding-mba-colleges" minLength={2} maxLength={120} required {...field("mbaCollege")} />
+            <datalist id="onboarding-mba-colleges">
+              {MBA_COLLEGES.map((college) => <option key={college} value={college} />)}
+            </datalist>
+            <div className={`${styles.fields} ${styles.columns}`}>
+              <Field label="Specialization (optional)" maxLength={120} {...field("mbaSpecialization")} />
+              <Field label="Graduation year" type="number" min={1950} max={maxGraduationYear} required {...field("mbaYear")} />
             </div>
-          )}
+          </Group>
 
-          {/* ══════════ STEP 4: EXPERTISE & PROFILE ══════════ */}
-          {currentStep === 4 && (
-            <div className="space-y-4 sm:space-y-5">
-              {/* Expertise Tags */}
-              <div>
-                <label className="block text-xs sm:text-sm font-bold text-gray-800 mb-2">
-                  Areas of Expertise (Select all that apply) <span className="text-red-500">*</span>
-                </label>
-                <div className="flex flex-wrap gap-1.5 sm:gap-2">
-                  {EXPERTISE_OPTIONS.map((opt) => {
-                    const isSelected = formData.expertiseTags.includes(opt);
-                    return (
-                      <button
-                        type="button"
-                        key={opt}
-                        onClick={() => handleExpertiseToggle(opt)}
-                        className={`px-3 py-1.5 rounded-lg sm:rounded-xl text-xs font-bold border-2 transition-all cursor-pointer ${
-                          isSelected
-                            ? "bg-[#5f6cf3] text-white border-black shadow-[3px_3px_0_#1a1a1a]"
-                            : "bg-white text-gray-700 border-gray-200 hover:border-black"
-                        }`}
-                      >
-                        {opt}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Bio */}
-              <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <label className="block text-xs sm:text-sm font-bold text-gray-800">
-                    Bio / About Yourself <span className="text-red-500">*</span>
-                  </label>
-                  <span className="text-[11px] text-gray-400 font-medium">
-                    {formData.bio.length} chars
-                  </span>
-                </div>
-                <textarea
-                  name="bio"
-                  value={formData.bio}
-                  onChange={handleChange}
-                  rows={3}
-                  placeholder="Tell mentees about yourself, your MBA journey, and how you can help them succeed..."
-                  className="w-full rounded-xl border border-gray-300 bg-[#fff5f2] p-3 text-xs sm:text-sm outline-none focus:border-black focus:ring-1 focus:ring-black transition-all resize-none"
-                />
-              </div>
-
-              {/* B-School Insights Q&A */}
-              <div className="border border-indigo-200 rounded-xl p-3.5 sm:p-5 bg-indigo-50/30 space-y-3.5">
-                <div className="flex items-center gap-2">
-                  <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-indigo-600 text-white text-xs">
-                    <Sparkles size={13} />
-                  </span>
-                  <div>
-                    <h3 className="text-xs sm:text-sm font-bold text-gray-900">
-                      B-School &amp; Mentoring Insights <span className="text-red-500">*</span>
-                    </h3>
-                    <p className="text-[11px] text-gray-500">
-                      Minimum 30 characters for each question
-                    </p>
-                  </div>
-                </div>
-
-                <div className="space-y-3">
-                  {/* Q1 */}
-                  <div className="bg-white rounded-lg border border-gray-200 p-3">
-                    <label className="block text-xs font-bold text-gray-800 mb-1.5 leading-snug">
-                      <span className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-indigo-600 text-white text-[9px] font-bold mr-1.5">1</span>
-                      Describe your institute's selection process (WAT, GD, PI, etc.)
-                    </label>
-                    <textarea
-                      name="mentoringQ1"
-                      value={formData.mentoringQ1}
-                      onChange={handleChange}
-                      rows={2}
-                      placeholder="Detail the steps of your institute's selection process..."
-                      className="w-full rounded-lg border border-gray-200 bg-gray-50 p-2.5 text-xs outline-none focus:border-indigo-400 focus:bg-white transition-all resize-none"
-                    />
-                    <div className="text-[10px] text-right text-gray-400 mt-0.5">
-                      {formData.mentoringQ1.trim().length}/30 min chars
-                    </div>
-                  </div>
-
-                  {/* Q2 */}
-                  <div className="bg-white rounded-lg border border-gray-200 p-3">
-                    <label className="block text-xs font-bold text-gray-800 mb-1.5 leading-snug">
-                      <span className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-orange-500 text-white text-[9px] font-bold mr-1.5">2</span>
-                      Pattern differences/similarities for Freshers vs Work-Ex candidates?
-                    </label>
-                    <textarea
-                      name="mentoringQ2"
-                      value={formData.mentoringQ2}
-                      onChange={handleChange}
-                      rows={2}
-                      placeholder="Explain trends or question patterns you observed..."
-                      className="w-full rounded-lg border border-gray-200 bg-gray-50 p-2.5 text-xs outline-none focus:border-indigo-400 focus:bg-white transition-all resize-none"
-                    />
-                    <div className="text-[10px] text-right text-gray-400 mt-0.5">
-                      {formData.mentoringQ2.trim().length}/30 min chars
-                    </div>
-                  </div>
-
-                  {/* Q3 */}
-                  <div className="bg-white rounded-lg border border-gray-200 p-3">
-                    <label className="block text-xs font-bold text-gray-800 mb-1.5 leading-snug">
-                      <span className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-pink-500 text-white text-[9px] font-bold mr-1.5">3</span>
-                      Top differentiators/pointers of your B-School aspirants should note?
-                    </label>
-                    <textarea
-                      name="mentoringQ3"
-                      value={formData.mentoringQ3}
-                      onChange={handleChange}
-                      rows={2}
-                      placeholder="Share 3 key differentiators and pointers..."
-                      className="w-full rounded-lg border border-gray-200 bg-gray-50 p-2.5 text-xs outline-none focus:border-indigo-400 focus:bg-white transition-all resize-none"
-                    />
-                    <div className="text-[10px] text-right text-gray-400 mt-0.5">
-                      {formData.mentoringQ3.trim().length}/30 min chars
-                    </div>
-                  </div>
-
-                  {/* Q4 */}
-                  <div className="bg-white rounded-lg border border-gray-200 p-3">
-                    <label className="block text-xs font-bold text-gray-800 mb-1.5 leading-snug">
-                      <span className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-emerald-600 text-white text-[9px] font-bold mr-1.5">4</span>
-                      Highlights and challenging aspects of campus life?
-                    </label>
-                    <textarea
-                      name="mentoringQ4"
-                      value={formData.mentoringQ4}
-                      onChange={handleChange}
-                      rows={2}
-                      placeholder="List key highlights and challenges of campus life..."
-                      className="w-full rounded-lg border border-gray-200 bg-gray-50 p-2.5 text-xs outline-none focus:border-indigo-400 focus:bg-white transition-all resize-none"
-                    />
-                    <div className="text-[10px] text-right text-gray-400 mt-0.5">
-                      {formData.mentoringQ4.trim().length}/30 min chars
-                    </div>
-                  </div>
-
-                  {/* Q5 */}
-                  <div className="bg-white rounded-lg border border-gray-200 p-3">
-                    <label className="block text-xs font-bold text-gray-800 mb-1.5 leading-snug">
-                      <span className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-purple-600 text-white text-[9px] font-bold mr-1.5">5</span>
-                      3 key pointers that tip the interview in the candidate's favor?
-                    </label>
-                    <textarea
-                      name="mentoringQ5"
-                      value={formData.mentoringQ5}
-                      onChange={handleChange}
-                      rows={2}
-                      placeholder="Share proven tips that help turn interview decisions in favor..."
-                      className="w-full rounded-lg border border-gray-200 bg-gray-50 p-2.5 text-xs outline-none focus:border-indigo-400 focus:bg-white transition-all resize-none"
-                    />
-                    <div className="text-[10px] text-right text-gray-400 mt-0.5">
-                      {formData.mentoringQ5.trim().length}/30 min chars
-                    </div>
-                  </div>
-                </div>
-              </div>
+          <Group title="Undergraduate studies">
+            <Field label="College or university" minLength={2} maxLength={120} required {...field("ugCollege")} />
+            <div className={`${styles.fields} ${styles.columns}`}>
+              <Field label="Degree" placeholder="E.g. B.Tech" minLength={2} maxLength={120} required {...field("ugDegree")} />
+              <Field label="Graduation year" type="number" min={1950} max={maxGraduationYear} required {...field("ugYear")} />
             </div>
-          )}
-        </div>
+            <Field label="Specialization (optional)" maxLength={120} {...field("ugSpecialization")} />
+          </Group>
 
-        {/* ── Footer Navigation Buttons (Flexible & Responsive) ── */}
-        <div className="mt-6 sm:mt-8 flex items-center justify-between gap-3 pt-4 sm:pt-5 border-t border-gray-100">
-          <UniversalButton
-            onClick={handlePrevious}
-            disabled={currentStep === 1 || isSubmitting}
-            variant="secondary"
-            className="flex-1 sm:flex-initial"
-          >
-            ← Previous
-          </UniversalButton>
+          <CollegeDocumentUpload
+            file={files.collegeDocument}
+            hasSavedDocument={Boolean(existingProfile?.collegeDocumentUrl)}
+            onChange={(file) => setFiles((prev) => ({ ...prev, collegeDocument: file }))}
+          />
+        </>
+      )}
 
-          {currentStep < 4 ? (
-            <UniversalButton
-              onClick={handleNext}
-              disabled={isSubmitting}
-              variant="yellow"
-              className="flex-1 sm:flex-initial"
-            >
-              Next →
-            </UniversalButton>
-          ) : (
-            <UniversalButton
-              onClick={handleSubmit}
-              disabled={isSubmitting}
-              variant="primary"
-              className="flex-1 sm:flex-initial"
-            >
-              {isSubmitting ? "Saving..." : "Complete Profile"}
-              {!isSubmitting && <Check className="w-4 h-4 ml-1.5" />}
-            </UniversalButton>
+      {currentStep === 3 && (
+        <>
+          <Field label="LinkedIn profile (optional)" type="url" placeholder="https://www.linkedin.com/in/your-profile" {...field("linkedInUrl")} />
+          <fieldset className={styles.choices}>
+            <legend>Do you have work experience?</legend>
+            <div className={styles.choiceList}>
+              <label className={styles.choice}>
+                <input type="radio" name="hasWorkExperience" checked={hasWorkExperience} onChange={() => setHasWorkExperience(true)} /> Yes
+              </label>
+              <label className={styles.choice}>
+                <input type="radio" name="hasWorkExperience" checked={!hasWorkExperience} onChange={() => setHasWorkExperience(false)} /> No
+              </label>
+            </div>
+          </fieldset>
+          {hasWorkExperience && (
+            <Group title="Most recent role">
+              <div className={`${styles.fields} ${styles.columns}`}>
+                <Field label="Company" maxLength={120} required {...field("company")} />
+                <Field label="Role" maxLength={120} required {...field("role")} />
+                <Field label="Years of experience" type="number" min={0} max={60} step="any" required {...field("workExperienceYears")} />
+              </div>
+            </Group>
           )}
-        </div>
-      </div>
-    </div>
+        </>
+      )}
+
+      {currentStep === 4 && (
+        <>
+          <fieldset className={styles.choices}>
+            <legend>Areas of expertise <span className={styles.required}>*</span></legend>
+            <p className={styles.hint}>Choose at least one topic you’re comfortable mentoring on.</p>
+            <div className={styles.choiceList}>
+              {[...new Set([...EXPERTISE_OPTIONS, ...formData.expertiseTags])].map((option) => (
+                <button key={option} type="button" className={styles.choice}
+                  aria-pressed={formData.expertiseTags.includes(option)} onClick={() => handleExpertiseToggle(option)}>
+                  {option}
+                </button>
+              ))}
+            </div>
+          </fieldset>
+          <Field label="Public bio" as="textarea" rows={4} minLength={10} required
+            hint="Mention your MBA journey and what someone can ask you for help with. At least 10 characters."
+            {...field("bio")} />
+        </>
+      )}
+
+      {currentStep === 5 && (
+        <Group title="B-school experience" detail="Write between 30 and 1,500 characters for each answer.">
+          {MENTORING_QUESTIONS.map(([name, label, hint]) => (
+            <Field key={name} label={label} as="textarea" rows={3} minLength={30} maxLength={1500} required
+              hint={hint} showCount {...field(name)} />
+          ))}
+        </Group>
+      )}
+    </OnboardingFlow>
   );
 }

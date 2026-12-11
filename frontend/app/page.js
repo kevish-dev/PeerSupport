@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { ArrowDown, ArrowRight, ArrowUpRight, Menu } from "lucide-react";
-import HeaderAuthButton from "../components/auth/HeaderAuthButton";
+import { ArrowDown, ArrowRight, ArrowUpRight } from "lucide-react";
+import PublicNavbar from "../components/public/PublicNavbar";
 import CollegeStrip from "../components/home/CollegeStrip";
 import HeadingReveal from "../components/home/HeadingReveal";
 import JourneyCards from "../components/home/JourneyCards";
@@ -28,18 +28,6 @@ const topics = [
 
 const mentorSignup = "/auth?mode=register&role=MENTOR";
 
-const navigation = [
-  { label: "Find a mentor", href: "/find-mentors" },
-  { label: "CAT mentorship", href: "/cat-mentorship" },
-  { label: "Mock interviews", href: "/mba-mock-interviews" },
-  { label: "Resources", href: "/resources" },
-  { label: "Become a mentor", href: mentorSignup },
-];
-
-function NavigationLinks() {
-  return navigation.map(({ label, href }) => <Link key={href} href={href}>{label}</Link>);
-}
-
 export default function HomePage() {
   return (
     <div className={`${brand.theme} ${styles.home}`}>
@@ -47,26 +35,7 @@ export default function HomePage() {
       <JsonLd data={websiteJsonLd()} />
       <a href="#main-content" className={styles.skip}>Skip to content</a>
 
-      <header className={styles.header}>
-        <Link href="/" className={brand.wordmark} data-replay-public-copy="">
-          <span className={brand.brandMark} aria-hidden="true">PS</span>
-          PeerSupport
-        </Link>
-        <nav className={styles.desktopNav} aria-label="Main navigation" data-replay-public-copy="">
-          <NavigationLinks />
-        </nav>
-        <details className={styles.menu} data-replay-public-copy="">
-          <summary className={styles.menuToggle} aria-label="Menu">
-            <Menu size={20} aria-hidden="true" />
-          </summary>
-          <nav className={styles.mobileNav} aria-label="Main navigation">
-            <NavigationLinks />
-          </nav>
-        </details>
-        <div className={styles.account} data-replay-private="">
-          <HeaderAuthButton className={styles.control} />
-        </div>
-      </header>
+      <PublicNavbar />
 
       <main id="main-content" tabIndex={-1} className={styles.main}>
         <section id="about" aria-labelledby="home-heading" className={styles.hero}>

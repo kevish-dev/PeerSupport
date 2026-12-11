@@ -6,28 +6,6 @@
   color: var(--ink);
 }
 
-.header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 0.6rem;
-  min-height: var(--nav-height);
-  padding: 0.55rem var(--gutter);
-  border-bottom: 1px solid var(--rule);
-}
-
-.back {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-  min-height: 2.75rem;
-  font-size: 0.85rem;
-  font-weight: 700;
-}
-
-.back:hover { color: var(--accent); }
-
 .layout {
   position: relative;
   isolation: isolate;
@@ -315,8 +293,7 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .panel { animation: form-arrival 360ms ease-out both; }
-  :is(.back, .submit, .modeSwitch) svg { transition: transform 180ms ease; }
-  .back:is(:hover, :focus-visible) svg { transform: translateX(-0.2rem); }
+  :is(.submit, .modeSwitch) svg { transition: transform 180ms ease; }
   .submit:not(:disabled):is(:hover, :focus-visible) svg { transform: translateX(0.2rem); }
   .modeSwitch:not(:disabled):is(:hover, :focus-visible) svg { transform: translate(0.12rem, -0.12rem); }
 

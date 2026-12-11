@@ -1,4 +1,5 @@
 import { pageMetadata } from "../../lib/seo";
+import PublicNavbar from "../../components/public/PublicNavbar";
 
 export const metadata = pageMetadata({
   path: "/find-mentors",
@@ -7,5 +8,5 @@ export const metadata = pageMetadata({
 });
 
 export default function FindMentorsLayout({ children }) {
-  return children;
+  return <><PublicNavbar />{children}</>;
 }
