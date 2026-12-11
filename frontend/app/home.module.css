@@ -1,7 +1,7 @@
 .home {
   --section-space: clamp(2.5rem, 5vw, 5.5rem);
   --section-gap: clamp(1.5rem, 3vw, 2.5rem);
-  --hero-corner-radius: 0.65rem;
+  --hero-corner-radius: 4px;
   --public-navbar-bottom-border: 0;
   --public-navbar-control-radius: var(--hero-corner-radius);
   min-height: 100svh;
