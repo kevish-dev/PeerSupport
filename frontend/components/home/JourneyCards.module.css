@@ -13,17 +13,35 @@
 .card:last-child { margin-bottom: 0; }
 
 .panel {
+  --card-background: var(--paper);
+  --card-text: var(--ink);
+  --card-label: var(--accent);
+  --card-line: var(--rule);
   padding: clamp(1.35rem, 4.7vw, 4.85rem);
-  border: 1px solid var(--rule);
-  background: var(--paper);
-  color: var(--ink);
+  border: 1px solid var(--card-line);
+  background: var(--card-background);
+  color: var(--card-text);
   transform-origin: top center;
+}
+
+.card:nth-of-type(odd) .panel {
+  --card-background: var(--ink);
+  --card-text: var(--paper);
+  --card-label: var(--soft);
+  --card-line: color-mix(in srgb, var(--soft) 60%, var(--ink));
+}
+
+.card:nth-of-type(3) .panel {
+  --card-background: color-mix(in srgb, var(--paper) 65%, var(--soft));
+  --card-text: var(--ink);
+  --card-label: var(--ink);
+  --card-line: var(--soft);
 }
 
 .panel h3 {
   margin: 0;
   padding-block-end: clamp(1rem, 3vw, 2.65rem);
-  border-bottom: 1px solid var(--rule);
+  border-bottom: 1px solid var(--card-line);
   font-family: var(--display);
   font-size: clamp(2.15rem, 5.1vw, 5.25rem);
   font-weight: 900;
@@ -42,7 +60,7 @@
 
 .label {
   margin: 0 0 0.6rem;
-  color: var(--accent);
+  color: var(--card-label);
   font-size: 0.76rem;
   font-weight: 700;
   line-height: 1.25;
