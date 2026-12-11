@@ -39,9 +39,9 @@ export default function HomePage() {
               <span className={styles.headingSubtitle}>Through First-hand B-School Experience</span>
             </h1>
             <div className={styles.intro}>
-              <p className={styles.callout}>One-to-one CAT and MBA mentorship</p>
+              <p className={styles.callout}>One-to-one MBA mentorship</p>
               <p className={styles.description}>
-                Get guidance on CAT preparation, mock analysis, and MBA interviews from mentors who know the process.
+                Get guidance on MBA entrance exam preparation, mock analysis, and interviews from mentors who know the process.
               </p>
             </div>
           </div>
