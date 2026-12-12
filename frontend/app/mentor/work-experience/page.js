@@ -10,11 +10,11 @@ import styles from "../../../components/shared/Workspace.module.css";
 
 function getExperience(profile) {
   if (profile.professionalExperience) {
-    const { hasExperience, years, company, role } = profile.professionalExperience;
-    return { hasExperience, years: years ?? "", company: company || "", role: role || "" };
+    const { hasExperience, years, company, role, sector } = profile.professionalExperience;
+    return { hasExperience, years: years ?? "", company: company || "", role: role || "", sector: sector || "" };
   }
   const [years = "", company = "", role = ""] = (profile.workExperience || "").split("|");
-  return { hasExperience: Boolean(years || company || role), years, company, role };
+  return { hasExperience: Boolean(years || company || role), years, company, role, sector: "" };
 }
 
 export default function WorkExperiencePage() {
@@ -55,7 +55,13 @@ export default function WorkExperiencePage() {
     try {
       const result = await mentorProfileApi.update({
         professionalExperience: form.hasExperience
-          ? { hasExperience: true, years: Number(form.years), company: form.company.trim(), role: form.role.trim() }
+          ? {
+            hasExperience: true,
+            years: Number(form.years),
+            company: form.company.trim(),
+            role: form.role.trim(),
+            sector: form.sector.trim(),
+          }
           : { hasExperience: false },
       });
       setForm(getExperience(result.data.profile));
@@ -92,6 +98,7 @@ export default function WorkExperiencePage() {
                   <Field label="Years of experience" type="number" min={0} max={60} step="any" required {...field("years")} />
                   <Field label="Company" maxLength={120} required {...field("company")} />
                   <Field label="Role" maxLength={120} required {...field("role")} />
+                  <Field label="Company sector" placeholder="E.g. financial services" maxLength={120} {...field("sector")} />
                 </div>
               )}
             </fieldset>

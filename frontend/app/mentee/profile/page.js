@@ -7,6 +7,8 @@ import { toast } from "sonner";
 import useAuthStore from "../../../store/useAuthStore";
 import { menteeProfileApi, resolveUploadUrl } from "../../../lib/api";
 import DocumentManager from "../../../components/mentee/DocumentManager";
+import MenteeExamFields, { CAT_PERCENTILES, appendMenteeExamFields, getMenteeExamError, getMenteeExamFields } from "../../../components/mentee/MenteeExamFields";
+import MenteeWorkHistory, { WorkHistoryList, appendWorkHistory, editableWorkHistory, getWorkHistoryError } from "../../../components/mentee/MenteeWorkHistory";
 import FileUpload, { PHOTO_FILE_TYPES, RESUME_FILE_TYPES } from "../../../components/ui/file-upload";
 import { OnboardingField as Field } from "../../../components/onboarding/OnboardingFlow";
 import formStyles from "../../../components/onboarding/Onboarding.module.css";
@@ -14,7 +16,6 @@ import WorkspacePageHeader from "../../../components/shared/WorkspacePageHeader"
 import styles from "../../../components/shared/Workspace.module.css";
 
 const EDUCATION_TYPES = ["10th", "12th", "Graduation", "Post Graduation"];
-const CAT_SECTIONS = [["LRDI", "LRDI"], ["VARC", "VARC"], ["Quants", "Quant"]];
 const todayFormatter = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" });
 const dateFormatter = new Intl.DateTimeFormat("en-IN", { timeZone: "UTC", year: "numeric", month: "long", day: "numeric" });
 const mobileDigits = (value) => (value || "").replace(/^\+91\s*/, "").replace(/\D/g, "").replace(/^91(?=\d{10}$)/, "");
@@ -30,9 +31,9 @@ function editableProfile(profile, user) {
       fromYear: item.fromYear ?? "", toYear: item.toYear ?? "", score: item.score ?? "",
     })),
     workExperience: profile.workExperience || "",
+    professionalExperience: editableWorkHistory(profile),
     certifications: profile.certifications || "",
-    catHistory: Object.fromEntries(CAT_SECTIONS.map(([key]) => [key, profile.catHistory?.[key] ?? ""])),
-    otherMbaTest: { testName: profile.otherMbaTest?.testName || "", score: profile.otherMbaTest?.score ?? "" },
+    ...getMenteeExamFields(profile),
   };
 }
 
@@ -125,10 +126,11 @@ export default function MenteeProfileSettingsPage() {
     event.preventDefault();
     if (!form || saving) return;
     const name = form.name.trim();
-    const testName = form.otherMbaTest.testName.trim();
-    const testScore = form.otherMbaTest.score;
     if (!name) return setError("Enter your full name.");
-    if (Boolean(testName) !== isFilled(testScore)) return setError("Enter both the exam name and score, or clear both fields.");
+    const examError = getMenteeExamError(form);
+    if (examError) return setError(examError);
+    const workHistoryError = getWorkHistoryError(form.professionalExperience);
+    if (workHistoryError) return setError(workHistoryError);
     const invalidEducation = form.education.findIndex((item) => !item.institutionName.trim() || Number(item.fromYear) > Number(item.toYear));
     if (invalidEducation !== -1) {
       return setError(`Check the institution and year range for qualification ${invalidEducation + 1}.`);
@@ -141,14 +143,10 @@ export default function MenteeProfileSettingsPage() {
     body.append("education", JSON.stringify(form.education.map(({ type, institutionName, fromYear, toYear, score }) => ({
       type, institutionName: institutionName.trim(), fromYear: Number(fromYear), toYear: Number(toYear), score: Number(score),
     }))));
-    body.append("workExperience", form.workExperience.trim());
+    if (profile.workExperience) body.append("workExperience", form.workExperience.trim());
+    appendWorkHistory(body, form.professionalExperience);
     body.append("certifications", form.certifications.trim());
-    body.append("catHistory", JSON.stringify(Object.fromEntries(
-      Object.entries(form.catHistory).filter(([, score]) => isFilled(score)).map(([key, score]) => [key, Number(score)])
-    )));
-    if (testName || profile.otherMbaTest) {
-      body.append("otherMbaTest", JSON.stringify(testName ? { testName, score: Number(testScore) } : null));
-    }
+    appendMenteeExamFields(body, form);
     if (photo) body.append("profilePhoto", photo);
     if (resume) body.append("resume", resume);
 
@@ -203,13 +201,7 @@ export default function MenteeProfileSettingsPage() {
       ) }));
     },
   });
-  const nestedField = (group, name) => ({
-    value: form[group][name],
-    onChange: (event) => {
-      const value = event.target.value;
-      change((current) => ({ ...current, [group]: { ...current[group], [name]: value } }));
-    },
-  });
+  const otherExams = profile.otherMbaTests ?? (profile.otherMbaTest ? [profile.otherMbaTest] : []);
 
   const today = todayFormatter.format(new Date());
   const year = Number(today.slice(0, 4));
@@ -303,37 +295,47 @@ export default function MenteeProfileSettingsPage() {
 
             <Section title="Professional background">
               {form ? (
-                <div className={styles.profileFields}>
-                  <Field label="Work experience" as="textarea" rows={3} {...field("workExperience")} />
-                  <Field label="Certifications" as="textarea" rows={3} {...field("certifications")} />
-                </div>
+                <>
+                  <MenteeWorkHistory entries={form.professionalExperience} onChange={(update) => {
+                    change((current) => ({ ...current, professionalExperience: update(current.professionalExperience) }));
+                  }} />
+                  <div className={styles.profileFields}>
+                    {profile.workExperience && (
+                      <Field label="Previous work experience notes" as="textarea" rows={3} {...field("workExperience")} />
+                    )}
+                    <Field label="Certifications" as="textarea" rows={3} {...field("certifications")} />
+                  </div>
+                </>
               ) : (
                 <div className={styles.profileFields}>
-                  <div><h3 className="text-sm font-bold">Work experience</h3><p className={styles.bio}>{profile.workExperience || "Not added"}</p></div>
+                  <div>
+                    <h3 className="text-sm font-bold">Work experience</h3>
+                    {profile.professionalExperience?.length > 0 && <WorkHistoryList entries={profile.professionalExperience} />}
+                    {profile.workExperience && <p className={styles.bio}>{profile.workExperience}</p>}
+                    {!profile.professionalExperience?.length && !profile.workExperience && <p className={styles.muted}>Not added</p>}
+                  </div>
                   <div><h3 className="text-sm font-bold">Certifications</h3><p className={styles.bio}>{profile.certifications || "Not added"}</p></div>
                 </div>
               )}
             </Section>
 
             <Section title="Exam scores">
-              <div className={styles.profileGroup}>
-                <h3>CAT section percentiles</h3>
-                {form ? (
-                  <div className={styles.profileFields}>
-                    {CAT_SECTIONS.map(([key, label]) => <Field key={key} label={label} type="number" min={0} max={100}
-                      step="0.01" {...nestedField("catHistory", key)} />)}
+              {form ? <MenteeExamFields form={form} onChange={change} /> : (
+                <>
+                  <div className={styles.profileGroup}>
+                    <h3>CAT percentiles</h3>
+                    <Values items={CAT_PERCENTILES.map(([key, label]) => [label, profile.catHistory?.[key]])} />
                   </div>
-                ) : <Values items={CAT_SECTIONS.map(([key, label]) => [label, profile.catHistory?.[key]])} />}
-              </div>
-              <div className={styles.profileGroup}>
-                <h3>Other MBA exam</h3>
-                {form ? (
-                  <div className={styles.profileFields}>
-                    <Field label="Exam name" placeholder="E.g. GMAT or XAT" {...nestedField("otherMbaTest", "testName")} />
-                    <Field label="Score" type="number" min={0} step="any" {...nestedField("otherMbaTest", "score")} />
+                  <div className={styles.profileGroup}>
+                    <h3>Other MBA exams</h3>
+                    {otherExams.length ? otherExams.map((exam, index) => (
+                      <Values key={`${exam.testName}-${index}`} items={[
+                        ["Exam name", exam.testName], ["Score", exam.score], ["Overall percentile", exam.percentile],
+                      ]} />
+                    )) : <p className={styles.muted}>No other exams added.</p>}
                   </div>
-                ) : <Values items={[["Exam name", profile.otherMbaTest?.testName], ["Score", profile.otherMbaTest?.score]]} />}
-              </div>
+                </>
+              )}
             </Section>
 
             <Section title="Profile resume">

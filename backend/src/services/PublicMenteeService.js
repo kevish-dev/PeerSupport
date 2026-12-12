@@ -46,6 +46,7 @@ class PublicMenteeService {
         username: menteeProfile.username,
         education: menteeProfile.education,
         workExperience: menteeProfile.workExperience,
+        professionalExperience: menteeProfile.professionalExperience ?? [],
         certifications: menteeProfile.certifications,
         expectations: menteeProfile.expectations,
         skillsets: menteeProfile.skillsets,

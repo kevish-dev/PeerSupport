@@ -25,11 +25,36 @@ export default function useAgoraCall(bookingId) {
   const screenTrackRef = useRef(null);
   const originalVideoTrackRef = useRef(null);
 
+  const callGeneration = useRef(0);
+
+  const leaveCall = useCallback(async () => {
+    callGeneration.current += 1;
+    const client = clientRef.current;
+    clientRef.current = null;
+
+    // The screen track can also be the local video track.
+    const tracks = new Set([...Object.values(localTracksRef.current), screenTrackRef.current, originalVideoTrackRef.current]);
+    tracks.forEach((track) => track?.close());
+    localTracksRef.current = { audio: null, video: null };
+    originalVideoTrackRef.current = null;
+    screenTrackRef.current = null;
+
+    setLocalTracks({ audio: null, video: null });
+    setJoined(false);
+    setRemoteUsers([]);
+    setConnectionState("DISCONNECTED");
+    setScreenSharing(false);
+    await client?.leave();
+  }, []);
+
   // Join the channel
   const join = useCallback(async () => {
     if (joined || joining) return;
     setJoining(true);
     setError(null);
+    const generation = ++callGeneration.current;
+    let client;
+    const isCurrent = () => generation === callGeneration.current;
 
     try {
       // Dynamically import Agora SDK (client-side only)
@@ -38,15 +63,18 @@ export default function useAgoraCall(bookingId) {
 
       // 1. Get token from backend
       const res = await meetingApi.getToken(bookingId);
-      const { appId, channel, token, uid } = res.data;
+      const { appId, channel, token, uid, serverTime } = res.data;
+      const clockOffset = serverTime - Date.now();
+      if (!isCurrent()) return;
 
       // 2. Create client
-      const client = AgoraRTC.createClient({ mode: "rtc", codec: "vp8" });
+      client = AgoraRTC.createClient({ mode: "rtc", codec: "vp8" });
       clientRef.current = client;
 
       // 3. Set up event handlers
       client.on("user-published", async (user, mediaType) => {
         await client.subscribe(user, mediaType);
+        if (!isCurrent()) return;
         setRemoteUsers((prev) => {
           const existing = prev.find((u) => u.uid === user.uid);
           if (existing) {
@@ -57,21 +85,27 @@ export default function useAgoraCall(bookingId) {
       });
 
       client.on("user-unpublished", (user, mediaType) => {
+        if (!isCurrent()) return;
         setRemoteUsers((prev) =>
           prev.map((u) => (u.uid === user.uid ? user : u))
         );
       });
 
       client.on("user-left", (user) => {
+        if (!isCurrent()) return;
         setRemoteUsers((prev) => prev.filter((u) => u.uid !== user.uid));
       });
 
       client.on("connection-state-change", (curState) => {
-        setConnectionState(curState);
+        if (isCurrent()) setConnectionState(curState);
       });
 
       // 4. Join channel
       await client.join(appId, channel, token, uid);
+      if (!isCurrent()) {
+        await client.leave().catch(() => {});
+        return;
+      }
 
       // 5. Create local tracks
       const [audioTrack, videoTrack] =
@@ -87,24 +121,35 @@ export default function useAgoraCall(bookingId) {
           }
         );
 
+      if (!isCurrent()) {
+        audioTrack.close();
+        videoTrack.close();
+        return;
+      }
+
       localTracksRef.current = { audio: audioTrack, video: videoTrack };
       setLocalTracks({ audio: audioTrack, video: videoTrack });
 
       // 6. Publish
       await client.publish([audioTrack, videoTrack]);
+      if (!isCurrent()) return;
+      await meetingApi.recordJoin(bookingId);
+      if (!isCurrent()) return;
 
       setJoined(true);
       setConnectionState("CONNECTED");
 
-      return res.data; // Return booking info
+      return { ...res.data, clockOffset };
     } catch (err) {
+      if (!isCurrent()) return;
+      await leaveCall().catch(() => {});
       console.error("Agora join error:", err);
       setError(err.message || "Failed to join meeting");
       throw err;
     } finally {
       setJoining(false);
     }
-  }, [bookingId, joined, joining]);
+  }, [bookingId, joined, joining, leaveCall]);
 
   // Toggle microphone
   const toggleMic = useCallback(async () => {
@@ -149,14 +194,20 @@ export default function useAgoraCall(bookingId) {
       try {
         const AgoraRTC = (await import("agora-rtc-sdk-ng")).default;
         const screenTrack = await AgoraRTC.createScreenVideoTrack({}, "disable");
+        if (clientRef.current !== client) {
+          screenTrack.close();
+          return;
+        }
+        screenTrackRef.current = screenTrack;
 
         // Save original camera track
         originalVideoTrackRef.current = localTracksRef.current.video;
         await client.unpublish(localTracksRef.current.video);
 
         // Publish screen track
-        screenTrackRef.current = screenTrack;
+        if (clientRef.current !== client) return;
         await client.publish(screenTrack);
+        if (clientRef.current !== client) return;
 
         localTracksRef.current.video = screenTrack;
         setLocalTracks((prev) => ({ ...prev, video: screenTrack }));
@@ -174,46 +225,10 @@ export default function useAgoraCall(bookingId) {
     }
   }, [joined, screenSharing]);
 
-  // Leave call
-  const leaveCall = useCallback(async () => {
-    const client = clientRef.current;
-
-    // Close screen track if active
-    if (screenTrackRef.current) {
-      screenTrackRef.current.close();
-      screenTrackRef.current = null;
-    }
-    if (originalVideoTrackRef.current) {
-      originalVideoTrackRef.current.close();
-      originalVideoTrackRef.current = null;
-    }
-
-    // Close local tracks
-    if (localTracksRef.current.audio) {
-      localTracksRef.current.audio.close();
-    }
-    if (localTracksRef.current.video) {
-      localTracksRef.current.video.close();
-    }
-    localTracksRef.current = { audio: null, video: null };
-    setLocalTracks({ audio: null, video: null });
-
-    // Leave channel
-    if (client) {
-      await client.leave();
-      clientRef.current = null;
-    }
-
-    setJoined(false);
-    setRemoteUsers([]);
-    setConnectionState("DISCONNECTED");
-    setScreenSharing(false);
-  }, []);
-
   // Cleanup on unmount
   useEffect(() => {
     return () => {
-      leaveCall();
+      void leaveCall().catch(() => {});
     };
   }, [leaveCall]);
 

@@ -1,7 +1,7 @@
 import { isStaff, staffHome } from "../../lib/staffRoles";
 
 export const MENTEE_NAV_ITEMS = [
-  { label: "Home", href: "/mentee/dashboard" },
+  { label: "Dashboard", href: "/mentee/dashboard" },
   { label: "My Sessions", href: "/mentee/sessions" },
   { label: "Analytics", href: "/mentee/analytics" },
   { label: "Explore Mentors", href: "/mentee/find-mentors" },

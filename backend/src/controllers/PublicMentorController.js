@@ -93,7 +93,7 @@ const formatWorkExp = (raw, professionalExp) => {
     const yrs = professionalExp.years ? `${professionalExp.years} yrs` : '';
     const comp = professionalExp.company ? ` at ${professionalExp.company}` : '';
     const role = professionalExp.role ? ` as ${professionalExp.role}` : '';
-    const text = `${yrs}${comp}${role}`.trim();
+    const text = [`${yrs}${comp}${role}`.trim(), professionalExp.sector].filter(Boolean).join(' · ');
     return text || null;
   }
   if (!raw) return null;

@@ -375,13 +375,22 @@ export const v2Api = {
 // ─── Meeting APIs (Agora Video) ──────────────────────────────────────────────
 
 export const meetingApi = {
+  getStatus(bookingId, { signal, summary = false } = {}) {
+    const query = summary ? "?summary=1" : "";
+    return apiRequest(`/meetings/${bookingId}/status${query}`, { cache: "no-store", signal });
+  },
   /** Get Agora RTC token for a booking session */
   getToken(bookingId) {
-    return apiRequest(`/meetings/${bookingId}/token`);
+    return apiRequest(`/meetings/${bookingId}/token`, { cache: "no-store" });
   },
-  /** Signal that this participant has finished the meeting */
+  recordJoin(bookingId) {
+    return apiRequest(`/meetings/${bookingId}/join`, { method: "PATCH" });
+  },
   finish(bookingId) {
     return apiRequest(`/meetings/${bookingId}/finish`, { method: "PATCH" });
+  },
+  closeExpired(bookingId, { signal } = {}) {
+    return apiRequest(`/meetings/${bookingId}/close`, { method: "PATCH", signal });
   },
 };
 

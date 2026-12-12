@@ -40,6 +40,40 @@ const otherMbaTestSchema = z.preprocess(
   }).nullable()
 ).optional();
 
+const parseExamJson = (value) => {
+  if (typeof value !== 'string') return value;
+  try { return JSON.parse(value); } catch { return value; }
+};
+
+const examNumber = z.union([z.number(), z.string().trim().min(1)]);
+const percentile = examNumber.pipe(z.coerce.number().finite().min(0).max(100)).optional();
+
+const catHistorySchema = z.preprocess(parseExamJson, z.object({
+  overall: percentile,
+  LRDI: percentile,
+  VARC: percentile,
+  Quants: percentile,
+}).nullable()).optional();
+
+const otherMbaTestsSchema = z.preprocess(parseExamJson, z.array(z.object({
+  testName: z.string().trim().min(1, 'Exam name is required'),
+  score: examNumber.pipe(z.coerce.number().finite().min(0)).optional(),
+  percentile,
+}).refine(({ score, percentile: result }) => score !== undefined || result !== undefined, {
+  message: 'Enter a score or overall percentile for each exam',
+  path: ['score'],
+}))).optional();
+
+const professionalExperienceSchema = z.preprocess(parseExamJson, z.array(z.object({
+  company: z.string().trim().min(1).max(120),
+  role: z.string().trim().min(1).max(120),
+  sector: z.string().trim().max(120).optional(),
+  duration: examNumber.pipe(z.coerce.number().finite().min(0)),
+  durationUnit: z.enum(['years', 'months']),
+}).refine(({ duration, durationUnit }) => (
+  durationUnit === 'years' ? duration <= 60 : Number.isInteger(duration) && duration <= 720
+), { message: 'Enter up to 60 years or 720 whole months', path: ['duration'] }))).optional();
+
 const optionalResumePathSchema = z
   .union([z.string().trim(), z.null()])
   .optional()
@@ -148,16 +182,11 @@ export const createMenteeProfileSchema = z.object({
     }))
   ).default([]),
   otherMbaTest: otherMbaTestSchema,
+  otherMbaTests: otherMbaTestsSchema,
   workExperience: normalizeOptionalText,
+  professionalExperience: professionalExperienceSchema,
   certifications: normalizeOptionalText,
-  catHistory: z.preprocess(
-    (value) => (typeof value === 'string' ? JSON.parse(value) : value),
-    z.object({
-      LRDI: z.coerce.number().min(0).max(100).optional(),
-      VARC: z.coerce.number().min(0).max(100).optional(),
-      Quants: z.coerce.number().min(0).max(100).optional(),
-    }).nullable()
-  ).optional(),
+  catHistory: catHistorySchema,
   resumeUrl: optionalResumePathSchema,
   profilePhotoUrl: optionalUrlSchema,
 });
@@ -177,18 +206,13 @@ export const updateMenteeProfileSchema = z.object({
     }))
   ).optional(),
   otherMbaTest: otherMbaTestSchema,
+  otherMbaTests: otherMbaTestsSchema,
   workExperience: normalizeOptionalText,
+  professionalExperience: professionalExperienceSchema,
   certifications: normalizeOptionalText,
   expectations: normalizeOptionalText,
   linkedInUrl: normalizeOptionalText,
-  catHistory: z.preprocess(
-    (value) => (typeof value === 'string' ? JSON.parse(value) : value),
-    z.object({
-      LRDI: z.coerce.number().min(0).max(100).optional(),
-      VARC: z.coerce.number().min(0).max(100).optional(),
-      Quants: z.coerce.number().min(0).max(100).optional(),
-    }).nullable()
-  ).optional(),
+  catHistory: catHistorySchema,
   resumeUrl: optionalResumePathSchema,
   profilePhotoUrl: optionalUrlSchema,
 });

@@ -161,10 +161,7 @@ function UpcomingSessionCard({ session, onViewDetails }) {
             </div>
           )}
         </div>
-        <div className="min-w-0">
-          <h4 className="truncate text-sm font-extrabold text-[var(--ink)]">{session.mentee?.name || "Mentee"}</h4>
-          <span className="inline-flex items-center bg-[var(--ink)] px-1.5 py-0.5 text-[10px] font-bold text-white mt-0.5">1:1</span>
-        </div>
+        <h4 className="min-w-0 truncate text-sm font-extrabold text-[var(--ink)]">{session.mentee?.name || "Mentee"}</h4>
       </div>
       <p className="text-sm font-bold text-[var(--ink)] mb-2 line-clamp-1">{session.serviceName}</p>
       <div className="space-y-1 mb-3">
@@ -242,13 +239,10 @@ function DaySessionCard({ session, onViewDetails }) {
           <Users size={14} className="text-[var(--muted)]" />
           {session.mentee?.name || "Mentee"}
         </p>
-        <div className="flex items-center gap-3 flex-wrap">
-          <span className="flex items-center gap-1 text-xs text-[var(--muted)]">
-            <Clock size={13} className="text-[var(--muted)]" />
-            {format(startDate, "h:mm a")} - {format(endDate, "h:mm a")}
-          </span>
-          <span className="inline-flex items-center bg-[var(--ink)] px-1.5 py-0.5 text-[10px] font-bold text-white">1:1</span>
-        </div>
+        <span className="flex items-center gap-1 text-xs text-[var(--muted)]">
+          <Clock size={13} className="text-[var(--muted)]" />
+          {format(startDate, "h:mm a")} - {format(endDate, "h:mm a")}
+        </span>
         {session.purposeOfCall && (
           <div className="mt-3 border border-dashed border-[var(--rule)] bg-[var(--surface)] px-3 py-2">
             <p className="text-xs text-[var(--muted)] leading-relaxed line-clamp-2">{session.purposeOfCall}</p>

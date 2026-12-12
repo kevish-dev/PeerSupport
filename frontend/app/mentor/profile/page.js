@@ -50,6 +50,7 @@ function profileFields(profile) {
     workYears: experience.years ?? "",
     workCompany: experience.company || "",
     workRole: experience.role || "",
+    workSector: experience.sector || "",
     expertiseTags: profile.expertiseTags || [],
     bio: profile.bio || "",
   };
@@ -119,9 +120,9 @@ export default function MentorProfilePage() {
   async function saveProfile(event) {
     event.preventDefault();
     if (saving || !form) return;
-    const hasExperience = [form.workYears, form.workCompany, form.workRole].some((value) => String(value).trim());
+    const hasExperience = [form.workYears, form.workCompany, form.workRole, form.workSector].some((value) => String(value).trim());
     if (hasExperience && (String(form.workYears).trim() === "" || !form.workCompany.trim() || !form.workRole.trim())) {
-      setError("Add the years, company and role for your work experience, or clear all three fields.");
+      setError("Add the years, company and role for your work experience, or clear the work experience fields.");
       return;
     }
     if (!form.expertiseTags.length) {
@@ -140,7 +141,12 @@ export default function MentorProfilePage() {
       },
       professionalExperience: {
         hasExperience,
-        ...(hasExperience ? { years: Number(form.workYears), company: form.workCompany, role: form.workRole } : {}),
+        ...(hasExperience ? {
+          years: Number(form.workYears),
+          company: form.workCompany,
+          role: form.workRole,
+          sector: form.workSector.trim(),
+        } : {}),
       },
     };
     let payload = data;
@@ -321,8 +327,12 @@ export default function MentorProfilePage() {
                 <Field label="Years of experience" type="number" min={0} max={60} step="any" {...field("workYears")} />
                 <Field label="Company" maxLength={120} {...field("workCompany")} />
                 <Field label="Role" maxLength={120} {...field("workRole")} />
+                <Field label="Company sector" placeholder="E.g. financial services" maxLength={120} {...field("workSector")} />
               </div>
-            ) : <ProfileValues fields={[["Years of experience", saved.workYears === "" ? "" : String(saved.workYears)], ["Company", saved.workCompany], ["Role", saved.workRole]]} />}
+            ) : <ProfileValues fields={[
+              ["Years of experience", saved.workYears === "" ? "" : String(saved.workYears)],
+              ["Company", saved.workCompany], ["Role", saved.workRole], ["Company sector", saved.workSector],
+            ]} />}
           </ProfileSection>
 
           <ProfileSection title="Account and verification">

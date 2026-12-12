@@ -2,8 +2,6 @@
  * Feedback Service
  *
  * Post-session feedback written by the mentor and shared with the mentee.
- * Submitting feedback is what unlocks a mentor's ability to mark a session
- * complete — see MeetingService.finishMeeting.
  */
 
 import { prisma } from '../config/database.js';
@@ -262,14 +260,6 @@ class FeedbackService {
     }));
   }
 
-  /** Whether feedback exists — used to gate session completion. */
-  async hasFeedback(bookingId) {
-    const feedback = await prisma.sessionFeedback.findUnique({
-      where: { bookingId },
-      select: { id: true },
-    });
-    return Boolean(feedback);
-  }
 }
 
 export default new FeedbackService();

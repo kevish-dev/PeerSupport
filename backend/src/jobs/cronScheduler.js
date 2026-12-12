@@ -5,14 +5,14 @@ import { deliverPerformanceEvents } from '../observability/posthogPerformance.js
  * Cron Scheduler
  *
  * Automates marketplace operations:
- * 1. Auto-complete sessions past endTime + 30min
+ * 1. Auto-complete sessions after the meeting wrap-up
  * 2. Auto-mark no-shows (15min grace after startTime)
  *
  * Uses simple setInterval-based scheduling (no external cron dependency).
  */
 
 import { prisma } from '../config/database.js';
-import walletService from '../services/WalletService.js';
+import meetingService, { MEETING_WRAP_UP_MS } from '../services/MeetingService.js';
 import emailService from '../services/EmailService.js';
 import notifications from '../services/NotificationService.js';
 import payments from '../services/PaymentService.js';
@@ -21,7 +21,7 @@ import { emitSlotUpdate } from '../config/socket.js';
 import { utcToIst } from '../utils/timezoneUtils.js';
 
 const INTERVALS = {
-  AUTO_COMPLETE: 10 * 60 * 1000,     // Every 10 minutes
+  AUTO_COMPLETE: 15_000,             // Fallback when neither browser requests completion
   NO_SHOW_CHECK: 5 * 60 * 1000,      // Every 5 minutes
   PAYMENT_EXPIRY: 5 * 60 * 1000,     // Every 5 minutes
   REMINDERS: 10 * 60 * 1000,         // Every 10 minutes
@@ -69,6 +69,7 @@ class CronScheduler {
     this._timers.push(setInterval(deliverOnboardingEvents, 30_000));
     this._timers.push(setInterval(deliverPerformanceEvents, 10_000));
     void reconcileCashfree();
+    void this._autoCompleteSessions();
     void this._runOperations();
 
     console.log('⏰ Cron jobs registered: auto-complete, no-show-check, payment-expiry, reminders');
@@ -98,72 +99,36 @@ class CronScheduler {
     console.log('⏰ Cron scheduler stopped');
   }
 
-  /**
-   * Auto-complete CONFIRMED sessions where endTime + 30min has passed.
-   */
   async _autoCompleteSessions() {
+    if (this._autoCompletionRunning) return;
+    this._autoCompletionRunning = true;
     try {
-      const cutoff = new Date(Date.now() - 30 * 60 * 1000); // 30 min ago
-
-      const sessions = await prisma.booking.findMany({
-        where: {
-          status: { in: ['CONFIRMED', 'IN_PROGRESS'] },
-          endTime: { lt: cutoff },
-        },
-        include: { attendance: true },
-      });
-
-      if (sessions.length === 0) return;
-
-      // Never pay a mentor for an unattended or one-sided session. Both users
-      // must have joined and shared at least 15 minutes of the call.
-      const eligible = sessions.filter((session) => {
-        const attendance = session.attendance;
-        if (!attendance?.mentorJoinedAt || !attendance?.menteeJoinedAt) return false;
-        const sharedStart = Math.max(attendance.mentorJoinedAt.getTime(), attendance.menteeJoinedAt.getTime());
-        return session.endTime.getTime() - sharedStart >= 15 * 60 * 1000;
-      });
-
-      let count = 0;
-      for (const session of eligible) {
-        const updated = await prisma.booking.updateMany({
-          where: { id: session.id, status: { in: ['CONFIRMED', 'IN_PROGRESS'] } },
-          data: { status: 'COMPLETED' },
-        });
-        if (updated.count) {
-          count += 1;
-          await walletService.releaseEarningsForCompletedBooking(session.id);
-        }
-      }
-
-      if (count > 0) {
-        console.log(`[Cron] Auto-completed ${count} session(s)`);
-      }
+      await meetingService.completeExpiredSessions();
     } catch (err) {
       console.error('[Cron] auto-complete error:', err.message);
+    } finally {
+      this._autoCompletionRunning = false;
     }
   }
 
   /**
-   * Check for no-shows: CONFIRMED sessions where startTime + 15min has passed
-   * and no attendance record exists.
+   * Check for no-shows once the meeting window closes.
    */
   async _checkNoShows() {
     try {
-      const cutoff = new Date(Date.now() - 15 * 60 * 1000); // 15 min ago
-
-      const sessions = await prisma.booking.findMany({
+      const now = Date.now();
+      const cutoff = new Date(now - 15 * 60 * 1000);
+      const meetingClosedBy = new Date(now - MEETING_WRAP_UP_MS);
+      const pastSessions = await prisma.booking.findMany({
         where: {
           status: { in: ['CONFIRMED', 'IN_PROGRESS'] },
           startTime: { lt: cutoff },
+          endTime: { lte: meetingClosedBy },
         },
         include: { attendance: true },
       });
 
-      // Only process if endTime has also passed (don't mark in-progress sessions)
-      const now = new Date();
-      const pastSessions = sessions.filter((s) => s.endTime < now);
-
+      let count = 0;
       for (const session of pastSessions) {
         const attendance = session.attendance;
         const mentorJoined = Boolean(attendance?.mentorJoinedAt);
@@ -173,9 +138,17 @@ class CronScheduler {
         // When both are absent the existing business policy treats it as a
         // mentee no-show. If only one attended, assign the no-show accurately.
         const status = menteeJoined && !mentorJoined ? 'NO_SHOW_MENTOR' : 'NO_SHOW_MENTEE';
-        await prisma.$transaction(async (tx) => {
+        count += await prisma.$transaction(async (tx) => {
           const updated = await tx.booking.updateMany({
-            where: { id: session.id, status: { in: ['CONFIRMED', 'IN_PROGRESS'] } },
+            where: {
+              id: session.id,
+              endTime: session.endTime,
+              status: { in: ['CONFIRMED', 'IN_PROGRESS'] },
+              attendance: { is: attendance ? {
+                mentorJoinedAt: attendance.mentorJoinedAt,
+                menteeJoinedAt: attendance.menteeJoinedAt,
+              } : null },
+            },
             data: { status },
           });
           if (updated.count) {
@@ -184,11 +157,12 @@ class CronScheduler {
               data: { needsRefundReview: true },
             });
           }
+          return updated.count;
         });
       }
 
-      if (pastSessions.length > 0) {
-        console.log(`[Cron] Marked ${pastSessions.length} session(s) as no-show`);
+      if (count > 0) {
+        console.log(`[Cron] Marked ${count} session(s) as no-show`);
       }
     } catch (err) {
       console.error('[Cron] no-show-check error:', err.message);

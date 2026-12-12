@@ -40,7 +40,7 @@ export const ADMIN_NAV_ITEMS = [
   {
     href: "/admin/bookings",
     label: "Bookings",
-    description: "Monitor live 1:1 sessions, reschedule or override booking statuses",
+    description: "Monitor live sessions, reschedule or override booking statuses",
     icon: Calendar,
     shortcut: "G B",
     key: "bookings",

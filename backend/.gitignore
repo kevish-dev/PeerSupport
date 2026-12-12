@@ -28,6 +28,8 @@ Thumbs.db
 # Existing local migration experiments stay untracked; ship the integrity
 # migration that accompanies this change.
 prisma/migrations/*
+!prisma/migrations/20261213000000_mentee_professional_experience/
+!prisma/migrations/20261213000000_mentee_professional_experience/migration.sql
 !prisma/migrations/20260719000000_booking_integrity/
 !prisma/migrations/20260719000000_booking_integrity/migration.sql
 !prisma/migrations/20260803000000_mentor_onboarding_quality/

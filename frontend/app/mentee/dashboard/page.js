@@ -41,14 +41,9 @@ function UpcomingSessionCard({ session }) {
       <div>
         <h4 className="font-bold text-[var(--ink)]">{session.mentorName}</h4>
         <p className="text-sm font-medium text-[var(--muted)]">{session?.serviceType?.replace(/_/g, " ")}</p>
-        <div className="mt-2 flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center bg-[var(--ink)] px-2 py-0.5 text-xs font-bold text-white">
-            1:1
-          </span>
-          <span className="text-xs font-medium text-[var(--muted)]">
-            {format(new Date(session.startTime), "EEE, MMM d • h:mm a")}
-          </span>
-        </div>
+        <p className="mt-2 text-xs font-medium text-[var(--muted)]">
+          {format(new Date(session.startTime), "EEE, MMM d • h:mm a")}
+        </p>
       </div>
     </div>
     <button

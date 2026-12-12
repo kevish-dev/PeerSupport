@@ -1,7 +1,7 @@
 import { Home, Users, Calendar, Wallet, User, Briefcase, CalendarDays, BarChart3 } from "lucide-react";
 
 export const MENTOR_NAV_ITEMS = [
-  { label: "Home", href: "/mentor/dashboard", icon: Home, requiresApproval: true },
+  { label: "Dashboard", href: "/mentor/dashboard", icon: Home, requiresApproval: true },
   { label: "My Mentees", href: "/mentor/mentees", icon: Users, requiresApproval: true },
   { label: "Sessions", href: "/mentor/bookings", icon: Calendar, requiresApproval: true },
   { label: "Analytics", href: "/mentor/analytics", icon: BarChart3, requiresApproval: true },

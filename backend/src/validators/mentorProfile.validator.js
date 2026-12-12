@@ -101,6 +101,7 @@ const professionalExperienceSchema = parseJsonField(z.object({
   years: z.coerce.number().min(0).max(60).optional(),
   company: z.string().trim().max(120).optional(),
   role: z.string().trim().max(120).optional(),
+  sector: z.string().trim().max(120).optional(),
 }).superRefine((value, ctx) => {
   if (value.hasExperience && (value.years === undefined || value.years === null || Number.isNaN(value.years) || !value.company || !value.role)) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Years, company, and role are required when work experience is selected' });

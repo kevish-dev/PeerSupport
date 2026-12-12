@@ -84,10 +84,6 @@ export default function MentorBookingDetailsModal({ session, mentee, onClose, on
               <span className="font-bold text-[var(--ink)]">{mentee?.name || session.menteeName || "Unknown Mentee"}</span>
             </div>
             <div className="flex justify-between py-1">
-              <span className="text-[var(--muted)]">Session Type:</span>
-              <span className="font-bold text-[var(--ink)]">1:1</span>
-            </div>
-            <div className="flex justify-between py-1">
               <span className="text-[var(--muted)]">Duration:</span>
               <span className="font-bold text-[var(--ink)]">{session.durationMinutes || 60} minutes</span>
             </div>

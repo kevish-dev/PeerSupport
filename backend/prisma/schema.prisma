@@ -178,7 +178,8 @@ model MenteeProfile {
 
   otherMbaTest Json?
 
-  workExperience String?
+  workExperience         String?
+  professionalExperience Json?
 
   certifications String?
 

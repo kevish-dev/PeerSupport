@@ -7,10 +7,14 @@ const router = Router();
 // All meeting routes require authentication
 router.use(authenticateJWT);
 
+router.get('/:bookingId/status', MeetingController.status);
+
 // GET /api/meetings/:bookingId/token — get Agora RTC token
 router.get('/:bookingId/token', MeetingController.getToken);
 
-// PATCH /api/meetings/:bookingId/finish — signal participant finished
+router.patch('/:bookingId/join', MeetingController.join);
+
 router.patch('/:bookingId/finish', MeetingController.finish);
+router.patch('/:bookingId/close', MeetingController.closeExpired);
 
 export default router;

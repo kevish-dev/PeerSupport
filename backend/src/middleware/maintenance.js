@@ -5,7 +5,7 @@ const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 const ALLOWED_WRITES = [
   /^POST \/auth\/(login|logout|change-password|accept-invitation)$/,
   /^POST \/payments\/(verify|failure)$/,
-  /^PATCH \/meetings\/[^/]+\/finish$/,
+  /^PATCH \/meetings\/[^/]+\/(join|finish|close)$/,
   /^POST \/content\/support\/tickets(?:\/[^/]+\/reply)?$/,
   /^POST \/admin\/support\/tickets\/[^/]+\/reply$/,
   /^PATCH \/admin\/support\/tickets\/[^/]+\/(status|assignee)$/,

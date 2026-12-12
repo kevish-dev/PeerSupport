@@ -9,8 +9,7 @@ import agoraToken from 'agora-token';
 const { RtcTokenBuilder, RtcRole } = agoraToken;
 import { prisma } from '../config/database.js';
 import emailService from '../services/EmailService.js';
-import attendanceService from '../services/AttendanceService.js';
-import feedbackService from '../services/FeedbackService.js';
+import attendanceService, { MINIMUM_SHARED_ATTENDANCE_MINUTES } from '../services/AttendanceService.js';
 import walletService from '../services/WalletService.js';
 import crypto from 'crypto';
 
@@ -33,238 +32,257 @@ function userIdToUid(userId) {
   return hash.readUInt32BE(0);
 }
 
+export const MEETING_WRAP_UP_MS = 3 * 60 * 1000;
+const ACTIVE_STATUSES = ['CONFIRMED', 'IN_PROGRESS'];
+
+const getMeetingWindow = (booking) => ({
+  opensAt: new Date(booking.startTime.getTime() - 5 * 60 * 1000),
+  closesAt: new Date(booking.endTime.getTime() + MEETING_WRAP_UP_MS),
+});
+
+const participantRole = (booking, userId) => {
+  if (!booking) throw createServiceError(404, 'Booking not found');
+  if (booking.menteeId === userId) return 'mentee';
+  if (booking.mentorProfile?.userId === userId) return 'mentor';
+  throw createServiceError(403, 'You are not a participant of this session');
+};
+
 class MeetingService {
-  /**
-   * Generate an Agora RTC token for a booking session.
-   *
-   * Validates:
-   * - User is mentor or mentee of this booking
-   * - Booking is CONFIRMED
-   * - Current time is within the join window (startTime - 15min to endTime + 30min)
-   *
-   * @param {string} userId - Authenticated user's ID
-   * @param {string} bookingId - Booking ID (doubles as channel name)
-   * @returns {{ appId, channel, token, uid, booking }}
-   */
+  async getState(userId, bookingId) {
+    const booking = await prisma.booking.findUnique({
+      where: { id: bookingId },
+      select: { status: true, menteeId: true, mentorProfile: { select: { userId: true } } },
+    });
+    participantRole(booking, userId);
+    return { status: booking.status };
+  }
+
+  async getStatus(userId, bookingId) {
+    const booking = await prisma.booking.findUnique({
+      where: { id: bookingId },
+      include: {
+        mentee: { select: { name: true, profilePicture: true } },
+        mentorProfile: {
+          select: { userId: true, user: { select: { name: true, profilePicture: true } } },
+        },
+        mentorService: { select: { title: true, durationMinutes: true } },
+      },
+    });
+
+    return {
+      role: participantRole(booking, userId),
+      status: booking.status,
+      serverTime: Date.now(),
+      booking: {
+        id: booking.id,
+        startTime: booking.startTime,
+        endTime: booking.endTime,
+        ...getMeetingWindow(booking),
+        serviceName: booking.mentorService?.title || 'Session',
+        durationMinutes: booking.mentorService?.durationMinutes || 30,
+        mentor: booking.mentorProfile?.user,
+        mentee: booking.mentee,
+      },
+    };
+  }
+
+  assertJoinWindow(status, { opensAt, closesAt }, now) {
+    if (!ACTIVE_STATUSES.includes(status)) {
+      throw createServiceError(400, `Cannot join session — booking status is ${status}`);
+    }
+    if (now < opensAt.getTime()) {
+      const minutes = Math.ceil((opensAt.getTime() - now) / 60_000);
+      throw createServiceError(400, `Meeting room opens in ${minutes} minutes`);
+    }
+    if (now >= closesAt.getTime()) {
+      throw createServiceError(400, 'Meeting window has expired');
+    }
+  }
+
   async getToken(userId, bookingId) {
     if (!AGORA_APP_ID || !AGORA_APP_CERTIFICATE) {
       throw createServiceError(500, 'Agora credentials not configured');
     }
 
-    // Fetch booking with participants
-    const booking = await prisma.booking.findUnique({
-      where: { id: bookingId },
-      include: {
-        mentee: { select: { id: true, name: true, profilePicture: true } },
-        mentorProfile: {
-          include: {
-            user: { select: { id: true, name: true, profilePicture: true } },
-          },
-        },
-        mentorService: {
-          select: { title: true, durationMinutes: true },
-        },
-      },
-    });
+    const room = await this.getStatus(userId, bookingId);
+    const now = Date.now();
+    this.assertJoinWindow(room.status, room.booking, now);
 
-    if (!booking) {
-      throw createServiceError(404, 'Booking not found');
-    }
+    // Agora AccessToken2 takes lifetimes in seconds. Zero means the RTC
+    // privileges would not expire, so reject joins with less than a second left.
+    const lifetime = Math.floor(room.booking.closesAt.getTime() / 1000) - Math.floor(now / 1000);
+    if (lifetime < 1) throw createServiceError(400, 'Meeting window has expired');
 
-    // Authorization: must be mentee or mentor of this booking
-    const isMentee = booking.menteeId === userId;
-    const isMentor = booking.mentorProfile?.userId === userId;
-
-    if (!isMentee && !isMentor) {
-      throw createServiceError(403, 'You are not a participant of this session');
-    }
-
-    // Booking must be confirmed or in progress
-    if (booking.status !== 'CONFIRMED' && booking.status !== 'IN_PROGRESS') {
-      throw createServiceError(400, `Cannot join session — booking status is ${booking.status}`);
-    }
-
-    // Time window validation: startTime - 5min to endTime + 30min
-    const now = new Date();
-    const joinWindowStart = new Date(booking.startTime.getTime() - 5 * 60 * 1000);
-    const joinWindowEnd = new Date(booking.endTime.getTime() + 30 * 60 * 1000);
-
-    if (now < joinWindowStart) {
-      const minsUntilOpen = Math.ceil((joinWindowStart.getTime() - now.getTime()) / 60000);
-      throw createServiceError(400, `Meeting room opens in ${minsUntilOpen} minutes`);
-    }
-
-    if (now > joinWindowEnd) {
-      throw createServiceError(400, 'Meeting window has expired');
-    }
-
-    // Generate token
     const uid = userIdToUid(userId);
-    const channel = bookingId;
-    const role = RtcRole.PUBLISHER;
-
-    // Token expires at endTime + 30 min
-    const privilegeExpireTime = Math.floor(joinWindowEnd.getTime() / 1000);
-
     const token = RtcTokenBuilder.buildTokenWithUid(
       AGORA_APP_ID,
       AGORA_APP_CERTIFICATE,
-      channel,
+      bookingId,
       uid,
-      role,
-      privilegeExpireTime,
-      privilegeExpireTime
+      RtcRole.PUBLISHER,
+      lifetime,
+      lifetime,
     );
 
-    // Record attendance (fire-and-forget)
-    const attendanceRole = isMentor ? 'MENTOR' : 'MENTEE';
-    attendanceService.recordJoin(bookingId, userId, attendanceRole).then(async () => {
-      // Check if both participants have joined → transition to IN_PROGRESS
-      if (booking.status === 'CONFIRMED') {
-        const bothJoined = await attendanceService.bothAttended(bookingId);
-        if (bothJoined) {
-          await prisma.booking.update({
-            where: { id: bookingId },
-            data: { status: 'IN_PROGRESS' },
-          }).catch(() => {});
-        }
-      }
-    }).catch(() => {});
-
-    return {
-      appId: AGORA_APP_ID,
-      channel,
-      token,
-      uid,
-      role: isMentor ? 'mentor' : 'mentee',
-      booking: {
-        id: booking.id,
-        startTime: booking.startTime,
-        endTime: booking.endTime,
-        serviceName: booking.mentorService?.title || 'Session',
-        durationMinutes: booking.mentorService?.durationMinutes || 30,
-        mentor: {
-          name: booking.mentorProfile?.user?.name,
-          profilePicture: booking.mentorProfile?.user?.profilePicture,
-        },
-        mentee: {
-          name: booking.mentee?.name,
-          profilePicture: booking.mentee?.profilePicture,
-        },
-      },
-    };
+    return { ...room, appId: AGORA_APP_ID, channel: bookingId, uid, token };
   }
 
-  /**
-   * Signal that a participant has finished the meeting.
-   *
-   * Uses an in-memory tracker so each participant can independently
-   * signal "I'm done". The booking transitions to COMPLETED when:
-   *   - Both mentor and mentee have finished, OR
-   *   - The caller finishes and endTime has already passed
-   *
-   * @param {string} userId - Authenticated user's ID
-   * @param {string} bookingId
-   * @returns {{ completed: boolean, message: string }}
-   */
+  async joinMeeting(userId, bookingId) {
+    const booking = await prisma.booking.findUnique({
+      where: { id: bookingId },
+      select: {
+        status: true, startTime: true, endTime: true, menteeId: true,
+        mentorProfile: { select: { userId: true } },
+      },
+    });
+    const role = participantRole(booking, userId);
+    this.assertJoinWindow(booking.status, getMeetingWindow(booking), Date.now());
+    const attendance = await attendanceService.recordJoin(bookingId, userId, role === 'mentor' ? 'MENTOR' : 'MENTEE');
+    if (!attendance) throw createServiceError(503, 'Could not record meeting attendance. Please reconnect.');
+    if (attendance.mentorJoinedAt && attendance.menteeJoinedAt) {
+      await prisma.booking.updateMany({
+        where: { id: bookingId, endTime: booking.endTime, status: 'CONFIRMED' },
+        data: { status: 'IN_PROGRESS' },
+      });
+    }
+  }
+
+  async completeBooking(booking, mentorFinishedAt) {
+    const completed = await prisma.$transaction(async (tx) => {
+      const updated = await tx.booking.updateMany({
+        where: { id: booking.id, endTime: booking.endTime, status: { in: ACTIVE_STATUSES } },
+        data: { status: 'COMPLETED' },
+      });
+      if (updated.count && mentorFinishedAt) {
+        await tx.sessionAttendance.updateMany({
+          where: { bookingId: booking.id },
+          data: { mentorFinishedAt },
+        });
+      }
+      return Boolean(updated.count);
+    });
+    if (completed) await walletService.releaseEarningsForCompletedBooking(booking.id);
+    return completed;
+  }
+
+  async completeExpiredBooking(booking) {
+    const { closesAt } = getMeetingWindow(booking);
+    if (!attendanceService.hasMinimumSharedAttendance(
+      booking.attendance, MINIMUM_SHARED_ATTENDANCE_MINUTES, closesAt.getTime(),
+    )) return false;
+
+    return this.completeBooking(booking);
+  }
+
+  async completeExpiredSessions() {
+    const cutoff = new Date(Date.now() - MEETING_WRAP_UP_MS);
+    const latestJoinOffset = MEETING_WRAP_UP_MS - MINIMUM_SHARED_ATTENDANCE_MINUTES * 60_000;
+    const sessions = await prisma.$queryRaw`
+      SELECT booking.id, booking."endTime"
+      FROM "Booking" AS booking
+      JOIN "SessionAttendance" AS attendance ON attendance."bookingId" = booking.id
+      WHERE booking.status IN ('CONFIRMED', 'IN_PROGRESS')
+        AND booking."endTime" <= ${cutoff}
+        AND attendance."mentorJoinedAt" IS NOT NULL AND attendance."menteeJoinedAt" IS NOT NULL
+        AND GREATEST(attendance."mentorJoinedAt", attendance."menteeJoinedAt")
+          <= booking."endTime" + (${latestJoinOffset}::integer * interval '1 millisecond')
+      ORDER BY booking."endTime", booking.id
+      LIMIT 100
+    `;
+
+    for (const session of sessions) {
+      await this.completeBooking(session);
+    }
+  }
+
+  async closeExpiredMeeting(userId, bookingId) {
+    const booking = await prisma.booking.findUnique({
+      where: { id: bookingId },
+      select: {
+        id: true, status: true, startTime: true, endTime: true, menteeId: true,
+        mentorProfile: { select: { userId: true } },
+        attendance: true,
+      },
+    });
+    participantRole(booking, userId);
+
+    if (booking.status === 'COMPLETED') {
+      return { completed: true, message: 'Session is already completed' };
+    }
+    if (Date.now() < getMeetingWindow(booking).closesAt.getTime()) {
+      throw createServiceError(409, 'The meeting window is still open');
+    }
+
+    const completed = ACTIVE_STATUSES.includes(booking.status) && await this.completeExpiredBooking(booking);
+    const current = completed ? { status: 'COMPLETED' } : await prisma.booking.findUnique({
+      where: { id: bookingId },
+      select: { status: true },
+    });
+    return current?.status === 'COMPLETED'
+      ? { completed: true, message: 'The session ended after the three-minute wrap-up.' }
+      : { completed: false, message: 'The meeting window closed. Check your sessions for the booking status.' };
+  }
+
+  /** Complete the booking on the mentor's confirmation. */
   async finishMeeting(userId, bookingId) {
     const booking = await prisma.booking.findUnique({
       where: { id: bookingId },
       include: {
         mentorProfile: {
-          include: {
-            user: { select: { id: true, name: true, email: true } },
-          },
+          select: { userId: true, user: { select: { name: true, email: true } } },
         },
-        mentee: { select: { id: true, name: true, email: true } },
+        attendance: true,
+        mentee: { select: { name: true, email: true } },
         mentorService: { select: { title: true } },
       },
     });
 
-    if (!booking) {
-      throw createServiceError(404, 'Booking not found');
+    if (participantRole(booking, userId) !== 'mentor') {
+      throw createServiceError(403, 'Only the mentor can finish this session');
     }
-
-    // Must be a participant
-    const isMentee = booking.menteeId === userId;
-    const isMentor = booking.mentorProfile?.user?.id === userId;
-    if (!isMentee && !isMentor) {
-      throw createServiceError(403, 'Not a participant of this session');
-    }
-
-    // Already completed
     if (booking.status === 'COMPLETED') {
       return { completed: true, message: 'Session is already completed' };
     }
-
-    // Only works on CONFIRMED or IN_PROGRESS bookings
-    if (booking.status !== 'CONFIRMED' && booking.status !== 'IN_PROGRESS') {
-      return { completed: false, message: `Booking status is ${booking.status}` };
+    if (!ACTIVE_STATUSES.includes(booking.status)) {
+      throw createServiceError(409, `Cannot finish session — booking status is ${booking.status}`);
     }
 
-    if (new Date() < new Date(booking.startTime)) {
+    const now = Date.now();
+    if (now < booking.startTime.getTime()) {
       throw createServiceError(400, 'A session cannot be completed before its scheduled start time');
     }
-
-    // Feedback is the mentor's deliverable for the session, so they cannot sign
-    // off until it exists. The mentee is unaffected, and the auto-complete cron
-    // still closes the booking later, so an unwritten form never strands a payout.
-    if (isMentor && !(await feedbackService.hasFeedback(bookingId))) {
-      throw createServiceError(
-        400,
-        'Submit your session feedback before marking this session complete'
-      );
+    const { closesAt } = getMeetingWindow(booking);
+    if (!attendanceService.hasMinimumSharedAttendance(
+      booking.attendance, MINIMUM_SHARED_ATTENDANCE_MINUTES, Math.min(now, closesAt.getTime()),
+    )) {
+      throw createServiceError(400, `Both participants must attend for at least ${MINIMUM_SHARED_ATTENDANCE_MINUTES} minutes before completion.`);
     }
 
-    // Completion requires durable proof that both participants joined. This
-    // prevents two clients from immediately completing a paid booking.
-    const role = isMentor ? 'mentor' : 'mentee';
-    const attendance = await attendanceService.recordFinish(bookingId, isMentor ? 'MENTOR' : 'MENTEE');
-    if (!attendance) {
-      throw createServiceError(400, 'Join the meeting before marking it finished');
-    }
-
-    // Determine if we should mark as completed
-    const bothFinished = Boolean(attendance.mentorFinishedAt && attendance.menteeFinishedAt);
-    const minimumDurationMet = attendanceService.hasMinimumSharedAttendance(attendance);
-    const isPastEnd = new Date() >= new Date(booking.endTime);
-
-    if ((bothFinished && minimumDurationMet) || (isPastEnd && minimumDurationMet)) {
-      // Mark as COMPLETED
-      await prisma.booking.update({
-        where: { id: bookingId },
-        data: { status: 'COMPLETED' },
-      });
-      // Record leave for this participant
-      await attendanceService.recordLeave(bookingId, userId);
-      // Instantly release mentor's pending funds to available
-      await walletService.releaseEarningsForCompletedBooking(bookingId);
-
-      // Fire-and-forget: send session completed emails to both parties
-      const menteeEmail = booking.mentee?.email;
-      const mentorEmail = booking.mentorProfile?.user?.email;
-      if (menteeEmail || mentorEmail) {
-        emailService.sendSessionCompletedEmails({
-          menteeEmail,
-          menteeName: booking.mentee?.name || 'Mentee',
-          mentorEmail,
-          mentorName: booking.mentorProfile?.user?.name || 'Mentor',
-          serviceName: booking.mentorService?.title || 'Mentoring Session',
-          startTime: booking.startTime,
-          bookingId: booking.id,
-        });
+    if (!(await this.completeBooking(booking, new Date(now)))) {
+      const current = await prisma.booking.findUnique({ where: { id: bookingId }, select: { status: true } });
+      if (current?.status === 'COMPLETED') {
+        return { completed: true, message: 'Session is already completed' };
       }
-
-      return { completed: true, message: 'Session marked as completed' };
+      throw createServiceError(409, 'The booking changed. Check your sessions for the latest status.');
     }
 
-    // Only one participant finished so far
-    return {
-      completed: false,
-      message: !minimumDurationMet
-        ? 'Both participants must attend for at least 15 minutes before completion.'
-        : `You have finished. Waiting for the ${role === 'mentor' ? 'mentee' : 'mentor'} to finish.`,
-    };
+    await attendanceService.recordLeave(bookingId, userId);
+
+    const menteeEmail = booking.mentee?.email;
+    const mentorEmail = booking.mentorProfile?.user?.email;
+    if (menteeEmail || mentorEmail) {
+      void emailService.sendSessionCompletedEmails({
+        menteeEmail,
+        menteeName: booking.mentee?.name || 'Mentee',
+        mentorEmail,
+        mentorName: booking.mentorProfile?.user?.name || 'Mentor',
+        serviceName: booking.mentorService?.title || 'Mentoring Session',
+        startTime: booking.startTime,
+        bookingId: booking.id,
+      }).catch((error) => console.error('[MeetingService] completion email failed:', error.message));
+    }
+
+    return { completed: true, message: 'You ended the session for both participants.' };
   }
 }
 

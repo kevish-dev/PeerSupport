@@ -49,6 +49,9 @@
   text-wrap: balance;
 }
 
+.profileGuide li:first-child { text-align: start; }
+.profileGuide li:last-child { text-align: end; }
+
 .cards {
   position: relative;
   display: grid;

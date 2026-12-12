@@ -5,6 +5,8 @@ import { toast } from "sonner";
 import { menteeProfileApi } from "../../lib/api";
 import useAuthStore from "../../store/useAuthStore";
 import FileUpload, { RESUME_FILE_TYPES } from "../ui/file-upload";
+import MenteeExamFields, { appendMenteeExamFields, getMenteeExamError, getMenteeExamFields } from "./MenteeExamFields";
+import MenteeWorkHistory, { appendWorkHistory, editableWorkHistory, getWorkHistoryError } from "./MenteeWorkHistory";
 import OnboardingFlow, { OnboardingField as Field, OnboardingGroup as Group } from "../onboarding/OnboardingFlow";
 import styles from "../onboarding/Onboarding.module.css";
 
@@ -16,11 +18,6 @@ const STEPS = [
 ];
 
 const QUALIFICATIONS = ["10th", "12th", "Graduation", "Post Graduation"];
-const CAT_SECTIONS = [
-  ["VARC", "VARC percentile"],
-  ["LRDI", "LRDI percentile"],
-  ["Quants", "Quant percentile"],
-];
 const emptyEducation = { type: "Graduation", institutionName: "", fromYear: "", toYear: "", score: "" };
 const mobileDigits = (value) => (value || "").replace(/^\+91\s*/, "").replace(/\D/g, "").slice(0, 10);
 const isFilled = (value) => value != null && String(value).trim() !== "";
@@ -32,7 +29,9 @@ export default function MenteeOnboardingWizard({ existingProfile, onComplete }) 
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [resumeFile, setResumeFile] = useState(null);
-  const [backgroundOpen, setBackgroundOpen] = useState(Boolean(existingProfile?.workExperience || existingProfile?.certifications));
+  const [backgroundOpen, setBackgroundOpen] = useState(Boolean(
+    existingProfile?.professionalExperience?.length || existingProfile?.workExperience || existingProfile?.certifications
+  ));
   const lastSignal = useRef(new Map());
 
   const track = useCallback((event, section) => {
@@ -55,12 +54,9 @@ export default function MenteeOnboardingWizard({ existingProfile, onComplete }) 
     education: (existingProfile?.education?.length ? existingProfile.education : [emptyEducation])
       .map((qualification, rowKey) => ({ ...qualification, rowKey })),
     workExperience: existingProfile?.workExperience || "",
+    professionalExperience: editableWorkHistory(existingProfile),
     certifications: existingProfile?.certifications || "",
-    catHistory: { LRDI: "", VARC: "", Quants: "", ...existingProfile?.catHistory },
-    otherMbaTest: {
-      testName: existingProfile?.otherMbaTest?.testName || "",
-      score: existingProfile?.otherMbaTest?.score ?? "",
-    },
+    ...getMenteeExamFields(existingProfile),
   }));
   const nextRowKey = useRef(form.education.length);
   const today = dateFormat.format(new Date());
@@ -68,11 +64,6 @@ export default function MenteeOnboardingWizard({ existingProfile, onComplete }) 
 
   function change(field, value) {
     setForm((previous) => ({ ...previous, [field]: value }));
-    setError("");
-  }
-
-  function changeNested(group, field, value) {
-    setForm((previous) => ({ ...previous, [group]: { ...previous[group], [field]: value } }));
     setError("");
   }
 
@@ -113,18 +104,19 @@ export default function MenteeOnboardingWizard({ existingProfile, onComplete }) 
       }
     }
 
-    if (number === 3 && Boolean(form.otherMbaTest.testName.trim()) !== isFilled(form.otherMbaTest.score)) {
-      return "Enter both the test name and score, or leave both blank.";
-    }
+    if (number === 3) return getMenteeExamError(form);
+    if (number === 4) return getWorkHistoryError(form.professionalExperience);
 
     return "";
   }
 
   async function handleAdvance() {
-    for (const number of step === STEPS.length ? [1, 2, 3] : [step]) {
+    for (const number of step === STEPS.length ? [1, 2, 3, 4] : [step]) {
       const message = getStepError(number);
       if (message) {
-        track("validation_failed", STEPS[number - 1].code);
+        const code = STEPS[number - 1].code;
+        if (code) track("validation_failed", code);
+        if (number === STEPS.length) setBackgroundOpen(true);
         setStep(number);
         setError(message);
         return;
@@ -147,17 +139,10 @@ export default function MenteeOnboardingWizard({ existingProfile, onComplete }) 
         type: type || "Graduation", institutionName: institutionName.trim(), fromYear: Number(fromYear), toYear: Number(toYear), score: Number(score),
       }))));
 
-      if (form.workExperience.trim()) payload.append("workExperience", form.workExperience.trim());
+      if (existingProfile?.workExperience) payload.append("workExperience", form.workExperience.trim());
+      appendWorkHistory(payload, form.professionalExperience);
       if (form.certifications.trim()) payload.append("certifications", form.certifications.trim());
-      const catScores = Object.fromEntries(
-        Object.entries(form.catHistory).filter(([, value]) => isFilled(value)).map(([key, value]) => [key, Number(value)])
-      );
-      if (Object.keys(catScores).length) payload.append("catHistory", JSON.stringify(catScores));
-      if (form.otherMbaTest.testName.trim() && isFilled(form.otherMbaTest.score)) {
-        payload.append("otherMbaTest", JSON.stringify({
-          testName: form.otherMbaTest.testName.trim(), score: Number(form.otherMbaTest.score),
-        }));
-      }
+      appendMenteeExamFields(payload, form);
       if (resumeFile) payload.append("resume", resumeFile);
 
       const result = existingProfile ? await menteeProfileApi.update(payload) : await menteeProfileApi.create(payload);
@@ -186,6 +171,7 @@ export default function MenteeOnboardingWizard({ existingProfile, onComplete }) 
       onInvalid={() => {
         const code = STEPS[step - 1].code;
         if (code) track("validation_failed", code);
+        if (step === STEPS.length) setBackgroundOpen(true);
       }}
       busy={isSubmitting}
       error={error}
@@ -234,24 +220,7 @@ export default function MenteeOnboardingWizard({ existingProfile, onComplete }) 
       )}
 
       {step === 3 && (
-        <>
-          <Group title="CAT section percentiles" detail="Enter any section percentiles you have, from 0 to 100.">
-            <div className={`${styles.fields} ${styles.columns}`}>
-              {CAT_SECTIONS.map(([key, label]) => (
-                <Field key={key} label={label} type="number" min={0} max={100} step="0.01"
-                  value={form.catHistory[key] ?? ""} onChange={(event) => changeNested("catHistory", key, event.target.value)} />
-              ))}
-            </div>
-          </Group>
-          <Group title="Other MBA exam (optional)">
-            <div className={`${styles.fields} ${styles.columns}`}>
-              <Field label="Test name" placeholder="E.g. GMAT or XAT" value={form.otherMbaTest.testName}
-                onChange={(event) => changeNested("otherMbaTest", "testName", event.target.value)} />
-              <Field label="Score" type="number" min={0} step="0.01" value={form.otherMbaTest.score ?? ""}
-                onChange={(event) => changeNested("otherMbaTest", "score", event.target.value)} />
-            </div>
-          </Group>
-        </>
+        <MenteeExamFields form={form} onChange={(update) => { setForm(update); setError(""); }} />
       )}
 
       {step === 4 && (
@@ -268,7 +237,13 @@ export default function MenteeOnboardingWizard({ existingProfile, onComplete }) 
             onToggle={(event) => setBackgroundOpen(event.currentTarget.open)}>
             <summary>Work experience and certifications (optional)</summary>
             <div className={styles.fields}>
-              <Field label="Work experience" as="textarea" rows={3} {...field("workExperience")} />
+              <MenteeWorkHistory entries={form.professionalExperience} onChange={(update) => {
+                setForm((current) => ({ ...current, professionalExperience: update(current.professionalExperience) }));
+                setError("");
+              }} />
+              {existingProfile?.workExperience && (
+                <Field label="Previous work experience notes" as="textarea" rows={3} {...field("workExperience")} />
+              )}
               <Field label="Certifications" as="textarea" rows={3} {...field("certifications")} />
             </div>
           </details>

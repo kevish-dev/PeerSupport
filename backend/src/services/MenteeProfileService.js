@@ -17,6 +17,8 @@ const removeUploadedAsset = async (url) => {
   await destroyAsset(url);
 };
 
+const readOtherMbaTests = (value) => Array.isArray(value) ? value : value ? [value] : [];
+
 const mapProfile = (profile) => ({
   id: profile.id,
   userId: profile.userId,
@@ -28,8 +30,10 @@ const mapProfile = (profile) => ({
   contactNumber: profile.contactNumber,
   education: profile.education || [],
   catHistory: profile.catHistory,
-  otherMbaTest: profile.otherMbaTest,
+  otherMbaTest: readOtherMbaTests(profile.otherMbaTest)[0] ?? null,
+  otherMbaTests: readOtherMbaTests(profile.otherMbaTest),
   workExperience: profile.workExperience,
+  professionalExperience: profile.professionalExperience ?? [],
   certifications: profile.certifications,
   expectations: profile.expectations,
   skillsets: profile.skillsets || [],
@@ -65,7 +69,7 @@ class MenteeProfileService {
 
   async create(userId, payload) {
     const parsedData = createMenteeProfileSchema.parse(payload);
-    const { name, profilePhotoUrl, ...profileData } = parsedData;
+    const { name, profilePhotoUrl, otherMbaTests, ...profileData } = parsedData;
 
     const existingProfile = await prisma.menteeProfile.findUnique({
       where: { userId },
@@ -83,6 +87,7 @@ class MenteeProfileService {
         userId,
         username: baseUsername,
         ...profileData,
+        otherMbaTest: otherMbaTests ?? profileData.otherMbaTest,
       },
       include: profileInclude,
     });
@@ -105,7 +110,7 @@ class MenteeProfileService {
 
   async update(userId, payload) {
     const parsedData = updateMenteeProfileSchema.parse(payload);
-    const { name, profilePhotoUrl, ...profileData } = parsedData;
+    const { name, profilePhotoUrl, otherMbaTests, ...profileData } = parsedData;
 
     const existingProfile = await prisma.menteeProfile.findUnique({
       where: { userId },
@@ -126,6 +131,7 @@ class MenteeProfileService {
       where: { userId },
       data: {
         ...profileData,
+        otherMbaTest: otherMbaTests ?? profileData.otherMbaTest,
         resumeUrl: nextResumeUrl,
       },
       include: profileInclude,

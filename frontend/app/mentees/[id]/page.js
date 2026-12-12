@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, UserRound } from "lucide-react";
 import { publicMenteeApi, resolveUploadUrl } from "../../../lib/api";
+import { WorkHistoryList } from "../../../components/mentee/MenteeWorkHistory";
 import brand from "../../landingTheme.module.css";
 import workspace from "../../../components/shared/Workspace.module.css";
 import styles from "../../../components/public/Public.module.css";
@@ -55,6 +56,8 @@ export default function MenteeProfilePage({ params }) {
   const mentee = loading ? null : request?.data;
   const profile = mentee?.profile;
   const education = qualifications(profile?.education).filter(Boolean);
+  const workHistory = profile?.professionalExperience ?? [];
+  const hasWorkExperience = workHistory.length > 0 || Boolean(profile?.workExperience);
   const tags = Array.isArray(profile?.skillsets) ? [...new Set(profile.skillsets.filter(Boolean))] : [];
   const linkedin = linkedinLink(profile?.linkedInUrl);
   const name = mentee?.name || "Mentee";
@@ -104,10 +107,13 @@ export default function MenteeProfilePage({ params }) {
                 </ol>
               </ProfileSection>
             )}
-            {(profile.workExperience || profile.certifications) && (
+            {(hasWorkExperience || profile.certifications) && (
               <ProfileSection title="Professional background">
-                {profile.workExperience && <div><h3 className={styles.serviceTitle}>Work experience</h3>
-                  <p className={styles.blockText}>{profile.workExperience}</p></div>}
+                {hasWorkExperience && <div className={workspace.stack}>
+                  <h3 className={styles.serviceTitle}>Work experience</h3>
+                  {workHistory.length > 0 && <WorkHistoryList entries={workHistory} />}
+                  {profile.workExperience && <p className={styles.blockText}>{profile.workExperience}</p>}
+                </div>}
                 {profile.certifications && <div><h3 className={styles.serviceTitle}>Certifications</h3>
                   <p className={styles.blockText}>{profile.certifications}</p></div>}
               </ProfileSection>
@@ -120,7 +126,7 @@ export default function MenteeProfilePage({ params }) {
                 View LinkedIn profile <ArrowUpRight size={16} aria-hidden="true" />
               </a></div>
             </ProfileSection>}
-            {!profile.expectations && !education.length && !profile.workExperience && !profile.certifications && !tags.length && !linkedin && (
+            {!profile.expectations && !education.length && !hasWorkExperience && !profile.certifications && !tags.length && !linkedin && (
               <p className={workspace.muted}>This mentee hasn’t added any profile details yet.</p>
             )}
           </>

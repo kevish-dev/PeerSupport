@@ -86,42 +86,25 @@ function VideoPlayer({ track, isLocal = false, screenSharing = false, name, prof
 
 /* ── Session Timer ──────────────────────────────────────────── */
 
-function SessionTimer({ endTime }) {
-  const [remaining, setRemaining] = useState("");
-  const [urgency, setUrgency] = useState("normal"); // normal | warning | ended
+function SessionTimer({ endTime, closesAt, clockOffset }) {
+  const [now, setNow] = useState(() => Date.now() + clockOffset);
 
   useEffect(() => {
-    if (!endTime) return;
-    const end = new Date(endTime).getTime();
-
-    const tick = () => {
-      const now = Date.now();
-      const diff = end - now;
-
-      if (diff <= 0) {
-        setRemaining("Session ended");
-        setUrgency("ended");
-        return;
-      }
-
-      const mins = Math.floor(diff / 60000);
-      const secs = Math.floor((diff % 60000) / 1000);
-      setRemaining(`${mins}:${String(secs).padStart(2, "0")}`);
-
-      if (mins < 5) setUrgency("warning");
-      else setUrgency("normal");
-    };
-
+    const tick = () => setNow(Date.now() + clockOffset);
     tick();
     const interval = setInterval(tick, 1000);
     return () => clearInterval(interval);
-  }, [endTime]);
+  }, [clockOffset]);
 
-  if (!remaining) return null;
+  const end = Date.parse(endTime);
+  const wrapUp = now >= end;
+  const seconds = Math.max(0, Math.ceil(((wrapUp ? Date.parse(closesAt) : end) - now) / 1000));
+  const remaining = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+
   return (
     <div className={`${workspace.badge} items-center gap-1.5 font-mono`}
-      data-tone={urgency === "ended" ? "error" : urgency === "warning" ? "warning" : undefined}>
-      <Clock size={14} aria-hidden="true" /><span>{remaining}</span>
+      data-tone={wrapUp || seconds < 300 ? "warning" : undefined}>
+      <Clock size={14} aria-hidden="true" /><span>{wrapUp ? `Wrap-up ${remaining}` : remaining}</span>
     </div>
   );
 }
@@ -149,12 +132,19 @@ export default function MeetingPage() {
   const [sessionInfo, setSessionInfo] = useState(null);
   const [preJoinLoading, setPreJoinLoading] = useState(true);
   const [preJoinError, setPreJoinError] = useState(null);
-  // 'lobby' → 'incall' → 'left' (can rejoin) → 'finished' (done)
   const [meetingState, setMeetingState] = useState("lobby");
   const [finishing, setFinishing] = useState(false);
   const [confirmFinish, setConfirmFinish] = useState(false);
   const [finishedResult, setFinishedResult] = useState(null);
   const finishRequest = useRef(false);
+  const roomClosing = useRef(false);
+  const canFinish = sessionInfo?.role === "mentor";
+  const hasRoom = Boolean(sessionInfo?.booking);
+  const booking = sessionInfo?.booking;
+  const clockOffset = sessionInfo?.clockOffset ?? 0;
+  const opensAt = Date.parse(booking?.opensAt);
+  const scheduledEnd = Date.parse(booking?.endTime);
+  const closesAt = Date.parse(booking?.closesAt);
 
   const {
     join,
@@ -173,49 +163,62 @@ export default function MeetingPage() {
     connectionState,
   } = useAgoraCall(bookingId);
 
-  // Pre-join: validate the session
-  useEffect(() => {
-    async function preflight() {
-      try {
-        const res = await meetingApi.getToken(bookingId);
-        setSessionInfo(res.data);
-      } catch (err) {
-        setPreJoinError(err.message || "Cannot access this meeting");
-      } finally {
-        setPreJoinLoading(false);
-      }
-    }
-    preflight();
-  }, [bookingId]);
+  const showCompleted = useCallback((message) => {
+    if (roomClosing.current) return;
+    roomClosing.current = true;
+    void leaveCall().catch(() => {});
+    setConfirmFinish(false);
+    setFinishedResult({ completed: true, message });
+    setMeetingState("finished");
+  }, [leaveCall]);
 
-  // Handle joining
+  const loadRoom = useCallback(async () => {
+    const { data } = await meetingApi.getStatus(bookingId);
+    setSessionInfo({ ...data, clockOffset: data.serverTime - Date.now() });
+    if (data.status === "COMPLETED") {
+      showCompleted("This session has already ended.");
+      return;
+    }
+    if (!["CONFIRMED", "IN_PROGRESS"].includes(data.status)) {
+      setPreJoinError(`Cannot join this meeting. Booking status is ${data.status}.`);
+      return;
+    }
+    if (data.serverTime < Date.parse(data.booking.opensAt)) {
+      const minutes = Math.ceil((Date.parse(data.booking.opensAt) - data.serverTime) / 60_000);
+      setPreJoinError(`Meeting room opens in ${minutes} minutes.`);
+    }
+  }, [bookingId, showCompleted]);
+
+  useEffect(() => {
+    loadRoom().catch((err) => {
+      setPreJoinError(err.message || "Cannot access this meeting");
+    }).finally(() => setPreJoinLoading(false));
+  }, [loadRoom]);
+
   const handleJoin = async () => {
     try {
       const data = await join();
-      if (data?.booking) setSessionInfo((prev) => ({ ...prev, ...data }));
+      if (!data || roomClosing.current) return;
+      setSessionInfo(data);
       setMeetingState("incall");
       reportJourneyAction("meeting_join", "success");
     } catch {
       reportJourneyAction("meeting_join", "provider_error");
-      // Error is already in agoraError
     }
   };
 
-  // Handle leaving (temporary — user can rejoin)
-  const handleLeave = async () => {
-    await leaveCall();
-    setMeetingState("left");
+  const handleLeave = () => {
+    // Media tracks are closed immediately, even if leaving Agora takes longer.
+    void leaveCall().catch(() => {});
+    if (!roomClosing.current) setMeetingState("left");
   };
 
-  // Handle rejoin
   const handleRejoin = async () => {
     setPreJoinLoading(true);
+    setPreJoinError(null);
     setMeetingState("lobby");
-    // Re-fetch token since the old one might have been consumed
     try {
-      const res = await meetingApi.getToken(bookingId);
-      setSessionInfo(res.data);
-      setPreJoinError(null);
+      await loadRoom();
     } catch (err) {
       setPreJoinError(err.message || "Cannot rejoin this meeting");
     } finally {
@@ -223,69 +226,121 @@ export default function MeetingPage() {
     }
   };
 
-  // Handle finish — signal to backend
-  const handleFinish = useCallback(async () => {
-    if (finishRequest.current) return;
+  const handleFinish = async () => {
+    if (!canFinish || finishRequest.current || roomClosing.current) return;
     finishRequest.current = true;
     setFinishing(true);
-    let left = !joined;
     try {
-      if (joined) {
-        await leaveCall();
-        left = true;
-      }
-      const result = await meetingApi.finish(bookingId);
-      setFinishedResult(result.data);
-      setMeetingState("finished");
+      const { data } = await meetingApi.finish(bookingId);
+      if (!data.completed) throw new Error(data.message);
+      showCompleted(data.message);
     } catch (error) {
-      toast.error(error.message || "We couldn’t mark the session as finished. Try again.");
-      if (left) setMeetingState("left");
+      if (!roomClosing.current) {
+        toast.error(error.message || "We couldn’t finish the session. Try again.");
+      }
     } finally {
       finishRequest.current = false;
       setFinishing(false);
       setConfirmFinish(false);
     }
-  }, [bookingId, joined, leaveCall]);
-
-  // Session ended warning + auto-finish
-  useEffect(() => {
-    if (!sessionInfo?.booking?.endTime || meetingState !== "incall") return;
-
-    const end = new Date(sessionInfo.booking.endTime).getTime();
-    const fiveMinWarning = end - 5 * 60 * 1000;
-    const autoEnd = end + 2 * 60 * 1000; // 2 min grace
-
-    const now = Date.now();
-    const timers = [];
-
-    if (now < fiveMinWarning) {
-      timers.push(
-        setTimeout(() => {
-          toast.warning("Session ends in 5 minutes", { duration: 8000 });
-        }, fiveMinWarning - now)
-      );
-    }
-
-    if (now < autoEnd) {
-      timers.push(
-        setTimeout(async () => {
-          toast.error("Session has ended — finishing automatically");
-          await handleFinish();
-        }, autoEnd - now)
-      );
-    }
-
-    return () => timers.forEach(clearTimeout);
-  }, [handleFinish, sessionInfo, meetingState]);
-
-  // Check if session is still within join window
-  const isWithinJoinWindow = () => {
-    if (!sessionInfo?.booking?.endTime) return false;
-    const endPlus30 = new Date(sessionInfo.booking.endTime).getTime() + 30 * 60 * 1000;
-    return Date.now() < endPlus30;
   };
 
-  const booking = sessionInfo?.booking;
+  const remoteCount = remoteUsers.length;
+  useEffect(() => {
+    if (!hasRoom || preJoinError || !["lobby", "incall", "left"].includes(meetingState)) return;
+
+    const request = new AbortController();
+    let checking = false;
+    const checkStatus = async () => {
+      if (checking || request.signal.aborted || roomClosing.current) return;
+      checking = true;
+      try {
+        const { data } = await meetingApi.getStatus(bookingId, { summary: true, signal: request.signal });
+        if (!request.signal.aborted && data.status === "COMPLETED") {
+          showCompleted("The session is complete and the call has ended.");
+        }
+      } catch {
+        // The next check or the wrap-up timer can still close the room.
+      } finally {
+        checking = false;
+      }
+    };
+
+    // Check immediately when the other participant connects or leaves Agora.
+    void checkStatus();
+    const interval = setInterval(checkStatus, 5_000);
+    document.addEventListener("visibilitychange", checkStatus);
+    return () => {
+      request.abort();
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", checkStatus);
+    };
+  }, [bookingId, hasRoom, meetingState, preJoinError, remoteCount, showCompleted]);
+
+  const closeAutomatically = useCallback(async () => {
+    if (roomClosing.current) return;
+    roomClosing.current = true;
+    setConfirmFinish(false);
+    setMeetingState("closing");
+    toast.dismiss(`meeting-wrap-up-${bookingId}`);
+    void leaveCall().catch(() => {});
+
+    const request = new AbortController();
+    const requestTimeout = setTimeout(() => request.abort(), 8_000);
+    try {
+      const { data } = await meetingApi.closeExpired(bookingId, { signal: request.signal });
+      setFinishedResult(data);
+    } catch {
+      setFinishedResult({ completed: false, message: "The meeting window closed. Check your sessions for the booking status." });
+    } finally {
+      clearTimeout(requestTimeout);
+      setMeetingState("finished");
+    }
+  }, [bookingId, leaveCall]);
+
+  useEffect(() => {
+    if (!Number.isFinite(closesAt) || preJoinError || ["closing", "finished"].includes(meetingState)) return;
+
+    const serverNow = () => Date.now() + clockOffset;
+    let closeTimer;
+    const closeWhenDue = () => {
+      clearTimeout(closeTimer);
+      const remaining = closesAt - serverNow();
+      if (remaining <= 0) void closeAutomatically();
+      else closeTimer = setTimeout(closeWhenDue, remaining);
+    };
+    closeWhenDue();
+    document.addEventListener("visibilitychange", closeWhenDue);
+
+    const timers = [];
+
+    if (meetingState === "incall" && serverNow() < closesAt) {
+      const warnAt = scheduledEnd - 5 * 60_000;
+      if (serverNow() < warnAt) {
+        timers.push(setTimeout(() => {
+          if (serverNow() < scheduledEnd) toast.warning("Session ends in 5 minutes");
+        }, warnAt - serverNow()));
+      }
+
+      timers.push(setTimeout(() => {
+        const remaining = closesAt - serverNow();
+        if (roomClosing.current || remaining <= 0) return;
+        const minutes = Math.ceil(remaining / 60_000);
+        toast.warning("Wrap-up time", {
+          id: `meeting-wrap-up-${bookingId}`,
+          description: `Your scheduled time is up. You have up to ${minutes} ${minutes === 1 ? "minute" : "minutes"} to wrap up before the call closes automatically.`,
+          duration: 12_000,
+        });
+      }, Math.max(0, scheduledEnd - serverNow())));
+    }
+
+    return () => {
+      clearTimeout(closeTimer);
+      timers.forEach(clearTimeout);
+      document.removeEventListener("visibilitychange", closeWhenDue);
+      toast.dismiss(`meeting-wrap-up-${bookingId}`);
+    };
+  }, [bookingId, closesAt, scheduledEnd, clockOffset, meetingState, preJoinError, closeAutomatically]);
 
   function leaveRoom() {
     if (sessionInfo?.role === "mentor") router.push("/mentor/bookings");
@@ -293,9 +348,9 @@ export default function MeetingPage() {
     else router.back();
   }
 
-  const finishDialog = confirmFinish && (
+  const finishDialog = canFinish && confirmFinish && (
     <WorkspaceDialog title="Finish this session?"
-      description="Finishing closes the meeting for you. Use Leave if you want to rejoin."
+      description="This ends the call for both participants and marks the booking as completed."
       onClose={() => setConfirmFinish(false)} busy={finishing}>
       <div className={workspace.dialogActions}>
         <button type="button" className={workspace.secondary} disabled={finishing} onClick={() => setConfirmFinish(false)}>Go back</button>
@@ -306,9 +361,13 @@ export default function MeetingPage() {
     </WorkspaceDialog>
   );
 
+  if (meetingState === "closing") {
+    return <MeetingFrame title="Session ended"><p role="status">Updating your booking…</p></MeetingFrame>;
+  }
+
   if (meetingState === "finished") {
     return (
-      <MeetingFrame title={finishedResult?.completed ? "Session complete" : "You’ve finished your session"}
+      <MeetingFrame title={finishedResult?.completed ? "Session complete" : "Session ended"}
         description={finishedResult?.message || "See your bookings for the latest status."}>
         <div><button type="button" className={workspace.primary} onClick={leaveRoom}>Back to sessions</button></div>
       </MeetingFrame>
@@ -316,14 +375,17 @@ export default function MeetingPage() {
   }
 
   if (meetingState === "left") {
-    const canRejoin = isWithinJoinWindow();
+    const now = Date.now() + clockOffset;
+    const canRejoin = now >= opensAt && now < closesAt;
     return (
       <MeetingFrame title="You left the meeting" description={canRejoin ? "You can rejoin while the meeting window is open." : "The meeting window has closed."}>
         <div className={workspace.actions}>
           {canRejoin && <button type="button" className={workspace.primary} onClick={handleRejoin}>
             <RotateCcw size={16} aria-hidden="true" /> Rejoin meeting
           </button>}
-          <button type="button" className={workspace.secondary} onClick={() => setConfirmFinish(true)}>Finish session</button>
+          {canFinish && <button type="button" className={workspace.secondary} onClick={() => setConfirmFinish(true)}>
+            Finish session
+          </button>}
           <button type="button" className={workspace.secondary} onClick={leaveRoom}>Back to sessions</button>
         </div>
         {finishDialog}
@@ -378,7 +440,7 @@ export default function MeetingPage() {
             <Wifi size={13} aria-hidden="true" /> Live
           </span>}
         </div>
-        <SessionTimer endTime={booking?.endTime} />
+        <SessionTimer endTime={booking.endTime} closesAt={booking.closesAt} clockOffset={clockOffset} />
       </header>
 
       <div className={styles.stage}>
@@ -409,9 +471,9 @@ export default function MeetingPage() {
         <button type="button" className={workspace.secondary} onClick={handleLeave} disabled={finishing}>
           <LogOut size={16} aria-hidden="true" /> Leave
         </button>
-        <button type="button" className={`${workspace.primary} ${styles.finish}`} onClick={() => setConfirmFinish(true)} disabled={finishing}>
+        {canFinish && <button type="button" className={`${workspace.primary} ${styles.finish}`} onClick={() => setConfirmFinish(true)} disabled={finishing}>
           <PhoneOff size={16} aria-hidden="true" /> Finish
-        </button>
+        </button>}
       </div>
       {finishDialog}
     </main>

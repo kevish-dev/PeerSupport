@@ -192,6 +192,7 @@ export default function MentorOnboardingWizard({
         : "",
     company: initialExperience.company || "",
     role: initialExperience.role || "",
+    sector: initialExperience.sector || "",
 
     expertiseTags: existingProfile?.expertiseTags || [],
     bio: existingProfile?.bio || "",
@@ -380,6 +381,7 @@ export default function MentorOnboardingWizard({
               years: Number(formData.workExperienceYears),
               company: formData.company,
               role: formData.role,
+              sector: formData.sector.trim(),
             }
           : {}),
       })
@@ -549,6 +551,7 @@ export default function MentorOnboardingWizard({
               <div className={`${styles.fields} ${styles.columns}`}>
                 <Field label="Company" maxLength={120} required {...field("company")} />
                 <Field label="Role" maxLength={120} required {...field("role")} />
+                <Field label="Company sector" placeholder="E.g. financial services" maxLength={120} {...field("sector")} />
                 <Field label="Years of experience" type="number" min={0} max={60} step="any" required {...field("workExperienceYears")} />
               </div>
             </Group>
