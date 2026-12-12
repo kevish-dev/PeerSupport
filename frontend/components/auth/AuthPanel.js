@@ -8,6 +8,7 @@ import useAuthStore from "../../store/useAuthStore";
 import { authApi } from "../../lib/api";
 import { ArrowRight, ArrowUpRight, Eye, EyeOff, GraduationCap, LockKeyhole, Mail, MessagesSquare, UserRound } from "lucide-react";
 import HeadingReveal from "../home/HeadingReveal";
+import AuthPortraitWall from "./AuthPortraitWall";
 import styles from "./Auth.module.css";
 
 const defaultForm = {
@@ -47,10 +48,10 @@ const GoogleIcon = () => (
   <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/><path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/><path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/><path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/></svg>
 );
 
-function AuthField({ label, Icon, visible, onToggle, ...input }) {
+function AuthField({ label, Icon, visible, onToggle, hidden, ...input }) {
   const id = "auth-" + input.name;
   return (
-    <div className={styles.field}>
+    <div className={styles.field} hidden={hidden}>
       <label htmlFor={id}>{label}</label>
       <div className={styles.inputRow}>
         <Icon size={18} className={styles.fieldIcon} aria-hidden="true" />
@@ -71,14 +72,16 @@ function AuthField({ label, Icon, visible, onToggle, ...input }) {
 }
 
 export default function AuthPanel({ initialMode = "login", initialRole = "MENTEE", redirectTo = "/onboarding", guestOnly = false }) {
-  const [mode, setMode] = useState(initialMode === "register" ? "register" : "login");
   const [form, setForm] = useState({ ...defaultForm, role: initialRole });
   const [pwdError, setPwdError] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const router = useRouter();
-  const authError = useSearchParams().get("error");
+  const searchParams = useSearchParams();
+  const requestedMode = searchParams ? searchParams.get("mode") : initialMode;
+  const mode = requestedMode === "register" ? "register" : "login";
+  const authError = searchParams?.get("error");
 
   useEffect(() => {
     if (!authError) return;
@@ -116,9 +119,8 @@ export default function AuthPanel({ initialMode = "login", initialRole = "MENTEE
   }, []);
 
   useEffect(() => {
-    setMode(initialMode === "register" ? "register" : "login");
     setForm((prev) => ({ ...prev, role: initialRole }));
-  }, [initialMode, initialRole]);
+  }, [initialRole]);
 
   useEffect(() => {
     if (guestOnly && hasCheckedSession && user) {
@@ -164,24 +166,24 @@ export default function AuthPanel({ initialMode = "login", initialRole = "MENTEE
     }
   };
 
-  if (guestOnly && hasCheckedSession && user) {
-    return <p role="status">Redirecting to your workspace…</p>;
-  }
-
   const isLogin = mode === "login";
 
   function switchMode() {
-    setMode(isLogin ? "register" : "login");
+    const url = new URL(window.location.href);
+    url.searchParams.set("mode", isLogin ? "register" : "login");
+    window.history.replaceState(null, "", url.pathname + url.search + url.hash);
     setPwdError("");
     setShowPassword(false);
     setShowConfirmPassword(false);
   }
 
-  return (
+  const panel = guestOnly && hasCheckedSession && user ? (
+    <p role="status">Redirecting to your workspace…</p>
+  ) : (
     <section className={styles.panel} data-mode={mode} aria-labelledby="auth-heading">
       <header className={styles.formHeading}>
         <h1 id="auth-heading">
-          <HeadingReveal key={mode} immediate>{isLogin ? "Sign in" : "Create your account"}</HeadingReveal>
+          <HeadingReveal immediate>{isLogin ? "Sign in" : "Create your account"}</HeadingReveal>
         </h1>
         <button type="button" className={styles.modeSwitch} onClick={switchMode} disabled={isSubmitting}>
           {isLogin ? "Create an account" : "Sign in"}
@@ -189,20 +191,18 @@ export default function AuthPanel({ initialMode = "login", initialRole = "MENTEE
         </button>
       </header>
       <form className={styles.form} onSubmit={onSubmit}>
-        {!isLogin && (
-          <fieldset className={styles.roles}>
-            <legend>I’m joining as a</legend>
-            <div className={styles.roleOptions}>
-              {roles.map(({ value, label, Icon }) => (
-                <label key={value} className={styles.roleOption}>
-                  <input type="radio" name="role" value={value} checked={form.role === value} onChange={onChange} />
-                  <Icon size={19} aria-hidden="true" />
-                  <strong>{label}</strong>
-                </label>
-              ))}
-            </div>
-          </fieldset>
-        )}
+        <fieldset className={styles.roles} hidden={isLogin} disabled={isLogin}>
+          <legend>I’m joining as a</legend>
+          <div className={styles.roleOptions}>
+            {roles.map(({ value, label, Icon }) => (
+              <label key={value} className={styles.roleOption}>
+                <input type="radio" name="role" value={value} checked={form.role === value} onChange={onChange} />
+                <Icon size={19} aria-hidden="true" />
+                <strong>{label}</strong>
+              </label>
+            ))}
+          </div>
+        </fieldset>
 
         <a href={authApi.googleAuthUrl(mode, form.role)} className={styles.google}>
           <GoogleIcon />
@@ -212,17 +212,17 @@ export default function AuthPanel({ initialMode = "login", initialRole = "MENTEE
         <p className={styles.divider}>Or use your email</p>
 
         <div className={styles.credentials}>
-          {!isLogin && (
-            <AuthField
-              label="Full name"
-              Icon={UserRound}
-              name="name"
-              autoComplete="name"
-              value={form.name}
-              onChange={onChange}
-              required
-            />
-          )}
+          <AuthField
+            label="Full name"
+            Icon={UserRound}
+            name="name"
+            autoComplete="name"
+            value={form.name}
+            onChange={onChange}
+            hidden={isLogin}
+            disabled={isLogin}
+            required
+          />
           <AuthField
             label="Email address"
             Icon={Mail}
@@ -246,23 +246,23 @@ export default function AuthPanel({ initialMode = "login", initialRole = "MENTEE
             onToggle={() => setShowPassword(!showPassword)}
             required
           />
-          {!isLogin && (
-            <AuthField
-              label="Confirm password"
-              Icon={LockKeyhole}
-              name="confirmPassword"
-              type={showConfirmPassword ? "text" : "password"}
-              autoComplete="new-password"
-              value={form.confirmPassword}
-              onChange={onChange}
-              minLength={6}
-              visible={showConfirmPassword}
-              onToggle={() => setShowConfirmPassword(!showConfirmPassword)}
-              aria-invalid={Boolean(pwdError)}
-              aria-describedby={pwdError ? "auth-password-error" : undefined}
-              required
-            />
-          )}
+          <AuthField
+            label="Confirm password"
+            Icon={LockKeyhole}
+            name="confirmPassword"
+            type={showConfirmPassword ? "text" : "password"}
+            autoComplete="new-password"
+            value={form.confirmPassword}
+            onChange={onChange}
+            minLength={6}
+            visible={showConfirmPassword}
+            onToggle={() => setShowConfirmPassword(!showConfirmPassword)}
+            aria-invalid={Boolean(pwdError)}
+            aria-describedby={pwdError ? "auth-password-error" : undefined}
+            hidden={isLogin}
+            disabled={isLogin}
+            required
+          />
         </div>
 
         {pwdError && <p id="auth-password-error" className={styles.error} role="alert">{pwdError}</p>}
@@ -277,5 +277,12 @@ export default function AuthPanel({ initialMode = "login", initialRole = "MENTEE
         </button>
       </form>
     </section>
+  );
+
+  return (
+    <main className={styles.layout} data-mode={mode}>
+      <div className={styles.formSide}>{panel}</div>
+      <AuthPortraitWall />
+    </main>
   );
 }

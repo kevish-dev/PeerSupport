@@ -35,8 +35,8 @@ const sampleMentors = [
     name: "Meera Shah",
     college: "FMS Delhi",
     portrait: "/mentor-samples/meera.webp",
-    bio: "Reviews application essays and helps candidates make their experience clear on a résumé.",
-    specialties: ["SOP review", "Résumé review"],
+    bio: "Reviews application essays and helps candidates make their experience clear on a resume.",
+    specialties: ["SOP review", "Resume review"],
     rating: "4.9",
     totalSessions: 16,
     startingPrice: 349,
@@ -91,7 +91,14 @@ export default function MentorShowcase() {
       <div className={styles.stage} ref={stage}>
         <header className={styles.heading}>
           <h2 id="our-mentors-heading">Our Mentors</h2>
+          <p>MBA mentorship from people who’ve been there.</p>
         </header>
+
+        <ul className={styles.profileGuide} aria-label="How to compare mentor profiles">
+          <li>B-School Insight</li>
+          <li>Mentor Expertise</li>
+          <li>Session Details</li>
+        </ul>
 
         <ul className={styles.cards} ref={row}>
           {sampleMentors.map((mentor) => (

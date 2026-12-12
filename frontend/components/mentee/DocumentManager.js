@@ -61,14 +61,14 @@ export default function DocumentManager() {
       <div className={styles.serviceHeader}>
         <div>
           <h2 className={styles.sectionTitle} id="mentee-documents">Booking documents</h2>
-          <p className={styles.muted}>Save versions of your résumé and SOPs. Choose what to share when you book.</p>
+          <p className={styles.muted}>Save versions of your resume and SOPs. Choose what to share when you book.</p>
         </div>
         <button type="button" className={styles.primary} onClick={() => setAddOpen(true)}>
           <Plus size={17} aria-hidden="true" /> Add document
         </button>
       </div>
       <div className={styles.switcher} role="group" aria-label="Document types">
-        <button type="button" aria-pressed={tab === "RESUME"} onClick={() => setTab("RESUME")}>Résumés ({documents.resumes.length})</button>
+        <button type="button" aria-pressed={tab === "RESUME"} onClick={() => setTab("RESUME")}>Resumes ({documents.resumes.length})</button>
         <button type="button" aria-pressed={tab === "SOP"} onClick={() => setTab("SOP")}>SOPs ({documents.sops.length})</button>
       </div>
       {loading ? <p role="status">Loading your documents…</p> : loadFailed ? (
@@ -77,7 +77,7 @@ export default function DocumentManager() {
           <div><button type="button" className={styles.secondary} onClick={load}>Try again</button></div>
         </div>
       ) : !items.length ? (
-        <p className={styles.muted}>{tab === "RESUME" ? "No résumés in your document library yet." : "No statements of purpose added yet."}</p>
+        <p className={styles.muted}>{tab === "RESUME" ? "No resumes in your document library yet." : "No statements of purpose added yet."}</p>
       ) : (
         <ul className={styles.sessionList}>
           {items.map((doc) => (
@@ -179,7 +179,7 @@ function AddDocumentModal({ defaultType, onClose, onAdded }) {
       <form onSubmit={handleSave}>
         <fieldset className={`${styles.dialogBody} ${styles.stack}`} disabled={saving}>
           <Field label="Document type" as="select" value={type} onChange={(event) => setType(event.target.value)}>
-            <option value="RESUME">Résumé</option><option value="SOP">Statement of purpose</option>
+            <option value="RESUME">Resume</option><option value="SOP">Statement of purpose</option>
           </Field>
           <Field label="Document name" required minLength={2} maxLength={120} value={name} onChange={(event) => setName(event.target.value)} />
           {type === "SOP" && <Field label="Target college" required maxLength={160} value={targetCollege}

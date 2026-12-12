@@ -273,17 +273,17 @@ export default function MenteeOnboardingWizard({ existingProfile, onComplete }) 
             </div>
           </details>
 
-          <Group title="Résumé (optional)">
+          <Group title="Resume (optional)">
             <FileUpload
               className={styles.upload} accent="var(--accent)"
-              label={resumeFile || existingProfile?.resumeUrl ? "Replace résumé" : "Choose résumé"}
+              label={resumeFile || existingProfile?.resumeUrl ? "Replace resume" : "Choose resume"}
               accept={RESUME_FILE_TYPES} maxMB={5}
-              fileName={resumeFile?.name || (existingProfile?.resumeUrl ? "Résumé on file" : undefined)}
+              fileName={resumeFile?.name || (existingProfile?.resumeUrl ? "Resume on file" : undefined)}
               description={resumeFile ? "Uploads when you save your profile." : "PDF, DOC or DOCX · Under 5 MB"}
               disabled={isSubmitting}
               onSelect={setResumeFile}
               onRemove={resumeFile ? () => setResumeFile(null) : undefined}
-              removeLabel="Remove selected résumé"
+              removeLabel="Remove selected resume"
             />
           </Group>
         </>

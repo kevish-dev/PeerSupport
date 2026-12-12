@@ -336,18 +336,18 @@ export default function MenteeProfileSettingsPage() {
               </div>
             </Section>
 
-            <Section title="Profile résumé">
+            <Section title="Profile resume">
               {form ? (
                 <FileUpload className={formStyles.upload} accent="var(--accent)" accept={RESUME_FILE_TYPES}
-                  label={profile.resumeUrl || resume ? "Replace résumé" : "Choose résumé"}
-                  fileName={resume?.name || (profile.resumeUrl ? "Résumé on file" : undefined)}
+                  label={profile.resumeUrl || resume ? "Replace resume" : "Choose resume"}
+                  fileName={resume?.name || (profile.resumeUrl ? "Resume on file" : undefined)}
                   description={resume ? "Uploads when you save changes." : "PDF, DOC or DOCX under 10 MB."}
                   disabled={saving} onSelect={setResume} onRemove={resume ? () => setResume(null) : undefined} />
               ) : profile.resumeUrl ? (
                 <div><a className={styles.secondary} href={resolveUploadUrl(profile.resumeUrl)} target="_blank" rel="noopener noreferrer">
-                  <Download size={16} aria-hidden="true" /> Download résumé
+                  <Download size={16} aria-hidden="true" /> Download resume
                 </a></div>
-              ) : <p className={styles.muted}>No résumé on file.</p>}
+              ) : <p className={styles.muted}>No resume on file.</p>}
             </Section>
             {form && actions}
           </fieldset>

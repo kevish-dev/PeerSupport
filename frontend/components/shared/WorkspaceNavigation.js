@@ -25,7 +25,7 @@ export default function WorkspaceNavigation({ role, items, activePath, homeHref 
 
   return (
     <>
-      <header className={`${brand.theme} flex min-h-[var(--nav-height)] shrink-0 items-center justify-between border-b border-[var(--rule)] bg-[var(--paper)] px-4 text-[var(--ink)] md:hidden`}>
+      <header className={`${brand.theme} flex min-h-[var(--nav-height)] shrink-0 items-center justify-between bg-[var(--paper)] px-4 text-[var(--ink)] md:hidden`}>
         <SiteWordmark href={homeHref} />
         <button
           ref={toggle}
@@ -47,7 +47,7 @@ export default function WorkspaceNavigation({ role, items, activePath, homeHref 
           if (open && event.key === "Escape") closeMenu();
         }}
       >
-        <div className="flex min-h-[var(--nav-height)] shrink-0 items-center justify-between border-b border-[var(--rule)] px-4">
+        <div className="flex min-h-[var(--nav-height)] shrink-0 items-center justify-between px-4">
           <SiteWordmark href={homeHref} onClick={() => setOpen(false)} />
           <button
             ref={closeButton}

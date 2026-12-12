@@ -16,7 +16,8 @@
   padding: clamp(1rem, 3svh, 2.25rem) max(1rem, var(--gutter));
 }
 
-.portraitRail, .motionControl { display: none; }
+.formSide { display: grid; place-items: center; width: 100%; min-width: 0; }
+.portraitRail { display: none; }
 
 .panel {
   container-type: inline-size;
@@ -175,6 +176,8 @@
   gap: 0.35rem;
 }
 
+.field[hidden] { display: none; }
+
 .inputRow {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
@@ -265,33 +268,53 @@
 }
 
 @media (min-width: 58rem) and (min-height: 480px) {
+  .page:has(> .layout) { grid-template-rows: 1fr; }
+
+  .page:has(> .layout) > header {
+    grid-area: 1 / 1;
+    align-self: start;
+    background: color-mix(in srgb, var(--paper) 92%, transparent);
+  }
+
   .layout {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: clamp(1.5rem, 5vw, 6rem);
+    --form-share: 45;
+    --portrait-share: 55;
+    grid-area: 1 / 1;
+    grid-template-columns: minmax(0, calc(var(--form-share) * 1%)) minmax(0, calc(var(--portrait-share) * 1%));
+    place-items: stretch;
+    padding: 0;
+  }
+
+  .formSide {
+    position: relative;
+    z-index: 1;
+    padding-block: calc(var(--nav-height) + 1rem) 1.5rem;
+    padding-inline: clamp(1.25rem, 4vw, 4.5rem);
   }
 
   .portraitRail {
-    --portrait-gap: clamp(0.45rem, 0.9vw, 0.9rem);
-    position: relative;
-    display: block;
-    width: 100%;
-    height: min(70svh, 46rem);
+    --portrait-gap: clamp(0.35rem, 0.65vw, 0.8rem);
+    position: sticky;
+    top: 0;
+    align-self: start;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.14fr) minmax(0, 0.86fr);
+    gap: var(--portrait-gap);
+    height: 100svh;
     overflow: hidden;
-    border: 1px solid var(--rule);
-    border-radius: 4px;
-    background: var(--ink);
   }
 
-  .montage {
-    display: grid;
-    grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr);
-    gap: var(--portrait-gap);
-    height: 100%;
-    padding-inline: var(--portrait-gap);
-    mask-image: linear-gradient(transparent, #000 12%, #000 84%, transparent);
+  .layout[data-mode="register"] .formSide {
+    transform: translateX(calc(100% * var(--portrait-share) / var(--form-share)));
+  }
+
+  .layout[data-mode="register"] .portraitRail {
+    transform: translateX(calc(-100% * var(--form-share) / var(--portrait-share)));
   }
 
   .portraitColumn { min-width: 0; min-height: 0; }
+  .portraitColumn:nth-child(2) { --portrait-height: 62svh; }
+  .portraitColumn:nth-child(3) { --portrait-height: 55svh; }
 
   .portraitGroup {
     display: grid;
@@ -302,43 +325,23 @@
   .portraitGroup img {
     display: block;
     width: 100%;
-    height: min(38svh, 25rem);
+    height: var(--portrait-height, 54svh);
     object-fit: cover;
     object-position: center 35%;
-    filter: saturate(0.78);
   }
 }
 
 @media (min-width: 58rem) and (min-height: 480px) and (prefers-reduced-motion: no-preference) {
-  .portraitTrack { animation: portrait-drift 32s linear -7s infinite; }
-  .portraitColumn:nth-child(2) .portraitTrack {
-    animation-duration: 40s;
-    animation-delay: -14s;
-    animation-direction: reverse;
+  .formSide,
+  .portraitRail {
+    transition: transform 720ms cubic-bezier(0.65, 0, 0.35, 1);
   }
 
-  .motionControl {
-    position: absolute;
-    z-index: 1;
-    inset: auto 0.8rem 0.8rem auto;
-    display: flex;
-    align-items: center;
-    gap: 0.45rem;
-    min-height: 2.75rem;
-    padding: 0.4rem 0.65rem;
-    border-radius: 4px;
-    background: var(--paper);
-    color: var(--ink);
-    font-size: 0.8rem;
-    font-weight: 700;
-    cursor: pointer;
-  }
+  .portraitTrack { animation: portrait-loop 29s -7s linear infinite; }
+  .portraitColumn:nth-child(2) .portraitTrack { animation: portrait-loop 46s -16s linear infinite reverse; }
+  .portraitColumn:nth-child(3) .portraitTrack { animation: portrait-loop 33s -21s linear infinite; }
 
-  .motionControl input { accent-color: var(--accent); }
-  .motionControl:focus-within { outline: 2px solid var(--soft); outline-offset: 3px; }
-  .portraitRail:has(.motionControl input:checked) .portraitTrack { animation-play-state: paused; }
-
-  @keyframes portrait-drift {
+  @keyframes portrait-loop {
     to { transform: translateY(-50%); }
   }
 }
