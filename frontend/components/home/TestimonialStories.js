@@ -38,7 +38,7 @@ const sampleStories = [
 
 export default async function TestimonialStories() {
   const isPreview = process.env.NODE_ENV === "development";
-  const data = isPreview ? null : await readPublicIndex("/content/testimonials?limit=3", true);
+  const data = isPreview ? null : await readPublicIndex("/content/testimonials?limit=9", true);
   const publishedStories = (data?.testimonials ?? []).filter(({ sessionType }) => Object.hasOwn(testimonialTopics, sessionType));
   const showingSamples = publishedStories.length === 0;
   const stories = showingSamples ? sampleStories : publishedStories;
@@ -47,58 +47,44 @@ export default async function TestimonialStories() {
     <section className={styles.section} aria-labelledby="testimonials-heading"
       aria-describedby={showingSamples ? "testimonials-sample-note" : undefined}
       data-nosnippet={showingSamples ? "" : undefined}>
-      <TestimonialStoryList
-        header={(
-          <header className={styles.header} data-replay-public-copy="">
-            <div>
-              <h2 id="testimonials-heading"><HeadingReveal>What Aspirants say</HeadingReveal></h2>
-              {showingSamples && <p id="testimonials-sample-note" className={styles.sampleNote}>Sample testimonials for preview. The stories and ratings are fictional.</p>}
-            </div>
-            <Link className={styles.directory} href="/find-mentors">
-              Find a mentor <ArrowUpRight size={16} aria-hidden="true" />
-            </Link>
-          </header>
-        )}
-        tabs={stories.map(({ authorName, sessionType }) => ({
-          authorName,
-          topic: testimonialTopics[sessionType].label,
-        }))}
-      >
+      <header className={styles.header} data-replay-public-copy="">
+        <div>
+          <h2 id="testimonials-heading"><HeadingReveal>What Aspirants say</HeadingReveal></h2>
+          {showingSamples && <p id="testimonials-sample-note" className={styles.sampleNote}>Sample testimonials for preview. The stories and ratings are fictional.</p>}
+        </div>
+        <Link className={styles.directory} href="/find-mentors">
+          Find a mentor <ArrowUpRight size={16} aria-hidden="true" />
+        </Link>
+      </header>
+      <TestimonialStoryList>
         {stories.map((story) => {
           const topic = testimonialTopics[story.sessionType];
           const photo = showingSamples || story.authorImageUrl?.startsWith("https://") ? story.authorImageUrl : null;
           return (
-            <figure className={styles.ticket} key={story.id}>
-              <div className={styles.ticketBody} data-replay-private="">
-                <span className={styles.quoteMark} aria-hidden="true">“</span>
-                <blockquote className={styles.quote}>
-                  <p>{story.quote}</p>
-                </blockquote>
-              </div>
-              <figcaption className={styles.stub}>
-                <span className={styles.tear} aria-hidden="true" />
-                {photo && (
-                  <div className={styles.stubPhoto} aria-hidden="true" data-replay-private="">
-                    <img src={photo} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" />
-                  </div>
-                )}
-                <Link className={styles.topic} href={topic.href} data-replay-public-copy="">
-                  {topic.label} <ArrowUpRight size={15} aria-hidden="true" />
-                </Link>
-                <div className={styles.attribution} data-replay-private="">
-                  <div className={styles.author}>
-                    <strong>{story.authorName}</strong>
-                    {story.authorRole && <span>{story.authorRole}</span>}
-                  </div>
-                  {(showingSamples || story.verifiedSession || story.rating != null) && (
-                    <div className={styles.details}>
-                      {showingSamples && <span>Sample testimonial</span>}
-                      {story.verifiedSession && <span><Check size={14} aria-hidden="true" /> Verified session</span>}
-                      {story.rating != null && (
-                        <span><Star size={14} aria-hidden="true" /> {story.rating}<span className="sr-only"> out of 5</span></span>
-                      )}
-                    </div>
-                  )}
+            <figure className={styles.card} key={story.id}>
+              {story.rating != null && (
+                <div className={styles.rating} data-replay-private="">
+                  <span className="sr-only">{story.rating} out of 5 stars</span>
+                  {Array.from({ length: 5 }, (_, index) => (
+                    <Star key={index} size={15} aria-hidden="true"
+                      fill={index < Math.round(story.rating) ? "currentColor" : "none"} />
+                  ))}
+                </div>
+              )}
+              <blockquote className={styles.quote} data-replay-private="">
+                <p>“{story.quote}”</p>
+              </blockquote>
+              <figcaption className={styles.attribution}>
+                <span className={styles.avatar} aria-hidden="true" data-replay-private="">
+                  {photo ? <img src={photo} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" />
+                    : story.authorName?.charAt(0)}
+                </span>
+                <div className={styles.person}>
+                  <strong data-replay-private="">{story.authorName}</strong>
+                  {story.authorRole && <span className={styles.role} data-replay-private="">{story.authorRole}</span>}
+                  <Link className={styles.topic} href={topic.href} data-replay-public-copy="">{topic.label}</Link>
+                  {showingSamples && <span className={styles.badge}>Sample testimonial</span>}
+                  {story.verifiedSession && <span className={styles.badge}><Check size={14} aria-hidden="true" /> Verified session</span>}
                 </div>
               </figcaption>
             </figure>

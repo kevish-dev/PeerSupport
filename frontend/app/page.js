@@ -35,11 +35,10 @@ export default function HomePage() {
         <section id="about" aria-labelledby="home-heading" className={styles.hero}>
           <div className={styles.copy} data-replay-public-copy="">
             <h1 id="home-heading">
-              <span><HeadingReveal immediate>Informed MBA Decisions</HeadingReveal></span>{" "}
+              <span><HeadingReveal immediate>Make Informed MBA Decisions</HeadingReveal></span>{" "}
               <span className={styles.headingSubtitle}>Through First-hand B-School Experience</span>
             </h1>
             <div className={styles.intro}>
-              <p className={styles.callout}>One-to-one MBA mentorship</p>
               <p className={styles.description}>
                 Get guidance on MBA entrance exam preparation, mock analysis, and interviews from mentors who know the process.
               </p>
@@ -47,6 +46,7 @@ export default function HomePage() {
           </div>
           <div className={styles.visual} data-replay-public-copy="">
             <figure className={styles.illustration} aria-label="An example one-to-one mentoring video call">
+              <figcaption className={styles.callout}>One-to-one MBA mentorship</figcaption>
               <div className={styles.speech}>
                 <div>
                   <p className={styles.speaker}>Aspirant preparing for IIM B</p>
@@ -71,32 +71,6 @@ export default function HomePage() {
         </section>
 
         <JourneyCards />
-
-        <section className={styles.mentorSelection} aria-labelledby="mentor-selection-heading" data-replay-public-copy="">
-          <header className={styles.mentorSelectionHeader}>
-            <h2 id="mentor-selection-heading">
-              <span><HeadingReveal>Mentors chosen for</HeadingReveal></span>{" "}
-              <span><HeadingReveal delay={90}>Real MBA guidance</HeadingReveal></span>
-            </h2>
-            <p className={styles.mentorSelectionSubtitle}>For the decisions that shape your MBA journey</p>
-          </header>
-          <div className={styles.mentorSelectionDetails}>
-            <blockquote className={styles.mentorSelectionQuote}>
-              <span aria-hidden="true">“</span>
-              <p>PeerSupport connects you with mentors who have already navigated the choices you are making - from selecting the right B-School and preparing for exams to applications, interviews and campus life.</p>
-            </blockquote>
-            <div className={styles.mentorSelectionCriteria}>
-              <div>
-                <h3><span>Relevant B-School</span>{" "}<span>Experience</span></h3>
-                <p>Every mentor brings first-hand perspective from their own MBA journey. Their profile should make their B-School context, expertise and the guidance they can offer clear before a student books a session.</p>
-              </div>
-              <div>
-                <h3><span>Practical MBA</span>{" "}<span>Knowledge</span></h3>
-                <p>Mentors are selected for useful, stage-specific guidance: college shortlisting, CAT and other MBA exams, profile building, SOP and resume reviews, mock interviews, and understanding B-School life.</p>
-              </div>
-            </div>
-          </div>
-        </section>
 
         <MentorShowcase />
 

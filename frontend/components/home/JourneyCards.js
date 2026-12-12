@@ -1,14 +1,11 @@
 "use client";
 
-import { Fragment, useRef } from "react";
+import { useCallback, useRef, useState } from "react";
 import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
-import HeadingReveal from "./HeadingReveal";
 import styles from "./JourneyCards.module.css";
 
-gsap.registerPlugin(useGSAP, ScrollTrigger);
-
+gsap.registerPlugin(useGSAP);
 const cards = [
   {
     title: "Explore",
@@ -37,58 +34,110 @@ const cards = [
   },
 ];
 
+const points = [[8, 62], [29, 29], [50, 84], [71, 38], [92, 59]];
+const wave = "M80 62 C160 62 210 29 290 29 S420 84 500 84 S630 38 710 38 S840 59 920 59";
+const lastStep = cards.length - 1;
+
 export default function JourneyCards() {
-  const stack = useRef(null);
+  const section = useRef(null);
+  const stage = useRef(null);
+  const progressPath = useRef(null);
+  const [active, setActive] = useState(0);
+  const activeStep = useRef(0);
+
+  const updateStep = useCallback((progress) => {
+    progressPath.current?.setAttribute("stroke-dasharray", `${progress} 1`);
+    const next = Math.round(progress * lastStep);
+    if (activeStep.current !== next) {
+      activeStep.current = next;
+      setActive(next);
+    }
+  }, []);
 
   useGSAP(() => {
-    const media = gsap.matchMedia();
+    const root = section.current;
+    const content = stage.current;
+    const media = window.matchMedia("(min-width: 850px) and (min-height: 700px) and (prefers-reduced-motion: no-preference)");
+    let frame = null;
 
-    media.add("(min-width: 768px) and (min-height: 640px) and (prefers-reduced-motion: no-preference)", () => {
-      const panels = gsap.utils.toArray("[data-journey-panel]", stack.current);
-      const markers = gsap.utils.toArray("[data-journey-marker]", stack.current);
+    function readScroll() {
+      frame = null;
+      if (!root.hasAttribute("data-scroll")) return;
+      const { top, height } = root.getBoundingClientRect();
+      const distance = height - content.offsetHeight;
+      if (distance > 0) updateStep(Math.min(1, Math.max(0, -top / distance)));
+    }
 
-      // The markers stay in the document flow while the cards stick.
-      panels.slice(0, -1).forEach((panel, index) => {
-        gsap.to(panel, {
-          scale: 0.92,
-          ease: "none",
-          scrollTrigger: {
-            trigger: markers[index + 1],
-            start: "top bottom",
-            end: () => `top ${getComputedStyle(panel.parentElement).top}`,
-            scrub: true,
-          },
-        });
-      });
-    });
+    function scheduleScroll() {
+      if (root.hasAttribute("data-scroll") && frame === null) frame = requestAnimationFrame(readScroll);
+    }
 
-    return () => media.revert();
-  }, { scope: stack });
+    function configure() {
+      const fits = media.matches && content.offsetHeight <= window.innerHeight;
+      root.toggleAttribute("data-scroll", fits);
+      if (fits) scheduleScroll();
+      else updateStep(activeStep.current / lastStep);
+    }
+
+    const resize = new ResizeObserver(configure);
+    resize.observe(content);
+    window.addEventListener("resize", configure);
+    window.addEventListener("scroll", scheduleScroll, { passive: true });
+    media.addEventListener("change", configure);
+    configure();
+
+    return () => {
+      resize.disconnect();
+      window.removeEventListener("resize", configure);
+      window.removeEventListener("scroll", scheduleScroll);
+      media.removeEventListener("change", configure);
+      if (frame !== null) cancelAnimationFrame(frame);
+      root.removeAttribute("data-scroll");
+    };
+  }, { scope: section, dependencies: [updateStep] });
+
+  function selectStep(index) {
+    const progress = index / lastStep;
+    const root = section.current;
+    if (root.hasAttribute("data-scroll")) {
+      const { top, height } = root.getBoundingClientRect();
+      const distance = height - stage.current.offsetHeight;
+      window.scrollTo({ top: window.scrollY + top + distance * progress, behavior: "instant" });
+    }
+    updateStep(progress);
+  }
 
   return (
-    <section id="how-it-works" className={styles.journey} aria-labelledby="journey-heading" data-replay-public-copy="">
-      <h2 id="journey-heading" className="sr-only">How PeerSupport helps through the MBA journey</h2>
-      <div ref={stack} className={styles.stack}>
-        {cards.map(({ title, question, answer }) => (
-          <Fragment key={title}>
-            <div data-journey-marker aria-hidden="true" />
-            <article className={styles.card}>
-              <div className={styles.panel} data-journey-panel>
-                <h3><HeadingReveal>{title}</HeadingReveal></h3>
-                <div className={styles.details}>
-                  <div>
-                    <p className={styles.label}>Your question</p>
-                    <p className={styles.question}>{question}</p>
-                  </div>
-                  <div>
-                    <p className={styles.label}>How a mentor can help</p>
-                    <p className={styles.answer}>{answer}</p>
-                  </div>
-                </div>
-              </div>
+    <section id="how-it-works" ref={section} className={styles.journey} aria-labelledby="journey-heading" data-replay-public-copy="">
+      <div ref={stage} className={styles.stage}>
+        <h2 id="journey-heading">Aspirant MBA Journey</h2>
+        <div className={styles.panels}>
+          {cards.map(({ title, question, answer }, index) => (
+            <article id={`journey-step-${index}`} className={styles.panel} key={title}
+              data-active={active === index ? "" : undefined} aria-hidden={active !== index}>
+              <h3>{title}</h3>
+              <p className={styles.question}>{question}</p>
+              <p>{answer}</p>
             </article>
-          </Fragment>
-        ))}
+          ))}
+        </div>
+        <div className={styles.track}>
+          <svg viewBox="0 0 1000 120" aria-hidden="true" className={styles.wave}>
+            <path className={styles.guide} d={wave} />
+            <path ref={progressPath} className={styles.progress} d={wave} pathLength="1" strokeDasharray="0 1" />
+          </svg>
+          <ol className={styles.steps} aria-label="MBA journey steps">
+            {cards.map(({ title }, index) => (
+              <li key={title} style={{ "--step-x": points[index][0] + "%", "--step-y": points[index][1] / 1.2 + "%" }}>
+                <button type="button" aria-controls={`journey-step-${index}`} aria-pressed={active === index}
+                  data-reached={index <= active ? "" : undefined} onClick={() => selectStep(index)}>
+                  <span className={styles.dot} aria-hidden="true" />
+                  <span className={styles.stepName}>{title}</span>
+                </button>
+              </li>
+            ))}
+          </ol>
+        </div>
       </div>
     </section>
   );

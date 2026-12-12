@@ -16,27 +16,7 @@
   padding: clamp(1rem, 3svh, 2.25rem) max(1rem, var(--gutter));
 }
 
-.layout::before,
-.layout::after {
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  content: "";
-  pointer-events: none;
-}
-
-.layout::before {
-  background: var(--ink);
-  clip-path: polygon(0 42%, 34% 100%, 0 100%);
-}
-
-.layout::after {
-  background:
-    linear-gradient(142deg, transparent 57%, var(--soft) calc(57% + 0.75px) calc(57% + 2px), transparent calc(57% + 2.75px)),
-    linear-gradient(142deg, transparent 64%, color-mix(in srgb, var(--accent) 18%, var(--paper)) calc(64% + 0.75px) 73%, transparent calc(73% + 0.75px)),
-    linear-gradient(142deg, transparent 78%, var(--accent) calc(78% + 0.75px));
-  clip-path: polygon(48% 0, 100% 0, 100% 100%, 76% 100%);
-}
+.portraitRail, .motionControl { display: none; }
 
 .panel {
   container-type: inline-size;
@@ -65,7 +45,7 @@
   font-family: var(--display);
   font-size: clamp(1.35rem, 4.9vw, 2.1rem);
   font-weight: 900;
-  letter-spacing: -0.055em;
+  letter-spacing: -0.018em;
   line-height: 1.12;
   text-wrap: balance;
 }
@@ -279,11 +259,88 @@
 .passwordToggle:focus-visible { outline-offset: -4px; }
 
 @media (max-width: 480px) {
-  .layout::before { clip-path: polygon(0 57%, 61% 100%, 0 100%); }
-  .layout::after { opacity: 0.7; }
   .panel[data-mode="register"] .fieldIcon { display: none; }
   .panel[data-mode="register"] .inputRow input { padding-inline: 0.55rem; }
   .panel[data-mode="register"] .field label { font-size: 0.83rem; }
+}
+
+@media (min-width: 58rem) and (min-height: 480px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: clamp(1.5rem, 5vw, 6rem);
+  }
+
+  .portraitRail {
+    --portrait-gap: clamp(0.45rem, 0.9vw, 0.9rem);
+    position: relative;
+    display: block;
+    width: 100%;
+    height: min(70svh, 46rem);
+    overflow: hidden;
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+    background: var(--ink);
+  }
+
+  .montage {
+    display: grid;
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr);
+    gap: var(--portrait-gap);
+    height: 100%;
+    padding-inline: var(--portrait-gap);
+    mask-image: linear-gradient(transparent, #000 12%, #000 84%, transparent);
+  }
+
+  .portraitColumn { min-width: 0; min-height: 0; }
+
+  .portraitGroup {
+    display: grid;
+    gap: var(--portrait-gap);
+    padding-bottom: var(--portrait-gap);
+  }
+
+  .portraitGroup img {
+    display: block;
+    width: 100%;
+    height: min(38svh, 25rem);
+    object-fit: cover;
+    object-position: center 35%;
+    filter: saturate(0.78);
+  }
+}
+
+@media (min-width: 58rem) and (min-height: 480px) and (prefers-reduced-motion: no-preference) {
+  .portraitTrack { animation: portrait-drift 32s linear -7s infinite; }
+  .portraitColumn:nth-child(2) .portraitTrack {
+    animation-duration: 40s;
+    animation-delay: -14s;
+    animation-direction: reverse;
+  }
+
+  .motionControl {
+    position: absolute;
+    z-index: 1;
+    inset: auto 0.8rem 0.8rem auto;
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-height: 2.75rem;
+    padding: 0.4rem 0.65rem;
+    border-radius: 4px;
+    background: var(--paper);
+    color: var(--ink);
+    font-size: 0.8rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .motionControl input { accent-color: var(--accent); }
+  .motionControl:focus-within { outline: 2px solid var(--soft); outline-offset: 3px; }
+  .portraitRail:has(.motionControl input:checked) .portraitTrack { animation-play-state: paused; }
+
+  @keyframes portrait-drift {
+    to { transform: translateY(-50%); }
+  }
 }
 
 @container (max-width: 19rem) {
