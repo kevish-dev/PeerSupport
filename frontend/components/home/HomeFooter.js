@@ -7,7 +7,7 @@ const policies = [
   { href: "/privacy-policy", label: "Privacy" },
   { href: "/terms-of-service", label: "Terms" },
   { href: "/refund-policy", label: "Refunds" },
-  { href: "/cookie-policy", label: "Cookies" },
+  { href: "/cookie-policy#replay-preference", label: "Cookies" },
 ];
 
 export default function HomeFooter({ mentorSignup }) {

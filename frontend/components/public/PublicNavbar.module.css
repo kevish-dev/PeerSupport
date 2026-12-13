@@ -32,6 +32,8 @@
   display: inline-grid;
 }
 
+.nav .mobileCookies { display: none; }
+
 .nav a > span { grid-area: 1 / 1; }
 
 .boldWidth {
@@ -95,6 +97,8 @@
     justify-content: flex-start;
     padding-inline: 0.25rem;
   }
+
+  .nav .mobileCookies { display: inline-flex; }
 
   .nav a + a { border-top: 1px solid var(--rule); }
 }

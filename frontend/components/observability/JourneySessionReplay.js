@@ -191,5 +191,5 @@ export default function JourneySessionReplay({ pathname, role }) {
   }, [pathname, role]);
 
   const journey = pathname && classifyJourney(pathname, role);
-  return <JourneyReplayConsent visibleOnPage={process.env.NODE_ENV === "production" && Boolean(journey?.replay)} />;
+  return <JourneyReplayConsent visibleOnPage={Boolean(journey?.replay)} />;
 }

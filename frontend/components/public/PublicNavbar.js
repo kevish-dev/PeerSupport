@@ -58,6 +58,9 @@ export default function PublicNavbar() {
             </Link>
           );
         })}
+        <Link href="/cookie-policy#replay-preference" className={styles.mobileCookies} onClick={closeMenu}>
+          Cookie settings
+        </Link>
       </nav>
       <div className={styles.account} data-replay-private="">
         <HeaderAuthButton className={styles.control} checkSession={pathname !== "/auth" && pathname !== "/onboarding"} onClick={closeMenu} />
