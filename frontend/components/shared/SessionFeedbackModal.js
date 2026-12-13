@@ -62,7 +62,7 @@ export default function SessionFeedbackModal({
       try {
         const res = await feedbackApi.get(bookingId, { signal: request.signal });
         if (request.signal.aborted) return;
-        if (isWrite && !res.data?.canSubmit) {
+        if (isWrite && res.data?.canSubmit === false) {
           setLoadError("Feedback can be submitted after the session is marked complete.");
           return;
         }
@@ -75,6 +75,8 @@ export default function SessionFeedbackModal({
           recommendations: feedback.recommendations || "",
         });
       } catch (error) {
+        // Older API instances use a 404 for a booking with no feedback yet.
+        if (error.status === 404 && error.message === "No feedback has been submitted for this session yet") return;
         if (!request.signal.aborted) setLoadError(error.message || "Couldn’t load session feedback.");
       } finally {
         if (!request.signal.aborted) setLoading(false);
