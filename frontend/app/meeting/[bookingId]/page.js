@@ -366,10 +366,21 @@ export default function MeetingPage() {
   }
 
   if (meetingState === "finished") {
+    const feedbackPage = canFinish ? "/mentor/bookings" : "/mentee/sessions";
+    const hasFeedbackAction = finishedResult?.completed && Boolean(sessionInfo?.role);
     return (
       <MeetingFrame title={finishedResult?.completed ? "Session complete" : "Session ended"}
         description={finishedResult?.message || "See your bookings for the latest status."}>
-        <div><button type="button" className={workspace.primary} onClick={leaveRoom}>Back to sessions</button></div>
+        <div className={workspace.actions}>
+          {hasFeedbackAction && (
+            <button type="button" className={workspace.primary}
+              onClick={() => router.push(`${feedbackPage}?feedback=${encodeURIComponent(bookingId)}`)}>
+              {canFinish ? "Write feedback" : "View feedback status"}
+            </button>
+          )}
+          <button type="button" className={hasFeedbackAction ? workspace.secondary : workspace.primary}
+            onClick={leaveRoom}>Back to sessions</button>
+        </div>
       </MeetingFrame>
     );
   }

@@ -16,6 +16,7 @@ import {
 import brand from "../../app/landingTheme.module.css";
 import styles from "../shared/Workspace.module.css";
 import WorkspaceNavigation from "../shared/WorkspaceNavigation";
+import { rememberFeedbackLink, takeFeedbackLink } from "../../lib/feedbackReturn";
 
 export default function MentorSidebarShell({ children }) {
   const pathname = usePathname();
@@ -39,6 +40,7 @@ export default function MentorSidebarShell({ children }) {
     }
 
     if (!user) {
+      rememberFeedbackLink("MENTOR", pathname);
       router.replace("/auth?mode=login");
       return;
     }
@@ -56,8 +58,13 @@ export default function MentorSidebarShell({ children }) {
 
     if (!user.onboardingCompleted) {
       router.replace("/onboarding");
+      return;
     }
-  }, [hasCheckedSession, user, router]);
+    if (["/mentor", "/mentor/dashboard", "/mentor/profile"].includes(pathname) && isMentorApproved(user)) {
+      const feedbackLink = takeFeedbackLink("MENTOR");
+      if (feedbackLink) router.replace(feedbackLink);
+    }
+  }, [hasCheckedSession, user, router, pathname]);
 
   const normalizedPath = normalizeMentorPath(pathname);
   const approved = isMentorApproved(user);

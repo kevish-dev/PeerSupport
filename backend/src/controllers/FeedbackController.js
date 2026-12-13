@@ -15,7 +15,6 @@ class FeedbackController {
     return respond(res, {
       message: 'Feedback fetched',
       action: () => feedbackService.getFeedback(req.user.id, req.params.bookingId),
-      data: (feedback) => ({ feedback }),
     });
   }
 

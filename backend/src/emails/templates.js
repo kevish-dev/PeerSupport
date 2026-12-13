@@ -69,6 +69,10 @@ function sessionPath(role) {
   return role === 'MENTOR' ? '/mentor/bookings' : '/mentee/sessions';
 }
 
+function feedbackPath(role, bookingId) {
+  return `${sessionPath(role)}?feedback=${encodeURIComponent(bookingId)}`;
+}
+
 function row(label, value, last = false) {
   return `
     <tr>
@@ -300,41 +304,58 @@ export function bookingCancelledEmail({ recipientName, recipientRole, cancelledB
 export function sessionCompletedMenteeEmail({ menteeName, mentorName, serviceName, startTime, bookingId }) {
   const body = message({
     eyebrow: 'Session complete', heading: 'Thanks for showing up',
-    intro: `Hi <strong>${safeText(menteeName, 'there')}</strong> — your session with <strong>${safeText(mentorName, 'your mentor')}</strong> is complete. A quick review helps other mentees find the right support.`,
+    intro: `Hi <strong>${safeText(menteeName, 'there')}</strong> — your session with <strong>${safeText(mentorName, 'your mentor')}</strong> is complete. You can view the session and check for feedback from your mentor.`,
     children: `${detailCard([
       row('Mentor', safeText(mentorName, 'Your mentor')), row('Session', safeText(serviceName, 'Mentoring session')),
       row('Date', escapeHtml(formatDateIST(startTime))), row('Status', status('Completed', 'blue'), true),
     ])}
-    ${button(sessionPath('MENTEE'), 'Leave a review')}
+    ${button(feedbackPath('MENTEE', bookingId), 'View session')}
     <p style="margin:14px 0 0;font:400 12px/18px Arial,sans-serif;color:#a1a1aa;">Booking ID: ${safeText(bookingId)}</p>`,
   });
   return {
-    subject: `How was your session with ${String(mentorName || 'your mentor').trim()}?`,
-    html: layout({ title: 'Session completed', preheader: 'Your session is complete — share your feedback.', content: body }),
-    text: `Your session with ${mentorName || 'your mentor'} is complete. Leave a review: ${safeUrl(sessionPath('MENTEE'))}`,
+    subject: `Session complete: ${String(mentorName || 'your mentor').trim()}`,
+    html: layout({ title: 'Session completed', preheader: 'Your mentoring session is complete.', content: body }),
+    text: `Your session with ${mentorName || 'your mentor'} is complete. View it: ${safeUrl(feedbackPath('MENTEE', bookingId))}`,
   };
 }
 
 export function sessionCompletedMentorEmail({ mentorName, menteeName, serviceName, startTime, bookingId }) {
   const body = message({
     eyebrow: 'Session complete', heading: 'Another session, well done',
-    intro: `Hi <strong>${safeText(mentorName, 'there')}</strong> — your session with <strong>${safeText(menteeName, 'your mentee')}</strong> is complete. Share feedback while the conversation is fresh.`,
+    intro: `Hi <strong>${safeText(mentorName, 'there')}</strong> — your session with <strong>${safeText(menteeName, 'your mentee')}</strong> is complete. Share your feedback so the mentee has clear next steps. Your earnings for this booking stay pending until you submit feedback and the earnings hold clears.`,
     children: `${detailCard([
       row('Mentee', safeText(menteeName, 'Your mentee')), row('Session', safeText(serviceName, 'Mentoring session')),
       row('Date', escapeHtml(formatDateIST(startTime))), row('Status', status('Completed', 'blue'), true),
     ])}
-    ${button(sessionPath('MENTOR'), 'Add feedback')}
+    ${button(feedbackPath('MENTOR', bookingId), 'Add feedback')}
     <p style="margin:14px 0 0;font:400 12px/18px Arial,sans-serif;color:#a1a1aa;">Booking ID: ${safeText(bookingId)}</p>`,
   });
   return {
     subject: `Session complete: ${String(menteeName || 'your mentee').trim()}`,
     html: layout({ title: 'Session completed', preheader: 'Your mentoring session is complete.', content: body }),
-    text: `Your session with ${menteeName || 'your mentee'} is complete. Add feedback: ${safeUrl(sessionPath('MENTOR'))}`,
+    text: `Your session with ${menteeName || 'your mentee'} is complete. Submit feedback to make this booking eligible for earnings release: ${safeUrl(feedbackPath('MENTOR', bookingId))}`,
+  };
+}
+
+export function feedbackReminderEmail({ mentorName, menteeName, serviceName, startTime, bookingId }) {
+  const path = feedbackPath('MENTOR', bookingId);
+  const body = message({
+    eyebrow: 'Session feedback', heading: 'Your mentee is waiting for feedback',
+    intro: `Hi <strong>${safeText(mentorName, 'there')}</strong> — please share strengths, areas to improve, and next steps with <strong>${safeText(menteeName, 'your mentee')}</strong>. Your earnings for this booking remain pending until you submit feedback and the earnings hold clears.`,
+    children: `${detailCard([
+      row('Session', safeText(serviceName, 'Mentoring session')),
+      row('Date', escapeHtml(formatDateIST(startTime)), true),
+    ])}${button(path, 'Write feedback')}`,
+  });
+  return {
+    subject: `Feedback reminder: ${String(menteeName || 'your mentee').trim()}`,
+    html: layout({ title: 'Session feedback reminder', preheader: 'Feedback is still due for this session.', content: body }),
+    text: `Feedback is still due for your session with ${menteeName || 'your mentee'} on ${formatDateIST(startTime)}. Write feedback: ${safeUrl(path)}`,
   };
 }
 
 export function sessionReminderEmail({ recipientName, counterpartName, recipientRole, serviceName, startTime, hoursBefore, bookingId }) {
-  const lead = hoursBefore === 1 ? 'in 1 hour' : `in ${hoursBefore} hours`;
+  const lead = hoursBefore === 1 ? 'in about an hour' : `in about ${hoursBefore} hours`;
   const isMentor = recipientRole === 'MENTOR';
   const body = message({
     eyebrow: 'Session reminder', heading: `Your session starts ${escapeHtml(lead)}`,
@@ -363,13 +384,13 @@ export function feedbackSharedEmail({ menteeName, mentorName, serviceName, sessi
       row('Mentor', safeText(mentorName, 'Your mentor')), row('Session', safeText(serviceName, 'Mentoring session')),
       row('Date', escapeHtml(formatDateIST(sessionDate))), row('Status', status('Feedback ready', 'blue'), true),
     ])}
-    ${button(sessionPath('MENTEE'), 'View feedback')}
+    ${button(feedbackPath('MENTEE', bookingId), 'View feedback')}
     <p style="margin:14px 0 0;font:400 12px/18px Arial,sans-serif;color:#a1a1aa;">Booking ID: ${safeText(bookingId)}</p>`,
   });
   return {
     subject: `${String(mentorName || 'Your mentor').trim()} shared feedback from your session`,
     html: layout({ title: 'Session feedback', preheader: 'Your mentor has shared post-session feedback.', content: body }),
-    text: `${mentorName || 'Your mentor'} shared feedback from your session on ${formatDateIST(sessionDate)}. View it: ${safeUrl(sessionPath('MENTEE'))}`,
+    text: `${mentorName || 'Your mentor'} shared feedback from your session on ${formatDateIST(sessionDate)}. View it: ${safeUrl(feedbackPath('MENTEE', bookingId))}`,
   };
 }
 

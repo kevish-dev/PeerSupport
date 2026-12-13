@@ -38,11 +38,10 @@ export async function generateFeedbackBuffer(feedbackData) {
         .fontSize(10)
         .font('Helvetica')
         .fillColor('#6b7280')
-        .text('PeerSupport — CAT Mentorship Platform');
+        .text('PeerSupport · MBA mentorship');
 
       doc.moveDown(1.5);
 
-      const metaTop = doc.y;
       const metaRows = [
         ['Mentee', menteeName || '—'],
         ['Mentor', mentorName || '—'],
@@ -54,13 +53,14 @@ export async function generateFeedbackBuffer(feedbackData) {
                 day: 'numeric',
                 month: 'long',
                 year: 'numeric',
+                timeZone: 'Asia/Kolkata',
               })
             : '—',
         ],
       ];
 
-      metaRows.forEach(([label, value], i) => {
-        const y = metaTop + i * 16;
+      metaRows.forEach(([label, value]) => {
+        const y = doc.y;
         doc
           .fontSize(10)
           .font('Helvetica-Bold')
@@ -69,9 +69,9 @@ export async function generateFeedbackBuffer(feedbackData) {
           .font('Helvetica')
           .fillColor('#1a1a1a')
           .text(String(value), PAGE_MARGIN + 90, y, { width: CONTENT_WIDTH - 90 });
+        doc.y = Math.max(doc.y + 4, y + 16);
       });
 
-      doc.y = metaTop + metaRows.length * 16;
       doc.moveDown(1);
       drawRule(doc);
       doc.moveDown(1);
@@ -89,9 +89,10 @@ export async function generateFeedbackBuffer(feedbackData) {
             day: 'numeric',
             month: 'long',
             year: 'numeric',
+            timeZone: 'Asia/Kolkata',
           })} · This is a computer-generated document.`,
           PAGE_MARGIN,
-          doc.page.height - 70,
+          doc.y,
           { align: 'center', width: CONTENT_WIDTH }
         );
 
@@ -108,7 +109,7 @@ function writeSection(doc, heading, body) {
   doc
     .fontSize(12)
     .font('Helvetica-Bold')
-    .fillColor('#7C3AED')
+    .fillColor('#87518B')
     .text(heading, PAGE_MARGIN, doc.y, { width: CONTENT_WIDTH });
 
   doc.moveDown(0.4);

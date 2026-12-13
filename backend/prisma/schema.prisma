@@ -1087,6 +1087,7 @@ enum EmailDeliveryStatus {
 
 model EmailDelivery {
   id String @id @default(uuid())
+  dedupeKey String? @unique
   event String
   recipient String
   subject String

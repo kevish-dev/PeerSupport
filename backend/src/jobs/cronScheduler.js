@@ -13,7 +13,7 @@ import { deliverPerformanceEvents } from '../observability/posthogPerformance.js
 
 import { prisma } from '../config/database.js';
 import meetingService, { MEETING_WRAP_UP_MS } from '../services/MeetingService.js';
-import emailService from '../services/EmailService.js';
+import emailService, { sessionEmailSelect } from '../services/EmailService.js';
 import notifications from '../services/NotificationService.js';
 import payments from '../services/PaymentService.js';
 import { sendScheduledMaintenanceNotices } from '../services/MaintenanceService.js';
@@ -30,8 +30,9 @@ const INTERVALS = {
 /** Reminder leads, in hours before start. */
 const REMINDER_LEADS = [24, 1];
 
-/** Half-width of the window a reminder tick considers "due", in ms. */
-const REMINDER_TOLERANCE_MS = 5 * 60 * 1000;
+const REMINDER_LOOKBACK_MS = 15 * 60_000;
+const FEEDBACK_REMINDER_HOURS = [24, 72];
+const HOUR_MS = 60 * 60_000;
 
 class CronScheduler {
   constructor() {
@@ -57,7 +58,7 @@ class CronScheduler {
     );
 
     this._timers.push(
-      setInterval(() => this._sendSessionReminders(), INTERVALS.REMINDERS)
+      setInterval(() => this._sendReminders(), INTERVALS.REMINDERS)
     );
 
     this._timers.push(setInterval(() => this._runOperations(), 30_000));
@@ -70,6 +71,7 @@ class CronScheduler {
     this._timers.push(setInterval(deliverPerformanceEvents, 10_000));
     void reconcileCashfree();
     void this._autoCompleteSessions();
+    void this._sendReminders();
     void this._runOperations();
 
     console.log('⏰ Cron jobs registered: auto-complete, no-show-check, payment-expiry, reminders');
@@ -169,56 +171,52 @@ class CronScheduler {
     }
   }
 
-  /**
-   * Email both participants 24h and 1h before a confirmed session.
-   *
-   * Reminders are matched to a window around each lead time rather than tracked
-   * per booking; the tick interval is shorter than the window, so a session is
-   * caught at most once per lead.
-   */
-  async _sendSessionReminders() {
+  async _sendReminders() {
+    if (this._remindersRunning) return;
+    this._remindersRunning = true;
+    const now = Date.now();
     try {
-      const now = Date.now();
+      await this._sendSessionReminders(now);
+      await this._sendFeedbackReminders(now);
+    } finally {
+      this._remindersRunning = false;
+    }
+  }
 
+  async _sendSessionReminders(now) {
+    try {
       for (const hoursBefore of REMINDER_LEADS) {
-        const target = now + hoursBefore * 60 * 60 * 1000;
-
+        const target = now + hoursBefore * HOUR_MS;
         const sessions = await prisma.booking.findMany({
           where: {
             status: 'CONFIRMED',
-            startTime: {
-              gte: new Date(target - REMINDER_TOLERANCE_MS),
-              lt: new Date(target + REMINDER_TOLERANCE_MS),
-            },
+            startTime: { gte: new Date(target - REMINDER_LOOKBACK_MS), lte: new Date(target) },
           },
-          select: {
-            id: true,
-            startTime: true,
-            mentee: { select: { name: true, email: true } },
-            mentorService: { select: { title: true } },
-            mentorProfile: { select: { user: { select: { name: true, email: true } } } },
-          },
+          select: sessionEmailSelect,
         });
-
-        for (const session of sessions) {
-          await emailService.sendSessionReminders({
-            menteeEmail: session.mentee?.email,
-            menteeName: session.mentee?.name || 'there',
-            mentorEmail: session.mentorProfile?.user?.email,
-            mentorName: session.mentorProfile?.user?.name || 'your mentor',
-            serviceName: session.mentorService?.title || 'Mentoring Session',
-            startTime: session.startTime,
-            hoursBefore,
-            bookingId: session.id,
-          });
-        }
-
-        if (sessions.length > 0) {
-          console.log(`[Cron] Sent ${hoursBefore}h reminders for ${sessions.length} session(s)`);
-        }
+        for (const session of sessions) await emailService.sendSessionReminders(session, hoursBefore);
       }
-    } catch (err) {
-      console.error('[Cron] reminder error:', err.message);
+    } catch (error) {
+      console.error('[Cron] session reminder error:', error.message);
+    }
+  }
+
+  async _sendFeedbackReminders(now) {
+    try {
+      for (const hoursAfter of FEEDBACK_REMINDER_HOURS) {
+        const due = now - hoursAfter * HOUR_MS;
+        const sessions = await prisma.booking.findMany({
+          where: {
+            status: 'COMPLETED',
+            feedback: { is: null },
+            endTime: { gt: new Date(due - 24 * HOUR_MS), lte: new Date(due) },
+          },
+          select: sessionEmailSelect,
+        });
+        for (const session of sessions) await emailService.sendFeedbackReminder(session, hoursAfter);
+      }
+    } catch (error) {
+      console.error('[Cron] feedback reminder error:', error.message);
     }
   }
 

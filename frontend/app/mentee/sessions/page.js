@@ -30,6 +30,7 @@ import { v2BookingApi } from "../../../lib/api";
 import RescheduleModal from "../../../components/shared/RescheduleModal";
 import WorkspacePageHeader from "../../../components/shared/WorkspacePageHeader";
 import WorkspaceDialog from "../../../components/shared/WorkspaceDialog";
+import SessionFeedbackModal from "../../../components/shared/SessionFeedbackModal";
 import styles from "../../../components/shared/Workspace.module.css";
 /* ─── Status Badge ──────────────────────────────────────────── */
 const statusConfig = {
@@ -61,7 +62,7 @@ function StatusBadge({ status, refundStatus }) {
 }
 
 /* ─── Feedback Modal ────────────────────────────────────────── */
-function FeedbackModal({ session, onClose }) {
+function FeedbackModal({ session, onClose, onRefresh }) {
   const [downloading, setDownloading] = useState(false);
 
   if (!session) return null;
@@ -140,7 +141,8 @@ function FeedbackModal({ session, onClose }) {
           ) : (
             <div className="border border-dashed border-[var(--rule)] bg-[var(--tint)] p-4 text-center">
               <MessageSquare className="mx-auto h-6 w-6 text-gray-300 mb-1" />
-              <p className="text-sm font-bold text-[var(--muted)]">No mentor feedback yet</p>
+              <p className="text-sm font-bold text-[var(--muted)]">Your mentor hasn’t shared feedback yet.</p>
+              <button type="button" className={`${styles.secondary} mt-3`} onClick={onRefresh}>Check again</button>
             </div>
           )}
         </div>
@@ -243,7 +245,8 @@ function SessionCard({ session, isUpcoming, onFeedbackClick, onSessionUpdated })
             </button>
           ) : session.status === "COMPLETED" && (
             <button type="button" onClick={() => onFeedbackClick(session)} className={`${styles.primary} flex-1 sm:flex-none`}>
-              <MessageSquare className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> View Feedback
+              <MessageSquare className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              {session.feedback ? "View feedback" : "Feedback status"}
             </button>
           )}
         </div>
@@ -422,7 +425,7 @@ export default function MenteeSessionsPage() {
   const [sessionsData, setSessionsData] = useState({ upcoming: [], past: [] });
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [feedbackSession, setFeedbackSession] = useState(null);
+  const [feedbackBookingId, setFeedbackBookingId] = useState(null);
   const [view, setView] = useState("upcoming");
   const sessionsRequest = useRef(0);
 
@@ -447,11 +450,26 @@ export default function MenteeSessionsPage() {
   }, [fetchSessions]);
 
   const refreshSessions = useCallback(() => fetchSessions(true), [fetchSessions]);
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("feedback");
+    if (id) {
+      setView("past");
+      setFeedbackBookingId(id);
+    }
+    window.addEventListener("focus", refreshSessions);
+    return () => window.removeEventListener("focus", refreshSessions);
+  }, [refreshSessions]);
   useRefundStatusRefresh([...sessionsData.upcoming, ...sessionsData.past]
     .some((session) => isRefundActive(session.payment?.refunds?.[0])), refreshSessions);
 
   const upcoming = view === "upcoming";
   const sessions = sessionsData[view];
+  const feedbackSession = sessionsData.past.find((session) => session.id === feedbackBookingId);
+
+  function openFeedback(session) {
+    setFeedbackBookingId(session.id);
+    void refreshSessions();
+  }
 
   return (
     <div className={styles.page}>
@@ -473,7 +491,7 @@ export default function MenteeSessionsPage() {
         <section className={styles.stack} aria-label={upcoming ? "Upcoming sessions" : "Past sessions"} key={view}>
           {sessions.length ? sessions.map((session) => (
             <SessionCard key={session.id} session={session} isUpcoming={upcoming}
-              onFeedbackClick={setFeedbackSession} onSessionUpdated={refreshSessions} />
+              onFeedbackClick={openFeedback} onSessionUpdated={refreshSessions} />
           )) : (
             <div className={`${styles.panel} ${styles.panelPadding}`}>
               <EmptyState icon={upcoming ? Video : Clock}
@@ -484,7 +502,11 @@ export default function MenteeSessionsPage() {
           )}
         </section>
       )}
-      {feedbackSession && <FeedbackModal session={feedbackSession} onClose={() => setFeedbackSession(null)} />}
+      {feedbackBookingId && (feedbackSession ? (
+        <FeedbackModal session={feedbackSession} onClose={() => setFeedbackBookingId(null)} onRefresh={refreshSessions} />
+      ) : !isLoading && (
+        <SessionFeedbackModal bookingId={feedbackBookingId} onClose={() => setFeedbackBookingId(null)} />
+      ))}
     </div>
   );
 }

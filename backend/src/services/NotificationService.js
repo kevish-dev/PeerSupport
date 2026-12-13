@@ -13,6 +13,7 @@ const EVENTS = {
   BOOKING_CANCELLED: { label: 'Booking cancelled' },
   SESSION_REMINDER: { label: 'Session reminder' },
   SESSION_COMPLETED: { label: 'Session completed' },
+  FEEDBACK_REMINDER: { label: 'Session feedback reminder' },
   FEEDBACK_SHARED: { label: 'Session feedback shared' },
   PAYMENT_RECEIPT: { label: 'Payment receipt' },
   REFUND_SUBMITTED: { label: 'Refund submitted to Cashfree', participantsRequired: true },
@@ -99,7 +100,7 @@ class NotificationService {
    * Email participants their existing templates. Additional recipients receive
    * a separate staff alert without private booking, support or payment details.
    */
-  async enqueue(event, { participants = [], alert, includeAdditional = true } = {}, db = prisma) {
+  async enqueue(event, { participants = [], alert, includeAdditional = true, dedupeKey } = {}, db = prisma) {
     const defaults = formatEvent(event);
     const saved = defaults.required ? null : await db.emailNotificationRule.findUnique({ where: { event } });
     const rule = saved ?? defaults;
@@ -135,7 +136,9 @@ class NotificationService {
       await db.emailDelivery.createMany({
         data: [...recipients].map(([recipient, message]) => ({
           event, recipient, subject: message.subject, payload: encodeMessage(message),
+          ...(dedupeKey && { dedupeKey: `${event}:${dedupeKey}:${recipient}` }),
         })),
+        skipDuplicates: true,
       });
     }
   }
@@ -158,6 +161,20 @@ class NotificationService {
       const attempts = delivery.attempts + 1;
       const where = { id: delivery.id, status: 'PROCESSING', attempts };
       try {
+        const isFeedbackReminder = delivery.event === 'FEEDBACK_REMINDER';
+        if ((isFeedbackReminder || delivery.event === 'SESSION_REMINDER') && delivery.dedupeKey) {
+          const [bookingId, startTime] = delivery.dedupeKey.slice(delivery.event.length + 1).split('|');
+          const stillDue = await prisma.booking.findFirst({
+            where: isFeedbackReminder
+              ? { id: bookingId, status: 'COMPLETED', feedback: { is: null } }
+              : { id: bookingId, status: 'CONFIRMED', startTime: { equals: new Date(startTime), gt: new Date() } },
+            select: { id: true },
+          });
+          if (!stillDue) {
+            await prisma.emailDelivery.deleteMany({ where });
+            continue;
+          }
+        }
         if (attempts > MAX_ATTEMPTS) throw new Error('Delivery lease expired after the final attempt');
         try {
           await transporter.sendMail({

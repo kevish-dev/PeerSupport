@@ -13,7 +13,7 @@ import {
   Loader2,
 } from "lucide-react";
 import { format } from "date-fns";
-import { mentorBookingApi, resolveUploadUrl } from "../../../lib/api";
+import { feedbackApi, mentorBookingApi, resolveUploadUrl } from "../../../lib/api";
 import { canJoinSession, joinDisabledReason } from "../../../lib/sessionUtils";
 import { isRefundActive, refundProgressLabel, refundSpeedLabel, refundStatusLabel } from "../../../lib/refundStatus";
 import useRefundStatusRefresh from "../../../hooks/useRefundStatusRefresh";
@@ -21,6 +21,7 @@ import useSocket from "../../../lib/useSocket";
 import useAuthStore from "../../../store/useAuthStore";
 import { toast } from "sonner";
 import MentorBookingDetailsModal from "../../../components/mentor/MentorBookingDetailsModal";
+import SessionFeedbackModal from "../../../components/shared/SessionFeedbackModal";
 
 import WorkspacePageHeader from "../../../components/shared/WorkspacePageHeader";
 import styles from "../../../components/shared/Workspace.module.css";
@@ -207,7 +208,7 @@ function UpcomingSessionCard({ session, onViewDetails }) {
 
 /* ── Day Session Card (Bottom Panel) ─────────────────────────────── */
 
-function DaySessionCard({ session, onViewDetails }) {
+function DaySessionCard({ session, onViewDetails, onWriteFeedback }) {
   const router = useRouter();
   const startDate = new Date(session.startTime);
   const endDate = new Date(session.endTime);
@@ -251,22 +252,24 @@ function DaySessionCard({ session, onViewDetails }) {
       </div>
       <div className={styles.actions}>
         <button type="button" className={styles.secondary} onClick={() => onViewDetails(session)}>Details</button>
-        <button
-          disabled={!canJoinSession(session.startTime, session.endTime)}
-          onClick={() => {
-            if (session.meetingLink) router.push(`/meeting/${session.id}`);
-            else toast.info("Meeting link will be available soon.");
-          }}
-          className={`flex items-center gap-2 border border-[var(--rule)] px-5 py-2.5 text-sm font-bold text-white motion-safe:transition-colors ${
-            canJoinSession(session.startTime, session.endTime)
-              ? "bg-[var(--ink)] cursor-pointer"
-              : "bg-gray-400 opacity-60 cursor-not-allowed"
-          }`}
-          title={!canJoinSession(session.startTime, session.endTime) ? joinDisabledReason(session.startTime) : ""}
-        >
-          <LinkIcon size={15} />
-          {canJoinSession(session.startTime, session.endTime) ? "Join Meeting" : joinDisabledReason(session.startTime)}
-        </button>
+        {session.status === "COMPLETED" ? (
+          <button type="button" className={styles.primary} onClick={() => onWriteFeedback(session.id)}>
+            {session.feedbackSubmitted ? "View feedback" : "Write feedback"}
+          </button>
+        ) : (
+          <button
+            disabled={!canJoinSession(session.startTime, session.endTime)}
+            onClick={() => {
+              if (session.meetingLink) router.push(`/meeting/${session.id}`);
+              else toast.info("Meeting link will be available soon.");
+            }}
+            className={styles.primary}
+            title={!canJoinSession(session.startTime, session.endTime) ? joinDisabledReason(session.startTime) : ""}
+          >
+            <LinkIcon size={15} aria-hidden="true" />
+            {canJoinSession(session.startTime, session.endTime) ? "Join Meeting" : joinDisabledReason(session.startTime)}
+          </button>
+        )}
       </div>
     </div>
   );
@@ -285,8 +288,12 @@ export default function MentorSessionsPage() {
   const [calendarSessions, setCalendarSessions] = useState([]);
   const [upcomingSessions, setUpcomingSessions] = useState([]);
   const [detailsSession, setDetailsSession] = useState(null);
+  const [pendingFeedback, setPendingFeedback] = useState([]);
+  const [feedbackError, setFeedbackError] = useState("");
+  const [feedbackBookingId, setFeedbackBookingId] = useState(null);
   const mentorProfileId = useAuthStore((state) => state.user?.mentorProfileId);
   const sessionsRequest = useRef(null);
+  const feedbackRequest = useRef(null);
 
   /* ── fetch ────────────────────────────────────────────────────── */
 
@@ -312,6 +319,35 @@ export default function MentorSessionsPage() {
   }, [calMonth, calYear]);
 
   const refreshSessions = useCallback(() => fetchSessions({ background: true }), [fetchSessions]);
+  const refreshFeedback = useCallback(async () => {
+    feedbackRequest.current?.abort();
+    const request = new AbortController();
+    feedbackRequest.current = request;
+    try {
+      const { data } = await feedbackApi.listPending({ signal: request.signal });
+      if (request.signal.aborted) return;
+      setPendingFeedback(data?.sessions || []);
+      setFeedbackError("");
+    } catch {
+      if (!request.signal.aborted) setFeedbackError("Couldn’t load outstanding feedback.");
+    }
+  }, []);
+
+  useEffect(() => {
+    setFeedbackBookingId(new URLSearchParams(window.location.search).get("feedback"));
+    void refreshFeedback();
+    window.addEventListener("focus", refreshFeedback);
+    return () => {
+      feedbackRequest.current?.abort();
+      window.removeEventListener("focus", refreshFeedback);
+    };
+  }, [refreshFeedback]);
+
+  function refreshAfterFeedback() {
+    void refreshFeedback();
+    void refreshSessions();
+  }
+
   useRefundStatusRefresh(!loading && calendarSessions.some((session) => isRefundActive(session.latestRefund)), refreshSessions);
 
   useEffect(() => {
@@ -373,7 +409,6 @@ export default function MentorSessionsPage() {
   /* ── calendar click ──────────────────────────────────────────── */
 
   const handleDateClick = (date) => {
-    if (isPastDate(date)) return;
     setSelectedDate(formatLocalDate(date));
   };
 
@@ -382,6 +417,31 @@ export default function MentorSessionsPage() {
   return (
     <div className={styles.page}>
       <WorkspacePageHeader title="Sessions" description="Check your schedule, open booking details, and join upcoming sessions." />
+
+      {(pendingFeedback.length > 0 || feedbackError) && (
+        <section id="pending-feedback" className={`${styles.panel} ${styles.panelPadding} ${styles.stack}`}>
+          <div>
+            <h2 className={styles.sectionTitle}>Feedback to write</h2>
+            <p className={styles.muted}>Submit feedback for each completed booking to make its earnings eligible for release.</p>
+          </div>
+          {feedbackError && <div className={styles.actions}>
+            <p role="alert">{feedbackError}</p>
+            <button type="button" className={styles.secondary} onClick={refreshFeedback}>Try again</button>
+          </div>}
+          {pendingFeedback.length > 0 && <ul className={styles.stack}>
+            {pendingFeedback.map((session) => (
+              <li key={session.bookingId} className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--rule)] pt-3">
+                <div>
+                  <p className="font-bold">{session.menteeName || "Mentee"}</p>
+                  <p className={styles.muted}>{session.serviceName} · {format(new Date(session.startTime), "d MMM yyyy")}</p>
+                </div>
+                <button type="button" className={styles.secondary} aria-label={session.menteeName ? `Write feedback for ${session.menteeName}` : undefined}
+                  onClick={() => setFeedbackBookingId(session.bookingId)}>Write feedback</button>
+              </li>
+            ))}
+          </ul>}
+        </section>
+      )}
 
       <div className={styles.sessionsGrid}>
         <div className={styles.sessionsCalendar}>
@@ -439,7 +499,7 @@ export default function MentorSessionsPage() {
                   const dateStr = formatLocalDate(date);
                   const sessionCount = sessionCountByDate[dateStr] || 0;
                   const hasSessions = sessionCount > 0;
-                  const past = isPastDate(date);
+                  const unavailable = isPastDate(date) && !hasSessions;
                   const today = isTodayDate(date);
                   const isSelected = dateStr === selectedDate;
 
@@ -450,15 +510,15 @@ export default function MentorSessionsPage() {
                       aria-current={today ? "date" : undefined}
                       aria-pressed={isSelected}
                       aria-label={`${format(date, "EEEE d MMMM yyyy")}, ${sessionCount} ${sessionCount === 1 ? "session" : "sessions"}`}
-                      disabled={past}
+                      disabled={unavailable}
                       className={`${styles.calendarCell} relative flex flex-col items-start justify-start px-1 py-1 sm:px-2 border-b border-r border-[var(--rule)] motion-safe:transition-colors group ${
-                        past
+                        unavailable
                           ? "opacity-35 cursor-not-allowed"
                           : "hover:bg-[var(--tint)] cursor-pointer"
-                      } ${hasSessions && !past ? "bg-[var(--tint)]" : ""} ${
+                      } ${hasSessions ? "bg-[var(--tint)]" : ""} ${
                         today && !isSelected ? "bg-[var(--gold-tint)]" : ""
                       } ${
-                        isSelected && !past
+                        isSelected
                           ? "bg-[var(--tint)] ring-2 ring-inset ring-[var(--accent)]"
                           : ""
                       }`}
@@ -468,7 +528,7 @@ export default function MentorSessionsPage() {
                         className={`text-sm font-bold ${
                           today
                             ? "size-5 sm:size-7 flex items-center justify-center bg-[var(--soft)] text-[var(--ink)]"
-                            : isSelected && !past
+                            : isSelected
                             ? "size-5 sm:size-7 flex items-center justify-center bg-[var(--ink)] text-white"
                             : hasSessions
                             ? "text-[var(--accent)] font-black"
@@ -500,7 +560,7 @@ export default function MentorSessionsPage() {
                 </div>
                 <div className="flex items-center gap-2">
                   <span className="h-3 w-3 rounded-full bg-gray-300" />
-                  <span className="text-xs font-semibold text-[var(--muted)]">Past (locked)</span>
+                  <span className="text-xs font-semibold text-[var(--muted)]">Past with no sessions</span>
                 </div>
               </div>
             </div>
@@ -550,7 +610,7 @@ export default function MentorSessionsPage() {
             ) : sessionsForSelectedDate.length > 0 ? (
               <div className="space-y-4">
                 {sessionsForSelectedDate.map((session) => (
-                  <DaySessionCard key={session.id} session={session} onViewDetails={setDetailsSession} />
+                  <DaySessionCard key={session.id} session={session} onViewDetails={setDetailsSession} onWriteFeedback={setFeedbackBookingId} />
                 ))}
               </div>
             ) : (
@@ -572,9 +632,12 @@ export default function MentorSessionsPage() {
           session={detailsSession}
           mentee={detailsSession.mentee}
           onClose={() => setDetailsSession(null)}
-          onSessionUpdated={refreshSessions}
+          onSessionUpdated={refreshAfterFeedback}
         />
       )}
+
+      {feedbackBookingId && <SessionFeedbackModal key={feedbackBookingId} bookingId={feedbackBookingId} mode="write"
+        onClose={() => setFeedbackBookingId(null)} onSubmitted={refreshAfterFeedback} />}
 
     </div>
   );

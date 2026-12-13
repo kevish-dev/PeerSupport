@@ -15,6 +15,7 @@ import { razorpayInstance } from '../config/razorpay.js';
 import { cashfreeMode, requireCashfree, toMinor } from '../config/cashfree.js';
 import { calculateMentorEarning } from '../utils/financialCalculator.js';
 import walletService from '../services/WalletService.js';
+import emailService from './EmailService.js';
 
 const overrideStatuses = [
   'CONFIRMED', 'COMPLETED', 'CANCELLED_BY_MENTOR', 'CANCELLED_BY_MENTEE',
@@ -201,21 +202,21 @@ class AdminBookingService {
       }
     }
 
-    const updated = await prisma.booking.update({
-      where: { id: bookingId, status: booking.status },
-      data: {
-        status,
-        notes: adminNote
-          ? `[Admin Override] ${adminNote} (was: ${booking.status})`
-          : booking.notes,
-      },
-      include: {
-        mentee: { select: { name: true } },
-        mentorProfile: { include: { user: { select: { name: true } } } },
-      },
+    const newlyCompleted = status === 'COMPLETED' && booking.status !== 'COMPLETED';
+    const updated = await prisma.$transaction(async (tx) => {
+      const result = await tx.booking.update({
+        where: { id: bookingId, status: booking.status },
+        data: {
+          status,
+          notes: adminNote ? `[Admin Override] ${adminNote} (was: ${booking.status})` : booking.notes,
+        },
+        select: { id: true, status: true },
+      });
+      if (newlyCompleted) await emailService.sendSessionCompletedEmails(bookingId, tx);
+      return result;
     });
 
-    if (status === 'COMPLETED' && booking.status !== 'COMPLETED') {
+    if (newlyCompleted) {
       await walletService.releaseEarningsForCompletedBooking(bookingId);
     }
 

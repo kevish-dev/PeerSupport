@@ -1,4 +1,5 @@
 import notifications from './NotificationService.js';
+import { prisma } from '../config/database.js';
 import {
   welcomeEmail,
   mentorApprovedEmail,
@@ -10,12 +11,31 @@ import {
   sessionCompletedMenteeEmail,
   sessionCompletedMentorEmail,
   feedbackSharedEmail,
+  feedbackReminderEmail,
   sessionReminderEmail,
   paymentReceiptEmail,
   refundUpdateEmail,
 } from '../emails/templates.js';
 import { generateInvoiceBuffer } from '../utils/invoiceGenerator.js';
 import { generateSessionIcs } from '../utils/icsGenerator.js';
+
+export const sessionEmailSelect = {
+  id: true,
+  startTime: true,
+  mentee: { select: { name: true, email: true } },
+  mentorService: { select: { title: true } },
+  mentorProfile: { select: { user: { select: { name: true, email: true } } } },
+};
+
+const sessionEmailDetails = (booking) => ({
+  bookingId: booking.id,
+  startTime: booking.startTime,
+  serviceName: booking.mentorService?.title,
+  menteeEmail: booking.mentee?.email,
+  menteeName: booking.mentee?.name,
+  mentorEmail: booking.mentorProfile?.user?.email,
+  mentorName: booking.mentorProfile?.user?.name,
+});
 
 function bookingCalendarEvent({
   bookingId, inviteBookingId = bookingId, sequence = 0,
@@ -40,10 +60,11 @@ function bookingCalendarEvent({
 }
 
 class EmailService {
-  async _send(event, participants, db) {
+  async _send(event, participants, db, options = {}) {
     try {
       await notifications.enqueue(event, {
         participants: participants.map(([email, message]) => ({ email, message })),
+        ...options,
       }, db);
     } catch (error) {
       if (db) throw error;
@@ -222,16 +243,8 @@ class EmailService {
 
   // ─── Session Completed ──────────────────────────────────────────────────
 
-  /**
-   * Send session completed emails to both mentor and mentee.
-   */
-  /**
-   * Tell the mentee their mentor has written up post-session feedback.
-   */
-  /**
-   * Remind both participants that a session is coming up.
-   */
-  async sendSessionReminders({ menteeEmail, menteeName, mentorEmail, mentorName, serviceName, startTime, hoursBefore, bookingId }) {
+  async sendSessionReminders(booking, hoursBefore) {
+    const { menteeEmail, menteeName, mentorEmail, mentorName, serviceName, startTime, bookingId } = sessionEmailDetails(booking);
     const shared = { serviceName, startTime, hoursBefore, bookingId };
 
     return this._send('SESSION_REMINDER', [
@@ -241,25 +254,27 @@ class EmailService {
       [mentorEmail, sessionReminderEmail({
         ...shared, recipientName: mentorName, counterpartName: menteeName, recipientRole: 'MENTOR',
       })],
-    ]);
+    ], undefined, { dedupeKey: `${bookingId}|${startTime.toISOString()}|${hoursBefore}` });
   }
 
-  async sendFeedbackSharedEmail({ menteeEmail, menteeName, mentorName, serviceName, sessionDate, bookingId }) {
+  async sendFeedbackReminder(booking, hoursAfter) {
+    const details = sessionEmailDetails(booking);
+    return this._send('FEEDBACK_REMINDER', [[details.mentorEmail, feedbackReminderEmail(details)]], undefined, {
+      dedupeKey: `${booking.id}|${hoursAfter}`, includeAdditional: false,
+    });
+  }
+
+  async sendFeedbackSharedEmail({ menteeEmail, menteeName, mentorName, serviceName, sessionDate, bookingId }, db) {
     return this._send('FEEDBACK_SHARED', [[
       menteeEmail,
       feedbackSharedEmail({ menteeName, mentorName, serviceName, sessionDate, bookingId }),
-    ]]);
+    ]], db, { dedupeKey: bookingId });
   }
 
-  async sendSessionCompletedEmails({
-    menteeEmail,
-    menteeName,
-    mentorEmail,
-    mentorName,
-    serviceName,
-    startTime,
-    bookingId,
-  }) {
+  async sendSessionCompletedEmails(bookingId, db = prisma) {
+    const booking = await db.booking.findUnique({ where: { id: bookingId }, select: sessionEmailSelect });
+    if (!booking) return;
+    const { menteeEmail, menteeName, mentorEmail, mentorName, serviceName, startTime } = sessionEmailDetails(booking);
     const menteeTemplate = sessionCompletedMenteeEmail({
       menteeName,
       mentorName,
@@ -279,7 +294,7 @@ class EmailService {
     return this._send('SESSION_COMPLETED', [
       [menteeEmail, menteeTemplate],
       [mentorEmail, mentorTemplate],
-    ]);
+    ], db, { dedupeKey: bookingId });
   }
 
   // ─── Payment Receipt ────────────────────────────────────────────────────

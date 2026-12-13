@@ -1,5 +1,6 @@
 import { cashfreeMode, cashfreeEnabled, rupees, toMinor } from '../config/cashfree.js';
-import { scheduleCashfreeEarnings } from './cashfree/earnings.js';
+import { earningEligibleBooking, releaseCashfreeEarnings, scheduleCashfreeEarnings } from './cashfree/earnings.js';
+import { financialTransaction } from './cashfree/ledger.js';
 /**
  * Wallet Service
  *
@@ -51,18 +52,30 @@ class WalletService {
 
     const wallet = await this.getOrCreateWallet(profile.id);
 
-    const eligible = await prisma.payment.aggregate({
-      where: {
-        provider: 'CASHFREE', providerMode: cashfreeMode(), earningAvailableMinor: { gt: 0 },
-        needsRefundReview: false, disputed: false, booking: { mentorProfileId: profile.id },
-        refunds: { none: { status: { in: ['REQUESTED', 'PENDING'] } } },
-      },
-      _sum: { earningAvailableMinor: true },
-    });
+    const [eligible, awaitingFeedback] = await Promise.all([
+      prisma.payment.aggregate({
+        where: {
+          provider: 'CASHFREE', providerMode: cashfreeMode(), earningAvailableMinor: { gt: 0 },
+          needsRefundReview: false, disputed: false,
+          booking: { mentorProfileId: profile.id, ...earningEligibleBooking },
+          refunds: { none: { status: { in: ['REQUESTED', 'PENDING'] } } },
+        },
+        _sum: { earningAvailableMinor: true },
+      }),
+      prisma.payment.aggregate({
+        where: {
+          provider: 'CASHFREE', providerMode: cashfreeMode(),
+          booking: { mentorProfileId: profile.id, status: 'COMPLETED', feedback: { is: null } },
+        },
+        _sum: { earningPendingMinor: true, earningAvailableMinor: true },
+      }),
+    ]);
+    const previouslyReleased = awaitingFeedback._sum.earningAvailableMinor ?? 0;
     return {
       id: wallet.id,
-      pendingBalance: wallet.pendingBalance,
-      availableBalance: wallet.availableBalance,
+      pendingBalance: wallet.pendingBalance + rupees(previouslyReleased),
+      availableBalance: Math.max(0, wallet.availableBalance - rupees(previouslyReleased)),
+      feedbackHoldBalance: rupees((awaitingFeedback._sum.earningPendingMinor ?? 0) + previouslyReleased),
       withdrawnBalance: wallet.withdrawnBalance,
       reservedBalance: rupees(wallet.reservedMinor),
       refundHoldBalance: rupees(wallet.refundHoldMinor),
@@ -122,69 +135,35 @@ class WalletService {
     };
   }
 
-  /**
-   * Release pending earnings → available (called after session completion + attendance).
-   */
-  async releasePending(walletId, amount, bookingId) {
-    return prisma.$transaction(async (tx) => {
-      const wallet = await tx.mentorWallet.findUnique({
-        where: { id: walletId },
-      });
-
-      if (!wallet) throw createServiceError(404, 'Wallet not found');
-      if (wallet.pendingBalance < amount) {
-        throw createServiceError(400, 'Insufficient pending balance');
-      }
-
-      await tx.mentorWallet.update({
-        where: { id: walletId },
-        data: {
-          pendingBalance: { decrement: amount },
-          availableBalance: { increment: amount },
-        },
-      });
-
-      await tx.walletTransaction.create({
-        data: {
-          walletId,
-          bookingId,
-          type: 'EARNING',
-          amount,
-          description: 'Earnings released after session completion',
-          balanceBefore: wallet.availableBalance,
-          balanceAfter: wallet.availableBalance + amount,
-        },
-      });
-    });
-  }
-
-  /**
-   * Helper to automatically release earnings for a specific completed booking.
-   * Checks if already released to prevent double-releasing.
-   */
+  /** Schedule completed Cashfree earnings, or release eligible legacy earnings. */
   async releaseEarningsForCompletedBooking(bookingId) {
     try {
       const booking = await prisma.booking.findUnique({
         where: { id: bookingId },
         include: {
-          payment: {
-            select: { provider: true, mentorAmount: true, paymentStatus: true },
-          },
-          mentorProfile: {
-            select: { id: true },
-          },
+          payment: { select: { id: true, provider: true, mentorAmount: true, paymentStatus: true } },
+          feedback: { select: { id: true } },
         },
       });
 
       if (!booking || booking.status !== 'COMPLETED') return false;
-      if (booking.payment?.provider === 'CASHFREE') return scheduleCashfreeEarnings(bookingId);
-      if (!booking.payment || booking.payment.paymentStatus !== 'SUCCESS') return false;
+      if (booking.payment?.provider === 'CASHFREE') {
+        await scheduleCashfreeEarnings(bookingId);
+        if (booking.feedback) await releaseCashfreeEarnings(booking.payment.id);
+        return true;
+      }
+      if (!booking.feedback || booking.payment?.paymentStatus !== 'SUCCESS') return false;
 
       const mentorAmount = booking.payment.mentorAmount;
       if (!mentorAmount || mentorAmount <= 0) return false;
 
       const releaseKey = `earnings-release:${booking.id}`;
-      return prisma.$transaction(async (tx) => {
+      return await financialTransaction(async (tx) => {
+        const eligible = await tx.booking.count({
+          where: { id: bookingId, status: 'COMPLETED', feedback: { isNot: null }, payment: { paymentStatus: 'SUCCESS' } },
+        });
+        if (!eligible) return false;
+
         const wallet = await tx.mentorWallet.findUnique({
           where: { mentorProfileId: booking.mentorProfileId },
         });
@@ -210,14 +189,14 @@ class WalletService {
             bookingId: booking.id,
             type: 'EARNING',
             amount: mentorAmount,
-            description: 'Earnings released after session completion',
+            description: 'Earnings released after session completion and feedback',
             idempotencyKey: releaseKey,
             balanceBefore: wallet.availableBalance,
             balanceAfter: wallet.availableBalance + mentorAmount,
           },
         });
         return true;
-      }, { isolationLevel: 'Serializable' });
+      });
     } catch (err) {
       console.error(`Failed to release earnings for booking ${bookingId}:`, err);
       return false;

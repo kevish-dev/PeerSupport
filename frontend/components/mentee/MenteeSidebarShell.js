@@ -12,6 +12,7 @@ import { Home, CalendarDays, Compass, UserRound, BarChart3, CircleHelp } from "l
 import brand from "../../app/landingTheme.module.css";
 import styles from "../shared/Workspace.module.css";
 import WorkspaceNavigation from "../shared/WorkspaceNavigation";
+import { rememberFeedbackLink, takeFeedbackLink } from "../../lib/feedbackReturn";
 
 const BOOKING_INTENT_KEY = "peersupport:booking-return";
 const MENTOR_BOOKING_PATH = /^\/mentee\/(?:book|find-mentors)\/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
@@ -84,6 +85,7 @@ export default function MenteeSidebarShell({ children }) {
 
     if (!user) {
       rememberBookingPath(pathname);
+      rememberFeedbackLink("MENTEE", pathname);
       router.replace("/auth?mode=login");
       return;
     }
@@ -101,7 +103,8 @@ export default function MenteeSidebarShell({ children }) {
 
     if (user.onboardingCompleted && ["/mentee", "/mentee/dashboard", "/mentee/profile"].includes(pathname)) {
       const bookingPath = takeBookingPath();
-      if (bookingPath) router.replace(bookingPath);
+      const destination = takeFeedbackLink("MENTEE") || bookingPath;
+      if (destination) router.replace(destination);
     }
   }, [hasCheckedSession, user, router, pathname]);
 

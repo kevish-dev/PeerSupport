@@ -44,40 +44,49 @@ export default function SessionFeedbackModal({
   const [form, setForm] = useState(EMPTY);
   const [existing, setExisting] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [saving, setSaving] = useState(false);
   const [downloading, setDownloading] = useState(false);
 
   const isWrite = mode === "write";
 
   useEffect(() => {
-    let cancelled = false;
+    const request = new AbortController();
+    setLoading(true);
+    setLoadError("");
+    setExisting(null);
+    setForm(EMPTY);
 
     (async () => {
       try {
-        const res = await feedbackApi.get(bookingId);
+        const res = await feedbackApi.get(bookingId, { signal: request.signal });
+        if (request.signal.aborted) return;
+        if (isWrite && !res.data?.canSubmit) {
+          setLoadError("Feedback can be submitted after the session is marked complete.");
+          return;
+        }
         const feedback = res.data?.feedback;
-        if (cancelled || !feedback) return;
+        if (!feedback) return;
         setExisting(feedback);
         setForm({
           strengths: feedback.strengths || "",
           weaknesses: feedback.weaknesses || "",
           recommendations: feedback.recommendations || "",
         });
-      } catch {
-        // 404 just means nothing has been written yet.
+      } catch (error) {
+        if (!request.signal.aborted) setLoadError(error.message || "Couldn’t load session feedback.");
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!request.signal.aborted) setLoading(false);
       }
     })();
 
-    return () => {
-      cancelled = true;
-    };
-  }, [bookingId]);
+    return () => request.abort();
+  }, [bookingId, isWrite, loadAttempt]);
 
   const handleSubmit = async (event) => {
     event.preventDefault();
-    if (saving) return;
+    if (!isWrite || saving || loading || loadError) return;
     const short = FIELDS.find((f) => form[f.key].trim().length < MIN_LENGTH);
     if (short) {
       toast.error(`${short.label} must be at least ${MIN_LENGTH} characters`);
@@ -115,9 +124,14 @@ export default function SessionFeedbackModal({
 
   return (
     <WorkspaceDialog title={isWrite ? "Session feedback" : "Feedback from your mentor"}
-      description={isWrite ? "Share what went well and what the mentee should work on next." : undefined}
+      description={isWrite ? "Share practical next steps. This booking’s earnings stay pending until you submit feedback and the earnings hold clears." : undefined}
       onClose={onClose} busy={saving}>
-      {loading ? <p className={workspace.dialogBody} role="status">Loading feedback…</p> : isWrite ? (
+      {loading ? <p className={workspace.dialogBody} role="status">Loading feedback…</p> : loadError ? (
+        <div className={`${workspace.dialogBody} ${workspace.stack}`}>
+          <p role="alert">{loadError}</p>
+          <div><button type="button" className={workspace.secondary} onClick={() => setLoadAttempt((attempt) => attempt + 1)}>Try again</button></div>
+        </div>
+      ) : isWrite ? (
         <form onSubmit={handleSubmit}>
           <fieldset className={`${workspace.dialogBody} ${workspace.stack}`} disabled={saving}>
             {FIELDS.map(({ key, label, hint }) => (

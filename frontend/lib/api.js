@@ -402,8 +402,8 @@ export const feedbackApi = {
     return apiRequest(`/feedback/${bookingId}`, { method: 'POST', body: data });
   },
   /** Either participant: read a session's feedback */
-  get(bookingId) {
-    return apiRequest(`/feedback/${bookingId}`);
+  get(bookingId, { signal } = {}) {
+    return apiRequest(`/feedback/${bookingId}`, { signal, cache: "no-store" });
   },
   /** Mentee: all feedback received */
   listReceived() {
@@ -414,8 +414,8 @@ export const feedbackApi = {
     return apiRequest('/feedback/given');
   },
   /** Mentor: sessions still awaiting feedback */
-  listPending() {
-    return apiRequest('/feedback/pending');
+  listPending({ signal } = {}) {
+    return apiRequest('/feedback/pending', { signal, cache: "no-store" });
   },
   /** Full session + feedback history with one counterpart */
   getHistory(counterpartId) {
@@ -429,6 +429,7 @@ export const feedbackApi = {
   async downloadPdf(bookingId) {
     const response = await fetch(`${API_BASE_URL}/feedback/${bookingId}/pdf`, {
       credentials: 'include',
+      cache: 'no-store',
     });
 
     if (!response.ok) {

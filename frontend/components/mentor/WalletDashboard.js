@@ -2,6 +2,7 @@
 
 import { useMaintenanceStore } from "../../store/useMaintenanceStore";
 import { useState, useEffect, useCallback, useRef } from "react";
+import Link from "next/link";
 import { walletApi, payoutApi } from "../../lib/api";
 import {
   Wallet,
@@ -125,7 +126,10 @@ export default function WalletDashboard() {
     {
       label: "Pending Balance",
       value: `₹${(wallet?.pendingBalance || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}`,
-      subtitle: "Held until the session and earnings hold are complete",
+      subtitle: wallet?.feedbackHoldBalance > 0
+        ? `₹${wallet.feedbackHoldBalance.toLocaleString("en-IN", { minimumFractionDigits: 2 })} awaiting session feedback`
+        : "Earnings release after session feedback and the earnings hold",
+      feedbackAction: wallet?.feedbackHoldBalance > 0,
       icon: Clock,
       shadowColor: "#F97316",
       iconColor: "text-[#F97316]",
@@ -250,6 +254,9 @@ export default function WalletDashboard() {
                     {stat.subtitle}
                   </p>
                 )}
+                {stat.feedbackAction && <Link href="/mentor/bookings" className="mt-2 inline-block text-xs font-bold text-[var(--accent)] underline">
+                  View feedback to write
+                </Link>}
               </div>
             </article>
           );

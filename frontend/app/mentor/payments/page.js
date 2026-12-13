@@ -178,7 +178,10 @@ export default function MentorPaymentsPage() {
     {
       label: "Pending Earnings",
       value: `₹${(wallet?.pendingBalance || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}`,
-      subtitle: "From paid bookings, awaiting release",
+      subtitle: wallet?.feedbackHoldBalance > 0
+        ? `₹${wallet.feedbackHoldBalance.toLocaleString("en-IN", { minimumFractionDigits: 2 })} awaiting session feedback`
+        : "Earnings release after session feedback and the earnings hold",
+      feedbackAction: wallet?.feedbackHoldBalance > 0,
       icon: Clock,
     },
     {
@@ -240,6 +243,9 @@ export default function MentorPaymentsPage() {
                       {stat.subtitle}
                     </p>
                   )}
+                  {stat.feedbackAction && <Link href="/mentor/bookings" className="mt-2 inline-block text-xs font-bold text-[var(--accent)] underline">
+                    View feedback to write
+                  </Link>}
                 </div>
               </article>
             );

@@ -159,6 +159,7 @@ class MeetingService {
           data: { mentorFinishedAt },
         });
       }
+      if (updated.count) await emailService.sendSessionCompletedEmails(booking.id, tx);
       return Boolean(updated.count);
     });
     if (completed) await walletService.releaseEarningsForCompletedBooking(booking.id);
@@ -228,12 +229,8 @@ class MeetingService {
     const booking = await prisma.booking.findUnique({
       where: { id: bookingId },
       include: {
-        mentorProfile: {
-          select: { userId: true, user: { select: { name: true, email: true } } },
-        },
+        mentorProfile: { select: { userId: true } },
         attendance: true,
-        mentee: { select: { name: true, email: true } },
-        mentorService: { select: { title: true } },
       },
     });
 
@@ -267,20 +264,6 @@ class MeetingService {
     }
 
     await attendanceService.recordLeave(bookingId, userId);
-
-    const menteeEmail = booking.mentee?.email;
-    const mentorEmail = booking.mentorProfile?.user?.email;
-    if (menteeEmail || mentorEmail) {
-      void emailService.sendSessionCompletedEmails({
-        menteeEmail,
-        menteeName: booking.mentee?.name || 'Mentee',
-        mentorEmail,
-        mentorName: booking.mentorProfile?.user?.name || 'Mentor',
-        serviceName: booking.mentorService?.title || 'Mentoring Session',
-        startTime: booking.startTime,
-        bookingId: booking.id,
-      }).catch((error) => console.error('[MeetingService] completion email failed:', error.message));
-    }
 
     return { completed: true, message: 'You ended the session for both participants.' };
   }

@@ -16,6 +16,7 @@ export default function MentorBookingDetailsModal({ session, mentee, onClose, on
   const [cancelling, setCancelling] = useState(false);
   const [showReschedule, setShowReschedule] = useState(false);
   const [showFeedback, setShowFeedback] = useState(false);
+  const [feedbackSubmitted, setFeedbackSubmitted] = useState(session.feedbackSubmitted);
   const [showHistory, setShowHistory] = useState(false);
   const [sharedDocs, setSharedDocs] = useState([]);
 
@@ -35,7 +36,7 @@ export default function MentorBookingDetailsModal({ session, mentee, onClose, on
 
   const canCancel = ["PAYMENT_PENDING", "CONFIRMED"].includes(session.status);
   const canReschedule = ["PAYMENT_PENDING", "CONFIRMED"].includes(session.status);
-  const canLeaveFeedback = ["IN_PROGRESS", "COMPLETED"].includes(session.status);
+  const canLeaveFeedback = session.status === "COMPLETED";
 
   const handleCancel = async () => {
     try {
@@ -55,6 +56,14 @@ export default function MentorBookingDetailsModal({ session, mentee, onClose, on
 
   const dateStr = format(new Date(session.startTime), "yyyy-MM-dd");
   const timeStr = format(new Date(session.startTime), "h:mm a");
+
+  if (showFeedback) {
+    return <SessionFeedbackModal bookingId={session.id} mode="write"
+      onClose={() => setShowFeedback(false)} onSubmitted={() => {
+        setFeedbackSubmitted(true);
+        onSessionUpdated?.();
+      }} />;
+  }
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
@@ -223,10 +232,10 @@ export default function MentorBookingDetailsModal({ session, mentee, onClose, on
               className="flex w-full items-center justify-center gap-2 border border-[var(--rule)] bg-[var(--ink)] py-3 text-sm font-extrabold text-white transition-transform cursor-pointer"
             >
               <FileText size={16} />
-              Session Feedback
+              {feedbackSubmitted ? "View or edit feedback" : "Write feedback"}
             </button>
             <p className="mt-2 text-center text-[11px] font-medium text-[var(--muted)]">
-              Feedback is required before you can mark this session complete.
+              {feedbackSubmitted ? "Feedback shared with your mentee." : "Submit feedback to make this booking eligible for earnings release."}
             </p>
           </div>
         )}
@@ -250,16 +259,6 @@ export default function MentorBookingDetailsModal({ session, mentee, onClose, on
           </div>
         )}
       </div>
-
-      {/* Feedback Modal */}
-      {showFeedback && (
-        <SessionFeedbackModal
-          bookingId={session.id}
-          mode="write"
-          onClose={() => setShowFeedback(false)}
-          onSubmitted={onSessionUpdated}
-        />
-      )}
 
       {/* Reschedule Modal */}
       {showReschedule && (

@@ -11,6 +11,10 @@ import feedbackController from '../controllers/FeedbackController.js';
 const router = Router();
 
 router.use(authenticateJWT);
+router.use((req, res, next) => {
+  res.set('Cache-Control', 'private, no-store');
+  next();
+});
 
 // Collections — declared before /:bookingId so they aren't swallowed by it.
 router.get('/received', feedbackController.listReceived);

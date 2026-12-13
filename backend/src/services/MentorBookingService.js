@@ -227,25 +227,19 @@ class MentorBookingService {
     if (!mentorProfileId)
       throw createServiceError(404, "Mentor profile not found");
 
-    const [payments, wallet] = await Promise.all([
-      prisma.payment.findMany({
-        where: { booking: { mentorProfileId }, paymentStatus: { in: visiblePaymentStatuses } },
-        include: {
-          refunds: latestPublicRefund,
-          booking: {
-            select: {
-              mentee: { select: { name: true } },
-              mentorService: { select: { title: true } },
-            },
+    const payments = await prisma.payment.findMany({
+      where: { booking: { mentorProfileId }, paymentStatus: { in: visiblePaymentStatuses } },
+      include: {
+        refunds: latestPublicRefund,
+        booking: {
+          select: {
+            mentee: { select: { name: true } },
+            mentorService: { select: { title: true } },
           },
         },
-        orderBy: { createdAt: "desc" },
-      }),
-      prisma.mentorWallet.findUnique({
-        where: { mentorProfileId },
-        select: { pendingBalance: true },
-      }),
-    ]);
+      },
+      orderBy: { createdAt: "desc" },
+    });
 
     const transactions = payments.map((p) => {
       const gross = p.amount;
@@ -272,8 +266,6 @@ class MentorBookingService {
 
     return {
       totalEarnings: totalNetEarnings,
-      availableForPayout: totalNetEarnings,
-      pendingAmount: wallet?.pendingBalance ?? 0,
       completedTransactions: successful.length,
       platformFeeRate: RATES.PLATFORM_FEE_RATE,
       transactions,
@@ -298,6 +290,7 @@ class MentorBookingService {
     const monthEnd = new Date(targetYear, targetMonth + 1, 0, 23, 59, 59, 999);
 
     const sessionInclude = {
+      feedback: { select: { id: true } },
       mentee: {
         select: { id: true, name: true, email: true, profilePicture: true },
       },
@@ -356,6 +349,7 @@ class MentorBookingService {
       durationMinutes: b.mentorService?.durationMinutes || 60,
       price: b.payment?.amount || b.mentorService?.price || 0,
       latestRefund: b.payment?.refunds[0] ?? null,
+      feedbackSubmitted: Boolean(b.feedback),
       menteeEmail: b.menteeEmail || b.mentee?.email,
       menteePhone: b.menteePhone,
     });

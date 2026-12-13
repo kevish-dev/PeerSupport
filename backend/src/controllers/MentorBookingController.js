@@ -1,4 +1,5 @@
 import mentorBookingService from '../services/MentorBookingService.js';
+import walletService from '../services/WalletService.js';
 import { ApiResponse } from '../utils/apiResponse.js';
 import { recordExperienceError } from '../observability/userExperienceMetrics.js';
 
@@ -46,7 +47,11 @@ class MentorBookingController {
 
   async getEarnings(req, res) {
     try {
-      const earnings = await mentorBookingService.getEarnings(req.user.mentorProfileId);
+      const [totals, wallet] = await Promise.all([
+        mentorBookingService.getEarnings(req.user.mentorProfileId),
+        walletService.getWallet(req.user.id),
+      ]);
+      const earnings = { ...totals, availableForPayout: wallet.withdrawableBalance, pendingAmount: wallet.pendingBalance };
       return res.status(200).json(new ApiResponse(200, 'Earnings fetched', { earnings }));
     } catch (error) {
       return sendBookingError(res, error);

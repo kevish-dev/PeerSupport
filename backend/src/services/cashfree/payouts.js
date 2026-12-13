@@ -4,6 +4,7 @@ import { cashfreeMode, cashfreeRequest, requireCashfree, rupees, serviceError, t
 import { assertCheckoutAvailable } from '../MaintenanceService.js';
 import { getPayoutSettings } from '../PayoutSettingsService.js';
 import { financialTransaction, lockWallet, recordWalletChange } from './ledger.js';
+import { earningEligibleBooking } from './earnings.js';
 
 export async function linkCashfreeBeneficiary(mentorProfileId, value) {
   requireCashfree('payout');
@@ -66,7 +67,7 @@ export async function reserveCashfreePayout(userId, { amount, requestId } = {}) 
     const earnings = await tx.payment.findMany({
       where: {
         provider: 'CASHFREE', providerMode: mode, earningAvailableMinor: { gt: 0 },
-        disputed: false, needsRefundReview: false, booking: { mentorProfileId: profile.id },
+        disputed: false, needsRefundReview: false, booking: { mentorProfileId: profile.id, ...earningEligibleBooking },
         refunds: { none: { status: { in: ['REQUESTED', 'PENDING'] } } },
       },
       orderBy: [{ paidAt: 'asc' }, { id: 'asc' }],
@@ -145,6 +146,9 @@ export async function reconcilePayout(payout, allowSubmit) {
           profile.approvalStatus !== 'APPROVED' || !profile.isVerified || !profile.user.isActive || profile.user.deletedAt ||
           profile.cashfreeBeneficiaryId !== payout.cashfreeBeneficiaryId || profile.cashfreeBeneficiaryMode !== payout.cashfreeMode ||
           current.allocations.some(({ payment }) => payment.disputed || payment.needsRefundReview)) return false;
+      if (await tx.payoutAllocation.count({
+        where: { payoutId: payout.id, payment: { booking: { NOT: earningEligibleBooking } } },
+      })) return false;
       await tx.payout.update({ where: { id: current.id }, data: { status: 'PROCESSING' } });
       return true;
     });

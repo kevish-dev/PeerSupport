@@ -12,15 +12,14 @@ import {
 } from '../validators/feedback.validator.js';
 import { generateFeedbackBuffer } from '../utils/feedbackGenerator.js';
 import emailService from './EmailService.js';
+import walletService from './WalletService.js';
+import { financialTransaction } from './cashfree/ledger.js';
 
 const createServiceError = (statusCode, message) => {
   const error = new Error(message);
   error.statusCode = statusCode;
   return error;
 };
-
-/** Statuses where a session actually happened, so feedback makes sense. */
-const FEEDBACK_ELIGIBLE_STATUSES = new Set(['IN_PROGRESS', 'COMPLETED']);
 
 const bookingWithParticipants = {
   mentee: { select: { id: true, name: true, email: true, profilePicture: true } },
@@ -51,10 +50,10 @@ class FeedbackService {
   /**
    * Load a booking and work out how the caller relates to it.
    */
-  async _requireParticipant(userId, bookingId) {
+  async _requireParticipant(userId, bookingId, db = prisma) {
     const { bookingId: validId } = bookingIdParamSchema.parse({ bookingId });
 
-    const booking = await prisma.booking.findUnique({
+    const booking = await db.booking.findUnique({
       where: { id: validId },
       include: bookingWithParticipants,
     });
@@ -76,63 +75,51 @@ class FeedbackService {
    */
   async submitFeedback(userId, bookingId, payload) {
     const data = submitFeedbackSchema.parse(payload);
-    const { booking, isMentor } = await this._requireParticipant(userId, bookingId);
+    const result = await financialTransaction(async (tx) => {
+      const { booking, isMentor } = await this._requireParticipant(userId, bookingId, tx);
+      if (!isMentor) throw createServiceError(403, 'Only the mentor can submit session feedback');
+      if (booking.status !== 'COMPLETED') {
+        throw createServiceError(409, 'Feedback can be submitted after the session is marked complete');
+      }
 
-    if (!isMentor) {
-      throw createServiceError(403, 'Only the mentor can submit session feedback');
-    }
+      const existing = await tx.sessionFeedback.findUnique({ where: { bookingId: booking.id }, select: { id: true } });
+      const feedback = await tx.sessionFeedback.upsert({
+        where: { bookingId: booking.id },
+        create: { bookingId: booking.id, mentorProfileId: booking.mentorProfileId, ...data },
+        update: data,
+      });
 
-    if (!FEEDBACK_ELIGIBLE_STATUSES.has(booking.status)) {
-      throw createServiceError(
-        400,
-        `Feedback can only be submitted for a session that has taken place — this one is ${booking.status}`
-      );
-    }
-
-    const isNew = !(await prisma.sessionFeedback.findUnique({
-      where: { bookingId: booking.id },
-      select: { id: true },
-    }));
-
-    const feedback = await prisma.sessionFeedback.upsert({
-      where: { bookingId: booking.id },
-      create: {
-        bookingId: booking.id,
-        mentorProfileId: booking.mentorProfileId,
-        ...data,
-      },
-      update: data,
-    });
-
-    if (isNew && booking.mentee?.email) {
-      emailService
-        .sendFeedbackSharedEmail({
+      if (!existing && booking.mentee?.email) {
+        await emailService.sendFeedbackSharedEmail({
           menteeEmail: booking.mentee.email,
           menteeName: booking.mentee.name || 'there',
           mentorName: booking.mentorProfile?.user?.name || 'Your mentor',
           serviceName: booking.mentorService?.title || 'Mentoring Session',
           sessionDate: booking.startTime,
           bookingId: booking.id,
-        })
-        .catch((err) => console.error('[FeedbackService] email failed:', err.message));
-    }
+        }, tx);
+      }
+      return mapFeedback(feedback, booking);
+    });
 
-    return mapFeedback(feedback, booking);
+    await walletService.releaseEarningsForCompletedBooking(result.bookingId);
+    return result;
   }
 
   /**
    * Read the feedback for one session. Either participant may view it.
    */
   async getFeedback(userId, bookingId) {
-    const { booking } = await this._requireParticipant(userId, bookingId);
+    const { booking, isMentor } = await this._requireParticipant(userId, bookingId);
 
     const feedback = await prisma.sessionFeedback.findUnique({
       where: { bookingId: booking.id },
     });
 
-    if (!feedback) throw createServiceError(404, 'No feedback has been submitted for this session yet');
-
-    return mapFeedback(feedback, booking);
+    return {
+      feedback: feedback ? mapFeedback(feedback, booking) : null,
+      canSubmit: isMentor && booking.status === 'COMPLETED',
+    };
   }
 
   /**
@@ -242,7 +229,7 @@ class FeedbackService {
     const bookings = await prisma.booking.findMany({
       where: {
         mentorProfile: { userId },
-        status: { in: ['IN_PROGRESS', 'COMPLETED'] },
+        status: 'COMPLETED',
         feedback: null,
       },
       include: bookingWithParticipants,
