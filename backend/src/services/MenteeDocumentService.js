@@ -17,6 +17,7 @@ const createServiceError = (statusCode, message) => {
 };
 
 const MAX_DOCUMENTS_PER_TYPE = 10;
+const documentTypeNames = { RESUME: 'resumes', SOP: 'SOPs', APPLICATION: 'application forms' };
 
 const mapDocument = (doc) => ({
   id: doc.id,
@@ -50,6 +51,7 @@ class MenteeDocumentService {
     return {
       resumes: documents.filter((d) => d.type === 'RESUME').map(mapDocument),
       sops: documents.filter((d) => d.type === 'SOP').map(mapDocument),
+      applications: documents.filter((d) => d.type === 'APPLICATION').map(mapDocument),
     };
   }
 
@@ -62,7 +64,7 @@ class MenteeDocumentService {
     if (existingCount >= MAX_DOCUMENTS_PER_TYPE) {
       throw createServiceError(
         400,
-        `You can keep at most ${MAX_DOCUMENTS_PER_TYPE} ${type === 'SOP' ? 'SOPs' : 'resumes'} — delete one first`
+        `You can keep at most ${MAX_DOCUMENTS_PER_TYPE} ${documentTypeNames[type]} — delete one first`
       );
     }
 
@@ -77,7 +79,7 @@ class MenteeDocumentService {
         type,
         name,
         fileUrl,
-        targetCollege: type === 'SOP' ? targetCollege : null,
+        targetCollege: type === 'RESUME' ? null : targetCollege || null,
       },
     });
 

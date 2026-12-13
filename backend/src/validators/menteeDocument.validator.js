@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 export const addDocumentSchema = z
   .object({
-    type: z.enum(['RESUME', 'SOP']),
+    type: z.enum(['RESUME', 'SOP', 'APPLICATION']),
     name: z.string().trim().min(2, 'Give this document a name').max(120),
     fileUrl: z.string().url('A valid file URL is required'),
     targetCollege: z.string().trim().max(160).optional(),

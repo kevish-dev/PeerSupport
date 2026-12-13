@@ -3,18 +3,23 @@
 import { reportJourneyAction } from "../../observability/journeyTelemetry";
 import Link from "next/link";
 import { useMaintenanceStore } from "../../../store/useMaintenanceStore";
-import { useState, useEffect } from "react";
-import { v2Api, authApi } from "../../../lib/api";
+import { useEffect, useId, useRef, useState } from "react";
+import { menteeProfileApi, v2Api } from "../../../lib/api";
+import useAuthStore from "../../../store/useAuthStore";
 import { checkoutMobileNumber, checkoutRequestKey, openCashfreeCheckout } from "../../../lib/cashfreeCheckout";
 import { toast } from "sonner";
 import BookingExtras from "../BookingExtras";
 import {
   Loader2, ArrowLeft, ArrowRight,
-  MessageSquare, FileText, Phone, Mail, Calendar, Video,
+  Calendar, Video,
 } from "lucide-react";
 
 import BookingProgress from "../BookingProgress";
 import styles from "../../shared/Workspace.module.css";
+import { OnboardingField as Field } from "../../onboarding/OnboardingFlow";
+import formStyles from "../../onboarding/Onboarding.module.css";
+
+const bookingEmailPattern = /^(?!\.)(?!.*\.\.)([A-Z0-9_'+.-]*)[A-Z0-9_+-]@([A-Z0-9][A-Z0-9-]*\.)+[A-Z]{2,}$/i;
 
 function formatSlotTime(iso) {
   return new Date(iso).toLocaleTimeString("en-IN", {
@@ -55,91 +60,57 @@ function SessionSummary({ mentor, service, date, slot }) {
 
 // ─── Step 1: Session Details ─────────────────────────────────────────────────
 
-function Step1({ form, setForm }) {
+function SessionDetails({ form, setForm }) {
   return (
-    <div className="space-y-5">
-      <h3 className="text-xl font-extrabold text-[var(--ink)]">Session Details</h3>
-      <div>
-        <label className="text-sm font-bold text-[var(--ink)]">
-          What would you like to discuss? <span className="text-red-500">*</span>
-        </label>
-        <div className="relative mt-2">
-          <MessageSquare size={16} className="absolute left-3 top-3.5 text-[var(--muted)]" />
-          <textarea
-            aria-label="What would you like to discuss?"
-            value={form.discussionTopic}
-            maxLength={1000}
-            onChange={(e) => setForm({ ...form, discussionTopic: e.target.value })}
-            placeholder="Briefly describe what you'd like to cover in this session..."
-            rows={4}
-            className="w-full border border-[var(--rule)] bg-[var(--surface)] pl-10 pr-4 py-3 text-base focus:border-[var(--accent)] resize-none transition-colors"
-          />
-        </div>
-        <p className="text-xs text-[var(--muted)] mt-1">{form.discussionTopic.length}/1000</p>
-      </div>
-      <div>
-        <label className="text-sm font-bold text-[var(--ink)]">Specific Questions (Optional)</label>
-        <div className="relative mt-2">
-          <FileText size={16} className="absolute left-3 top-3.5 text-[var(--muted)]" />
-          <textarea
-            aria-label="Specific questions"
-            value={form.specificQuestions}
-            onChange={(e) => setForm({ ...form, specificQuestions: e.target.value })}
-            placeholder="Any specific questions you'd like the mentor to prepare for?"
-            rows={3}
-            className="w-full border border-[var(--rule)] bg-[var(--surface)] pl-10 pr-4 py-3 text-base focus:border-[var(--accent)] resize-none transition-colors"
-          />
-        </div>
-      </div>
+    <div className={styles.stack}>
+      <h3 className={styles.sectionTitle}>Session details</h3>
+      <Field label="What would you like to discuss?" hint="Use at least 10 characters." as="textarea" rows={4}
+        required maxLength={1000} value={form.discussionTopic}
+        onChange={(event) => setForm({ ...form, discussionTopic: event.target.value })} />
+      <Field label="Specific questions (optional)" as="textarea" rows={3} maxLength={2000}
+        value={form.specificQuestions} onChange={(event) => setForm({ ...form, specificQuestions: event.target.value })} />
     </div>
   );
 }
 
-// ─── Step 2: Your Information ────────────────────────────────────────────────
+function BookingInformation({ email, onEmailChange, onEmailBlur, emailError, emailInput, phone, onPhoneChange, onPhoneBlur, phoneError, phoneInput, children }) {
+  const emailId = useId();
+  const phoneId = useId();
 
-function Step2({ form, setForm }) {
   return (
-    <div className="space-y-5">
-      <h3 className="text-xl font-extrabold text-[var(--ink)]">Your Information</h3>
-      <div>
-        <label className="text-sm font-bold text-[var(--ink)]">
-          Email Address <span className="text-red-500">*</span>
-        </label>
-        <div className="relative mt-2">
-          <Mail size={16} className="absolute left-3 top-3.5 text-[var(--muted)]" />
-          <input
-            type="email"
-            aria-label="Email address"
-            value={form.menteeEmail}
-            readOnly
-            className="w-full border border-[var(--rule)] bg-[var(--tint)] pl-10 pr-4 py-3 text-sm text-[var(--muted)] cursor-not-allowed"
-          />
-        </div>
-        <p className="text-xs text-[var(--muted)] mt-1">Session confirmation and meeting link will be sent here</p>
+    <div className={styles.stack}>
+      <h3 className={styles.sectionTitle}>Your information</h3>
+      <p className={styles.muted}>You can edit your contact details for this booking.</p>
+      <div className={formStyles.field}>
+        <label htmlFor={emailId}>Email address <span aria-hidden="true">*</span></label>
+        <input id={emailId} ref={emailInput} type="email" autoComplete="email" required value={email}
+          aria-invalid={emailError || undefined} aria-describedby={emailId + "-hint"}
+          className={formStyles.control} onChange={(event) => onEmailChange(event.target.value)} onBlur={onEmailBlur} />
+        <p id={emailId + "-hint"} role={emailError ? "alert" : undefined}
+          className={emailError ? "text-xs text-[#792138]" : formStyles.hint}>
+          {emailError ? "Enter a valid email address." : "Your booking confirmation and meeting link will be sent here."}
+        </p>
       </div>
       <div>
-        <label className="text-sm font-bold text-[var(--ink)]">
-          Phone Number <span className="text-red-500">*</span>
-        </label>
-        <div className="relative mt-2">
-          <Phone size={16} className="absolute left-3 top-3.5 text-[var(--muted)]" />
-          <input
-            type="tel"
-            aria-label="Phone number"
-            value={form.menteePhone}
-            onChange={(e) => setForm({ ...form, menteePhone: e.target.value.replace(/[^0-9+\s-]/g, "") })}
-            maxLength={17}
-            placeholder="+91 XXXXX XXXXX"
-            className="w-full border border-[var(--rule)] bg-[var(--surface)] pl-10 pr-4 py-3 text-base focus:border-[var(--accent)] transition-colors"
-          />
+        <label className="block text-sm font-bold" htmlFor={phoneId}>Mobile number <span aria-hidden="true">*</span></label>
+        <div className={`mt-1 flex items-stretch border bg-[var(--surface)] focus-within:border-[var(--accent)] ${phoneError ? "border-[#92354f]" : "border-[var(--rule)]"}`}>
+          <span className="grid shrink-0 place-items-center border-e border-[var(--rule)] bg-[var(--tint)] px-3 text-sm font-bold" aria-hidden="true">+91</span>
+          <input id={phoneId} ref={phoneInput} type="tel" inputMode="numeric" autoComplete="tel-national"
+            aria-describedby={phoneId + "-hint"} aria-invalid={phoneError || undefined} required
+            value={phone} onChange={(event) => onPhoneChange(event.target.value)} onBlur={onPhoneBlur}
+            placeholder="98765 43210" className="min-w-0 flex-1 bg-transparent px-3 py-2.5 text-base outline-none" />
         </div>
-        <p className={`${styles.muted} mt-1 text-xs`}>Enter an Indian mobile number for checkout.</p>
+        <p id={phoneId + "-hint"} role={phoneError ? "alert" : undefined}
+          className={`mt-1 text-xs ${phoneError ? "text-[#792138]" : styles.muted}`}>
+          {phoneError ? "Enter a valid 10-digit Indian mobile number." : "Enter your 10-digit Indian mobile number. You can paste it with +91."}
+        </p>
       </div>
+      {children}
       <div className="flex items-start gap-3 border border-[var(--rule)] border-s-[3px] border-s-[var(--accent)] bg-[var(--tint)] p-4">
         <Video size={16} className="mt-0.5 shrink-0 text-[var(--accent)]" aria-hidden="true" />
         <div>
           <p className="text-sm font-bold">How to join</p>
-          <p className={`${styles.muted} mt-1 text-sm`}>Once your booking is confirmed, you can join the video call from My Sessions. We’ll also email the meeting link.</p>
+          <p className={`${styles.muted} mt-1 text-sm`}>Once your booking is confirmed, you can join from My Sessions or use the link in your confirmation email.</p>
         </div>
       </div>
     </div>
@@ -148,7 +119,7 @@ function Step2({ form, setForm }) {
 
 // ─── Step 3: Payment ─────────────────────────────────────────────────────────
 
-function Step3({ service, agreedToTerms, setAgreedToTerms, children }) {
+function Step3({ service, agreedToTerms, setAgreedToTerms }) {
   const price = service?.price || 0;
   return (
     <div className="space-y-5">
@@ -157,7 +128,6 @@ function Step3({ service, agreedToTerms, setAgreedToTerms, children }) {
         <dt className="font-bold">Total due</dt>
         <dd className="text-xl font-extrabold tabular-nums">₹{price}</dd>
       </dl>
-      {children}
       <div className={`${styles.notice} mb-0`}>
         <h4 className="text-sm font-bold">Refunds if you cancel</h4>
         <dl className="mt-2 grid gap-x-4 gap-y-2 text-sm sm:grid-cols-3">
@@ -182,27 +152,49 @@ function Step3({ service, agreedToTerms, setAgreedToTerms, children }) {
 
 // ─── Main Wizard ─────────────────────────────────────────────────────────────
 
-export default function BookingWizard({ mentor, service, date, slot, onBack }) {
+export default function BookingWizard({ mentor, service, date, slot, onBack, createBooking = v2Api.createBooking }) {
   const maintenance = useMaintenanceStore((state) => state.status?.active);
+  const accountId = useAuthStore((state) => state.user?.id);
+  const accountEmail = useAuthStore((state) => state.user?.email || "");
+  const emailInput = useRef(null);
+  const phoneInput = useRef(null);
+  const [checked, setChecked] = useState({ email: false, phone: false });
+  const [savedContact, setSavedContact] = useState(null);
   const [step, setStep] = useState(1);
   const [loading, setLoading] = useState(false);
   const [agreedToTerms, setAgreedToTerms] = useState(false);
   const [form, setForm] = useState({
     discussionTopic: "",
     specificQuestions: "",
-    menteeEmail: "",
-    menteePhone: "",
+    menteeEmail: null,
+    menteePhone: null,
   });
   // Shared documents and resurfaced feedback.
   const [extras, setExtras] = useState({});
 
-  // Load user email on mount
   useEffect(() => {
-    authApi.me().then((res) => {
-      const user = res?.data?.user || res?.data;
-      if (user?.email) setForm((f) => ({ ...f, menteeEmail: user.email }));
-    }).catch(() => {});
-  }, []);
+    if (!accountId) return;
+    const request = new AbortController();
+    menteeProfileApi.getMine({ signal: request.signal }).then(({ data }) => {
+      if (!request.signal.aborted && data?.profile) {
+        setSavedContact({ accountId, email: data.profile.email, phone: data.profile.contactNumber });
+      }
+    }).catch(() => {
+      // The booking contact fields remain editable if the profile is unavailable.
+    });
+    return () => request.abort();
+  }, [accountId]);
+
+  const contact = savedContact?.accountId === accountId ? savedContact : null;
+  const email = form.menteeEmail ?? (contact?.email || accountEmail);
+  const phone = form.menteePhone ?? (checkoutMobileNumber(contact?.phone) || "");
+  const validEmail = bookingEmailPattern.test(email.trim());
+  const mobile = checkoutMobileNumber(phone);
+
+  function handlePhoneBlur() {
+    if (phone.trim()) setChecked((current) => ({ ...current, phone: true }));
+    if (mobile && form.menteePhone !== null) setForm((current) => ({ ...current, menteePhone: mobile }));
+  }
 
   const validateStep = () => {
     if (step === 1) {
@@ -212,12 +204,11 @@ export default function BookingWizard({ mentor, service, date, slot, onBack }) {
         return false;
       }
     }
-    if (step === 2) {
-      if (!checkoutMobileNumber(form.menteePhone)) {
-        reportJourneyAction("booking_create", "blocked");
-        toast.error("Enter a valid 10-digit Indian mobile number for checkout.");
-        return false;
-      }
+    if (step === 2 && (!validEmail || !mobile)) {
+      setChecked({ email: true, phone: true });
+      (validEmail ? phoneInput : emailInput).current?.focus();
+      reportJourneyAction("booking_create", "blocked");
+      return false;
     }
     return true;
   };
@@ -228,30 +219,31 @@ export default function BookingWizard({ mentor, service, date, slot, onBack }) {
   };
 
   const handlePay = async () => {
+    if (loading || maintenance) return;
     if (!agreedToTerms) {
       reportJourneyAction("booking_create", "blocked");
       toast.error("Please agree to the terms and conditions");
       return;
     }
-    const phone = checkoutMobileNumber(form.menteePhone);
-    if (!phone) {
+    if (!mobile || !validEmail) {
       reportJourneyAction("booking_create", "blocked");
-      toast.error("Enter a valid 10-digit Indian mobile number for checkout.");
+      setChecked({ email: true, phone: true });
+      setStep(2);
       return;
     }
     setLoading(true);
     try {
-      const res = await v2Api.createBooking({
+      const res = await createBooking({
         checkoutRequestId: checkoutRequestKey(mentor?.id, service?.id || service?.serviceId, slot.startTime, slot.endTime),
         mentorProfileId: mentor?.id,
         mentorServiceId: service?.id || service?.serviceId,
         startTime: slot.startTime,
         endTime: slot.endTime,
-        discussionTopic: form.discussionTopic,
-        specificQuestions: form.specificQuestions || undefined,
-        menteePhone: phone,
-        menteeEmail: form.menteeEmail,
-        purposeOfCall: form.discussionTopic,
+        discussionTopic: form.discussionTopic.trim(),
+        specificQuestions: form.specificQuestions.trim() || undefined,
+        menteePhone: mobile,
+        menteeEmail: email.trim(),
+        purposeOfCall: form.discussionTopic.trim(),
         sharedDocumentIds: extras.sharedDocumentIds?.length ? extras.sharedDocumentIds : undefined,
         sharedFeedbackBookingId: extras.sharedFeedbackBookingId,
       });
@@ -269,26 +261,28 @@ export default function BookingWizard({ mentor, service, date, slot, onBack }) {
       <SessionSummary mentor={mentor} service={service} date={date} slot={slot} />
       <BookingProgress step={step} />
 
-      {/* Step Content */}
-      <div className={`${styles.panel} ${styles.panelPadding}`}>
-        {step === 1 && <Step1 form={form} setForm={setForm} />}
-        {step === 2 && <Step2 form={form} setForm={setForm} />}
-        {step === 3 && (
-          <Step3 service={service} agreedToTerms={agreedToTerms} setAgreedToTerms={setAgreedToTerms}>
-            <BookingExtras mentorProfileId={mentor?.id} value={extras} onChange={setExtras} />
-          </Step3>
-        )}
+      <div className={styles.actions}>
+        <button type="button" disabled={loading} onClick={step === 1 ? onBack : () => setStep((current) => current - 1)}
+          className={styles.secondary}>
+          <ArrowLeft size={14} aria-hidden="true" /> {step === 1 ? "Change time" : "Back"}
+        </button>
       </div>
 
-      {/* Navigation */}
-      <div className={`${styles.actions} justify-between`}>
-        <button type="button"
-          onClick={step === 1 ? onBack : () => setStep((s) => s - 1)}
-          className={styles.secondary}
-        >
-          <ArrowLeft size={14} aria-hidden="true" /> {step === 1 ? "Change time" : "Previous"}
-        </button>
+      <div className={`${styles.panel} ${styles.panelPadding}`}>
+        {step === 1 && <SessionDetails form={form} setForm={setForm} />}
+        {step === 2 && (
+          <BookingInformation email={email} emailInput={emailInput} emailError={checked.email && !validEmail}
+            onEmailChange={(value) => setForm((current) => ({ ...current, menteeEmail: value }))}
+            onEmailBlur={() => { if (email.trim()) setChecked((current) => ({ ...current, email: true })); }}
+            phone={phone} phoneInput={phoneInput} phoneError={checked.phone && !mobile} onPhoneBlur={handlePhoneBlur}
+            onPhoneChange={(value) => setForm((current) => ({ ...current, menteePhone: value }))}>
+            <BookingExtras mentorProfileId={mentor?.id} value={extras} onChange={setExtras} />
+          </BookingInformation>
+        )}
+        {step === 3 && <Step3 service={service} agreedToTerms={agreedToTerms} setAgreedToTerms={setAgreedToTerms} />}
+      </div>
 
+      <div className={`${styles.actions} justify-end`}>
         {step < 3 ? (
           <button type="button" onClick={handleNext} className={styles.primary}>
             Continue <ArrowRight size={14} aria-hidden="true" />

@@ -850,10 +850,10 @@ model MentorVerificationCall {
 enum MenteeDocumentType {
   RESUME
   SOP
+  APPLICATION
 }
 
-/// Named resumes/SOPs a mentee can keep on file and selectively share.
-/// Resumes are universal; SOPs are college-specific.
+/// Named documents a mentee can keep on file and selectively share.
 model MenteeDocument {
   id String @id @default(uuid())
 
@@ -866,7 +866,7 @@ model MenteeDocument {
 
   fileUrl String
 
-  /// Only meaningful for SOPs
+  /// The school an SOP or application was prepared for.
   targetCollege String?
 
   createdAt DateTime @default(now())

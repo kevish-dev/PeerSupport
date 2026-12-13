@@ -269,7 +269,7 @@ class PaymentService {
       if (!fullBooking) return;
 
       const menteeName = fullBooking.mentee?.name || 'Mentee';
-      const menteeEmail = fullBooking.mentee?.email;
+      const menteeEmail = fullBooking.menteeEmail || fullBooking.mentee?.email;
       const mentorName = fullBooking.mentorProfile?.user?.name || 'Mentor';
       const mentorEmail = fullBooking.mentorProfile?.user?.email;
       const serviceName = fullBooking.mentorService?.title || 'Mentoring Session';

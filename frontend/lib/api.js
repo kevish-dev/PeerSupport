@@ -114,8 +114,8 @@ export const menteeProfileApi = {
   trackOnboarding(event, step) {
     return apiRequest("/mentee-profile/onboarding-events", { method: "POST", body: { event, step }, keepalive: true });
   },
-  getMine() {
-    return apiRequest('/mentee-profile');
+  getMine({ signal } = {}) {
+    return apiRequest('/mentee-profile', { signal, cache: "no-store" });
   },
   create(data) {
     return apiRequest('/mentee-profile', { method: 'POST', body: data });

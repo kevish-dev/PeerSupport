@@ -24,9 +24,9 @@ export async function beginCashfreeCheckout(bookingData, merchantPrice, supplied
   requireCashfree('pg');
   const mode = cashfreeMode();
   const requestId = suppliedKey || randomUUID();
-  const customerPhone = String(bookingData.menteePhone || '').replace(/[\s()+-]/g, '');
-  const phone = customerPhone.length === 12 && customerPhone.startsWith('91') ? customerPhone.slice(2) : customerPhone;
-  if (!/^[6-9]\d{9}$/.test(phone)) throw serviceError(400, 'Enter a valid 10-digit Indian mobile number for checkout.');
+  const customerPhone = String(bookingData.menteePhone ?? '').replace(/[\s()-]/g, '');
+  const phone = customerPhone.match(/^(?:\+?91|0091|0)?([6-9]\d{9})$/)?.[1];
+  if (!phone) throw serviceError(400, 'Enter a valid 10-digit Indian mobile number for checkout.');
   const amountMinor = toMinor(merchantPrice);
   if (!Number.isSafeInteger(amountMinor) || amountMinor < 100 || amountMinor > 2147483647) {
     throw serviceError(400, 'This service price is unavailable for checkout');
@@ -147,7 +147,7 @@ async function getOrCreateCheckoutOrder(booking, customer) {
         customer_details: {
           customer_id: booking.menteeId,
           customer_phone: booking.menteePhone,
-          customer_email: customer?.email,
+          customer_email: booking.menteeEmail || customer?.email,
           customer_name: customer?.name,
         },
         order_meta: { return_url: returnUrl(booking.id) },

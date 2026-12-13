@@ -11,10 +11,8 @@ import styles from "./PublicNavbar.module.css";
 
 const navigation = [
   { label: "Find a mentor", href: "/find-mentors", relatedPath: "/mentors" },
-  { label: "CAT mentorship", href: "/cat-mentorship" },
   { label: "Mock interviews", href: "/mba-mock-interviews" },
   { label: "Resources", href: "/resources", relatedPath: "/student-stories" },
-  { label: "Become a mentor", href: "/auth?mode=register&role=MENTOR" },
   { label: "Help", href: "/faq" },
 ];
 

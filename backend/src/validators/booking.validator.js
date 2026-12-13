@@ -17,7 +17,7 @@ export const createBookingSchema = z.object({
   endTime: z.string().datetime({ message: 'End time must be an ISO datetime' }),
   purposeOfCall: z.string().max(1000).optional(),
   notes: z.string().max(2000).optional(),
-  menteePhone: z.string().min(10, 'Please enter a valid phone number').max(15).optional(),
+  menteePhone: z.string().trim().min(10, 'Please enter a valid phone number').max(24).optional(),
   menteeEmail: z.string().email('Invalid email address').optional(),
   discussionTopic: z.string().max(1000).optional(),
   specificQuestions: z.string().max(2000).optional(),

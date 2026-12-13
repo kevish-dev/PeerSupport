@@ -1,0 +1,1 @@
+ALTER TYPE "MenteeDocumentType" ADD VALUE 'APPLICATION';

@@ -22,6 +22,7 @@ import { generateSessionIcs } from '../utils/icsGenerator.js';
 export const sessionEmailSelect = {
   id: true,
   startTime: true,
+  menteeEmail: true,
   mentee: { select: { name: true, email: true } },
   mentorService: { select: { title: true } },
   mentorProfile: { select: { user: { select: { name: true, email: true } } } },
@@ -31,7 +32,7 @@ const sessionEmailDetails = (booking) => ({
   bookingId: booking.id,
   startTime: booking.startTime,
   serviceName: booking.mentorService?.title,
-  menteeEmail: booking.mentee?.email,
+  menteeEmail: booking.menteeEmail || booking.mentee?.email,
   menteeName: booking.mentee?.name,
   mentorEmail: booking.mentorProfile?.user?.email,
   mentorName: booking.mentorProfile?.user?.name,

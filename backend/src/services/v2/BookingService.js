@@ -337,7 +337,7 @@ class BookingServiceV2 {
         await emailService.sendBookingRescheduledEmails({
           ...calendarRevision,
           bookingId: child.id,
-          mentee: existing.mentee,
+          mentee: { ...existing.mentee, email: child.menteeEmail || existing.mentee?.email },
           mentor: existing.mentorProfile.user,
           serviceName: existing.mentorService.title,
           previousStartTime: existing.startTime,

@@ -37,9 +37,8 @@ export function checkoutRequestKey(...bookingDetails) {
 }
 
 export function checkoutMobileNumber(value) {
-  const digits = value.replace(/[\s()+-]/g, "");
-  const number = digits.length === 12 && digits.startsWith("91") ? digits.slice(2) : digits;
-  return /^[6-9]\d{9}$/.test(number) ? number : null;
+  const number = String(value ?? "").replace(/[\s()-]/g, "");
+  return number.match(/^(?:\+?91|0091|0)?([6-9]\d{9})$/)?.[1] ?? null;
 }
 
 export async function openCashfreeCheckout(order) {

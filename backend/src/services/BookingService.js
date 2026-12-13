@@ -286,7 +286,7 @@ class BookingService {
     });
 
     // Fire-and-forget: send cancellation emails to both parties
-    const menteeEmail = updated.mentee?.email;
+    const menteeEmail = updated.menteeEmail || updated.mentee?.email;
     const mentorEmail = updated.mentorProfile?.user?.email;
     if (menteeEmail || mentorEmail) {
       emailService.sendBookingCancelledEmails({

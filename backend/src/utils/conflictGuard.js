@@ -111,6 +111,23 @@ export async function createBookingWithGuard(params) {
       throw err;
     }
 
+    const documentIds = [...new Set(sharedDocumentIds)];
+    if (documentIds.length) {
+      const ownedCount = await tx.menteeDocument.count({
+        where: { id: { in: documentIds }, menteeProfile: { userId: menteeId } },
+      });
+      if (ownedCount !== documentIds.length) {
+        throw Object.assign(new Error('One or more selected documents are no longer available to share.'), { statusCode: 400 });
+      }
+    }
+    if (sharedFeedbackBookingId) {
+      const previous = await tx.booking.findFirst({
+        where: { id: sharedFeedbackBookingId, menteeId, mentorProfileId, status: 'COMPLETED', feedback: { isNot: null } },
+        select: { id: true },
+      });
+      if (!previous) throw Object.assign(new Error('The selected feedback is no longer available to share.'), { statusCode: 400 });
+    }
+
     // 2. Create the booking
     const booking = await tx.booking.create({
       include: { payment: Boolean(paymentData) },
@@ -128,12 +145,12 @@ export async function createBookingWithGuard(params) {
         menteeEmail,
         discussionTopic,
         specificQuestions,
-        shareProfile: (sharedDocumentIds?.length ?? 0) > 0,
+        shareProfile: documentIds.length > 0,
         sharedFeedbackBookingId: sharedFeedbackBookingId ?? null,
-        ...(sharedDocumentIds?.length
+        ...(documentIds.length
           ? {
               sharedDocuments: {
-                create: sharedDocumentIds.map((documentId) => ({ documentId })),
+                create: documentIds.map((documentId) => ({ documentId })),
               },
             }
           : {}),

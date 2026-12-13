@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Plus, Trash2, ExternalLink } from "lucide-react";
 import { toast } from "sonner";
 import { menteeDocumentApi, API_BASE_URL } from "../../lib/api";
+import { MENTEE_DOCUMENT_TYPES } from "../../lib/menteeDocuments";
 import FileUpload, { DOCUMENT_FILE_TYPES } from "../ui/file-upload";
 import { OnboardingField as Field } from "../onboarding/OnboardingFlow";
 import formStyles from "../onboarding/Onboarding.module.css";
@@ -11,11 +12,10 @@ import WorkspaceDialog from "../shared/WorkspaceDialog";
 import styles from "../shared/Workspace.module.css";
 
 /**
- * Manages a mentee's named resumes and college-specific SOPs.
- * Resumes are universal; an SOP is tied to the college it was written for.
+ * Manages the documents a mentee can share on a booking.
  */
 export default function DocumentManager() {
-  const [documents, setDocuments] = useState({ resumes: [], sops: [] });
+  const [documents, setDocuments] = useState({});
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState("RESUME");
   const [addOpen, setAddOpen] = useState(false);
@@ -27,7 +27,7 @@ export default function DocumentManager() {
     try {
       const res = await menteeDocumentApi.list();
       setLoadFailed(false);
-      setDocuments({ resumes: res.data?.resumes || [], sops: res.data?.sops || [] });
+      setDocuments(res.data || {});
     } catch (err) {
       // A mentee who hasn't finished onboarding has no profile yet.
       setLoadFailed(err.status !== 404);
@@ -54,22 +54,25 @@ export default function DocumentManager() {
     }
   };
 
-  const items = tab === "RESUME" ? documents.resumes : documents.sops;
+  const items = documents[MENTEE_DOCUMENT_TYPES[tab].collection] || [];
 
   return (
     <section className={`${styles.panel} ${styles.panelPadding}`} aria-labelledby="mentee-documents">
       <div className={styles.serviceHeader}>
         <div>
           <h2 className={styles.sectionTitle} id="mentee-documents">Booking documents</h2>
-          <p className={styles.muted}>Save versions of your resume and SOPs. Choose what to share when you book.</p>
+          <p className={styles.muted}>Save your resumes, SOPs, and application forms. Choose what to share when you book.</p>
         </div>
         <button type="button" className={styles.primary} onClick={() => setAddOpen(true)}>
           <Plus size={17} aria-hidden="true" /> Add document
         </button>
       </div>
       <div className={styles.switcher} role="group" aria-label="Document types">
-        <button type="button" aria-pressed={tab === "RESUME"} onClick={() => setTab("RESUME")}>Resumes ({documents.resumes.length})</button>
-        <button type="button" aria-pressed={tab === "SOP"} onClick={() => setTab("SOP")}>SOPs ({documents.sops.length})</button>
+        {Object.entries(MENTEE_DOCUMENT_TYPES).map(([type, { collection, plural }]) => (
+          <button key={type} type="button" aria-pressed={tab === type} onClick={() => setTab(type)}>
+            {plural} ({documents[collection]?.length || 0})
+          </button>
+        ))}
       </div>
       {loading ? <p role="status">Loading your documents…</p> : loadFailed ? (
         <div className={styles.stack}>
@@ -77,7 +80,7 @@ export default function DocumentManager() {
           <div><button type="button" className={styles.secondary} onClick={load}>Try again</button></div>
         </div>
       ) : !items.length ? (
-        <p className={styles.muted}>{tab === "RESUME" ? "No resumes in your document library yet." : "No statements of purpose added yet."}</p>
+        <p className={styles.muted}>No {MENTEE_DOCUMENT_TYPES[tab].plural.toLowerCase()} added yet.</p>
       ) : (
         <ul className={styles.sessionList}>
           {items.map((doc) => (
@@ -113,7 +116,7 @@ export default function DocumentManager() {
   );
 }
 
-function AddDocumentModal({ defaultType, onClose, onAdded }) {
+export function AddDocumentModal({ defaultType = "RESUME", onClose, onAdded }) {
   const [type, setType] = useState(defaultType);
   const [name, setName] = useState("");
   const [targetCollege, setTargetCollege] = useState("");
@@ -158,14 +161,14 @@ function AddDocumentModal({ defaultType, onClose, onAdded }) {
 
     setSaving(true);
     try {
-      await menteeDocumentApi.add({
+      const result = await menteeDocumentApi.add({
         type,
         name: name.trim(),
         fileUrl,
-        targetCollege: type === "SOP" ? targetCollege.trim() : undefined,
+        targetCollege: type !== "RESUME" ? targetCollege.trim() || undefined : undefined,
       });
       toast.success("Document added");
-      onAdded();
+      onAdded(result.data?.document);
     } catch (err) {
       toast.error(err.message || "Could not save that document");
     } finally {
@@ -179,10 +182,10 @@ function AddDocumentModal({ defaultType, onClose, onAdded }) {
       <form onSubmit={handleSave}>
         <fieldset className={`${styles.dialogBody} ${styles.stack}`} disabled={saving}>
           <Field label="Document type" as="select" value={type} onChange={(event) => setType(event.target.value)}>
-            <option value="RESUME">Resume</option><option value="SOP">Statement of purpose</option>
+            {Object.entries(MENTEE_DOCUMENT_TYPES).map(([value, { label }]) => <option key={value} value={value}>{label}</option>)}
           </Field>
           <Field label="Document name" required minLength={2} maxLength={120} value={name} onChange={(event) => setName(event.target.value)} />
-          {type === "SOP" && <Field label="Target college" required maxLength={160} value={targetCollege}
+          {type !== "RESUME" && <Field label={type === "SOP" ? "Target college" : "Target college (optional)"} required={type === "SOP"} maxLength={160} value={targetCollege}
             onChange={(event) => setTargetCollege(event.target.value)} />}
           <FileUpload className={formStyles.upload} accent="var(--accent)"
             label={fileUrl ? "Replace document" : "Choose document"} accept={DOCUMENT_FILE_TYPES} maxMB={5}

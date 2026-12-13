@@ -295,7 +295,7 @@ class CancellationService {
       const serviceName = booking.mentorService?.title || 'Session';
 
       await emailService.sendBookingCancelledEmails({
-        menteeEmail: booking.mentee.email,
+        menteeEmail: booking.menteeEmail || booking.mentee?.email,
         menteeName,
         mentorEmail: booking.mentorProfile.user.email,
         mentorName,

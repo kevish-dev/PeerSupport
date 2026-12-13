@@ -3,6 +3,7 @@ import { X, Calendar as CalendarIcon, Clock, Mail, FileText, ExternalLink, Histo
 import { format } from "date-fns";
 import { toast } from "sonner";
 import { v2BookingApi, menteeDocumentApi } from "../../lib/api";
+import { menteeDocumentLabel } from "../../lib/menteeDocuments";
 import RescheduleModal from "../shared/RescheduleModal";
 import SessionFeedbackModal from "../shared/SessionFeedbackModal";
 import InteractionHistory from "../shared/InteractionHistory";
@@ -133,14 +134,23 @@ export default function MentorBookingDetailsModal({ session, mentee, onClose, on
           </div>
 
           {/* What Mentee Wants to Discuss */}
-          {session.purposeOfCall && (
+          {(session.discussionTopic || session.purposeOfCall) && (
             <div>
               <h3 className="mb-3 text-sm font-extrabold text-[var(--ink)]">What Mentee Wants to Discuss</h3>
               <div className="border border-[var(--rule)] bg-[var(--gold-tint)] p-4">
                 <p className="text-sm font-medium text-[var(--ink)] leading-relaxed whitespace-pre-wrap">
-                  {session.purposeOfCall}
+                  {session.discussionTopic || session.purposeOfCall}
                 </p>
               </div>
+            </div>
+          )}
+
+          {session.specificQuestions && (
+            <div>
+              <h3 className="mb-3 text-sm font-extrabold text-[var(--ink)]">Specific questions</h3>
+              <p className="whitespace-pre-wrap border border-[var(--rule)] bg-[var(--surface)] p-4 text-sm leading-relaxed">
+                {session.specificQuestions}
+              </p>
             </div>
           )}
 
@@ -161,7 +171,7 @@ export default function MentorBookingDetailsModal({ session, mentee, onClose, on
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-bold text-[var(--ink)]">{doc.name}</p>
                       <p className="text-[11px] text-[var(--muted)]">
-                        {doc.type === "SOP" ? `SOP · ${doc.targetCollege}` : "Resume"}
+                        {menteeDocumentLabel(doc)}
                       </p>
                     </div>
                     <ExternalLink size={14} className="shrink-0 text-[var(--muted)]" />

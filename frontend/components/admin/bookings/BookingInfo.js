@@ -2,6 +2,7 @@
 
 import { CalendarDays, CreditCard, ExternalLink, FileText, History, MessageSquare } from "lucide-react";
 import { resolveUploadUrl } from "../../../lib/api";
+import { menteeDocumentLabel } from "../../../lib/menteeDocuments";
 import { isRefundActive, refundProgressLabel } from "../../../lib/refundStatus";
 import { bookingStatuses, border, dateTime, formatMoney, muted, paymentStatuses } from "./bookingDisplay";
 
@@ -221,7 +222,7 @@ export default function BookingInfo({ booking }) {
                   <FileText size={15} aria-hidden="true" className={`shrink-0 ${muted}`} />
                   <div className="min-w-0">
                     <ProfileLink href={resolveUploadUrl(doc.fileUrl)}>{doc.name}</ProfileLink>
-                    <p className={`text-xs ${muted}`}>{doc.type === "SOP" ? ["SOP", doc.targetCollege].filter(Boolean).join(" · ") : "Resume"}</p>
+                    <p className={`text-xs ${muted}`}>{menteeDocumentLabel(doc)}</p>
                   </div>
                 </li>
               ))}
