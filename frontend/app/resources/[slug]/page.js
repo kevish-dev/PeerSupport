@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { ArrowDown, ArrowRight } from "lucide-react";
 import PublicShell from "../../../components/public/PublicShell";
 import { blogs } from "../../../lib/blogs";
+import IimShortlisting from "./IimShortlisting";
 import AfterCat from "./AfterCat";
 import Companion from "./Companions";
 import BlogActions from "./BlogActions";
@@ -65,17 +66,20 @@ export default async function BlogPage({ params }) {
         <header className={styles.hero}>
           <img src={cover} alt="" fetchPriority="high" />
           <div>
-            <Link href="/resources#resource-library">Blogs</Link>　/　{post.tags?.[0] || "MBA"}
+            <Link href="/resources#resource-library">Blogs</Link>　/　{post.journal || post.tags?.[0] || "MBA"}
             <h1>{post.title}</h1>
             <p>{[post.authorName, post.publishedAt && new Date(post.publishedAt).toLocaleDateString("en-IN", {
               day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata",
-            }), post.readingMinutes > 0 && `${post.readingMinutes} min read`].filter(Boolean).join("   ·   ")}</p>
+            }), post.readingMinutes && `${post.readingMinutes} min read`].filter(Boolean).join("   ·   ")}</p>
           </div>
           <a href="#story" aria-label="Read blog"><ArrowDown /></a>
         </header>
         <div id="story" className={styles.story}>
           {post.excerpt && <p className={styles.deck}>{post.excerpt}</p>}
-          {post.slug === "after-cat" ? <AfterCat /> : post.artwork ? <Companion slug={post.slug} /> :
+          {post.caption && <p className="caption-small">{post.caption}</p>}
+          {post.slug === "after-cat" ? <AfterCat /> :
+            post.slug === "shortlisting-business-schools" ? <IimShortlisting /> :
+            post.artwork ? <Companion slug={post.slug} /> :
             post.content.split(/\n{2,}/).filter(block => block.trim()).map((block, i) => (
               <p key={i} className="whitespace-pre-wrap">{block.trim()}</p>
             ))}

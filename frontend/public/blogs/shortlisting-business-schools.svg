@@ -1,12 +1,18 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900">
- <defs>
-  <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#203763"/><stop offset="1" stop-color="#778eba"/></linearGradient>
-  <filter id="paper"><feTurbulence baseFrequency=".52" numOctaves="3" stitchTiles="stitch"/></filter>
- </defs>
- <rect width="1600" height="900" fill="url(#sky)"/>
- <circle cx="1020" cy="360" r="180" fill="#ffe4a1"/>
- <path d="M0 480 Q320 380 810 580 T1600 450V900H0" fill="#203763" opacity=".55"/>
- <path fill="#ffe4a1" opacity=".2" d="M900 850V660h64V850Z"/><path fill="#ffe4a1" opacity=".3" d="M964 850V568h64V850Z"/><path fill="#ffe4a1" opacity=".4" d="M1028 850V476h64V850Z"/><path fill="#ffe4a1" opacity=".5" d="M1092 850V384h64V850Z"/><path fill="#ffe4a1" opacity=".6" d="M1156 850V292h64V850Z"/><path fill="#ffe4a1" opacity=".7" d="M1220 850V200h64V850Z"/><path fill="#ffe4a1" opacity=".8" d="M1284 850V108h64V850Z"/>
- <path d="M0 730 Q270 590 790 760 T1600 620V900H0" fill="#203763" opacity=".82"/>
- <rect width="1600" height="900" filter="url(#paper)" opacity=".25"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="520" viewBox="0 0 760 520" role="img" aria-label="An MBA aspirant and an IIM mentor discuss a candidate profile with CAT performance, academics and experience around them.">
+   <defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#F8EFF5"/><stop offset="1" stop-color="#F4E8EF"/></linearGradient></defs>
+   <rect width="760" height="520" rx="28" fill="url(#bg)"/><circle cx="380" cy="260" r="205" fill="#E9D9E7" opacity=".52"/><path d="M50 418 Q380 385 710 418" fill="none" stroke="#D4BFD0" stroke-width="2" stroke-dasharray="6 8"/>
+   <!-- floating profile cards -->
+   <g transform="translate(34 92)"><rect width="170" height="92" rx="13" fill="#fff" stroke="#A77A9A"/><text x="15" y="24" font-size="10" font-family="Arial" fill="#8E2C83" font-weight="700">CAT PERFORMANCE</text><rect x="15" y="39" width="125" height="8" rx="4" fill="#E8DDE6"/><rect x="15" y="39" width="98" height="8" rx="4" fill="#8E2C83"/><text x="15" y="70" font-size="10" font-family="Arial" fill="#571747">Overall + sectionals</text></g>
+   <g transform="translate(555 80)"><rect width="168" height="104" rx="13" fill="#fff" stroke="#A77A9A"/><text x="14" y="24" font-size="10" font-family="Arial" fill="#8E2C83" font-weight="700">ACADEMIC PROFILE</text><path d="M18 48h130M18 62h108M18 76h120" stroke="#DCCAD8" stroke-width="7" stroke-linecap="round"/><circle cx="144" cy="48" r="5" fill="#E7C68C"/></g>
+   <g transform="translate(298 33)"><rect width="164" height="66" rx="14" fill="#571747"/><text x="82" y="27" text-anchor="middle" fill="#fff" font-size="11" font-family="Arial" font-weight="700">THE COMPLETE</text><text x="82" y="44" text-anchor="middle" fill="#fff" font-size="11" font-family="Arial" font-weight="700">CANDIDATE</text><path d="M82 66v25" stroke="#A77A9A" stroke-width="2" stroke-dasharray="4 4"/></g>
+   <!-- left person -->
+   <g transform="translate(62 214)"><path d="M32 193 Q40 92 116 91 Q190 95 198 193Z" fill="#8E2C83"/><path d="M56 115 Q90 145 133 116 L159 193H43Z" fill="#C99ABF"/><rect x="93" y="82" width="34" height="39" rx="13" fill="#E8B68F"/><ellipse cx="111" cy="55" rx="47" ry="55" fill="#F2C49D"/><path d="M65 57 Q54 -5 111 0 Q168 -4 160 61 Q144 31 120 32 Q92 55 65 57" fill="#35102F"/><circle cx="95" cy="57" r="3" fill="#35102F"/><circle cx="130" cy="57" r="3" fill="#35102F"/><path d="M101 76 Q114 86 128 75" stroke="#9A4D59" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M156 137 Q192 123 213 98" stroke="#F2C49D" stroke-width="16" fill="none" stroke-linecap="round"/><circle cx="215" cy="95" r="10" fill="#F2C49D"/></g>
+   <!-- right person -->
+   <g transform="translate(500 216)"><path d="M16 191 Q20 93 100 91 Q182 92 190 191Z" fill="#DCCAD8"/><path d="M43 112 L100 143 L159 112 L178 191H24Z" fill="#fff" stroke="#A77A9A" stroke-width="2"/><path d="M87 116l13 22 14-22" fill="none" stroke="#8E2C83" stroke-width="2"/><rect x="84" y="80" width="34" height="39" rx="13" fill="#DDA77F"/><ellipse cx="101" cy="53" rx="46" ry="54" fill="#EFC19A"/><path d="M57 56 Q45 -2 102 0 Q158 -5 151 62 Q137 30 113 29 Q82 48 57 56" fill="#35102F"/><circle cx="85" cy="55" r="3" fill="#35102F"/><circle cx="118" cy="55" r="3" fill="#35102F"/><path d="M91 75 Q103 84 117 74" stroke="#9A4D59" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M43 139 Q16 121 0 102" stroke="#EFC19A" stroke-width="15" fill="none" stroke-linecap="round"/><circle cx="0" cy="100" r="9" fill="#EFC19A"/></g>
+   <!-- table and laptop -->
+   <path d="M80 414 Q380 395 680 414 L665 440H96Z" fill="#E7C68C" stroke="#A77A9A" stroke-width="2"/><path d="M120 441v25M641 441v25" stroke="#A77A9A" stroke-width="7" stroke-linecap="round"/><g transform="translate(264 343)"><path d="M0 0h100l-10 65H10Z" fill="#35102F"/><path d="M-12 67h124l-12 9H0Z" fill="#8E2C83"/><path d="M40 28h20" stroke="#E7C68C" stroke-width="3"/></g><g transform="translate(405 344)"><path d="M0 0h100l-10 65H10Z" fill="#571747"/><path d="M-12 67h124l-12 9H0Z" fill="#A77A9A"/><path d="M40 28h20" stroke="#E7C68C" stroke-width="3"/></g>
+   <!-- plant -->
+   <path d="M378 407q-18-56-54-63q2 37 54 63M382 407q2-67 39-83q5 44-39 83M380 407q-4-43 3-67" fill="#8E9A69" stroke="#6D7657" stroke-width="2"/><path d="M360 407h42l-5 28h-32Z" fill="#fff" stroke="#A77A9A" stroke-width="2"/>
+   <g transform="translate(245 135)"><path d="M0 0h270q12 0 12 12v55q0 12-12 12H0q-12 0-12-12V12Q-12 0 0 0" fill="#fff" stroke="#A77A9A"/><text x="135" y="27" text-anchor="middle" font-family="Arial" font-size="11" font-weight="700" fill="#571747">A percentile is one signal.</text><text x="135" y="47" text-anchor="middle" font-family="Arial" font-size="11" fill="#571747">Your profile adds context.</text><path d="M124 79l11 13 11-13" fill="#fff" stroke="#A77A9A"/></g>
+   <g fill="#E7C68C"><path d="M223 238l8 17 17 8-17 8-8 17-8-17-17-8 17-8Z"/><path d="M535 222l6 12 12 6-12 6-6 12-6-12-12-6 12-6Z"/></g>
+  </svg>

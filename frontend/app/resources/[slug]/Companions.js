@@ -19,16 +19,6 @@ const essays = {
     action: "The next question might be ‘Why can’t you learn that on the job?’ Take it seriously. Describe what you’ve tried already, what it taught you and where you ran out of opportunities. A student can use the same approach with an internship or a college project.",
     end: "Read the programme handbook before naming a course. Pick one assignment or project you could use to revisit that original decision. Practise with a friend who interrupts halfway through. If you can return to the example without restarting your script, you know the story well enough.",
   },
-  "shortlisting-business-schools": {
-    lead: "Suppose every school on your list offered you a place tomorrow. Which offers would you decline immediately? The reasons are a good starting point for deciding where to apply.",
-    heading: "Write down the deal-breakers",
-    story: "A candidate who needs to stay near family and another who hopes to move into operations might start with the same ranking and finish with entirely different lists. Give each constraint a concrete test. ‘Close to home’ could mean being able to reach home by train in a day.",
-    chart: "A shortlist with an evidence trail",
-    steps: [["Check", "Can I apply?", "Read this cycle’s eligibility policy."], ["Compare", "Would I attend?", "Check costs, teaching and roles."], ["Investigate", "What is missing?", "Ask for one specific example."]],
-    close: "Leave a column for uncertainty",
-    action: "Make a row for each school. Beside every important claim, add the source and the year. When a placement report groups several roles together, leave the individual role blank. You can now ask a student a much better question about the work graduates actually do.",
-    end: "Revisit the list with a friend. Give them two minutes to argue against your first choice using your own notes. If their argument turns on an unanswered question, that is the next thing to research. Keep the evidence sheet for offer season, when it can be difficult to remember what mattered before the calls arrived.",
-  },
   "writing-your-sop": {
     lead: "‘I have always been resourceful.’ Try deleting that sentence. What would a reader have to see to reach the same conclusion on their own?",
     heading: "Zoom in on one choice",

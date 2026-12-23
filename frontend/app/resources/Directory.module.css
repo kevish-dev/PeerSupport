@@ -1,0 +1,34 @@
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 1rem;
+  margin-bottom: .5rem;
+}
+.filters > :first-child { flex: 1 1 20rem; min-width: 0; }
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(1rem, 1.5vw, 1.5rem);
+}
+.resourceCard { overflow: hidden; min-width: 0; }
+.resourceCard:hover, .resourceCard:focus-within { border-color: var(--accent); }
+.resourceCard img { width: 100%; aspect-ratio: 5 / 2; object-fit: cover; }
+.copy { padding: clamp(.85rem, 1.2vw, 1.25rem); }
+.copy h3 { font-size: clamp(1.05rem, 1.35vw, 1.25rem); line-height: 1.3; }
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .3rem .8rem;
+  align-items: center;
+  font-size: .78rem;
+  color: var(--muted);
+  margin-bottom: .55rem;
+}
+.meta strong { color: var(--accent); }
+@media (max-width: 63.99rem) {
+  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 39.99rem) {
+  .grid { grid-template-columns: minmax(0, 1fr); }
+}

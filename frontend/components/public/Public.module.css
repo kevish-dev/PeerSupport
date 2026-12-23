@@ -64,9 +64,6 @@
 .editorial > section + section { border-top: 1px solid var(--rule); padding-top: 1.1rem; }
 .related { padding: clamp(1rem, 2.5vw, 1.5rem); border: 1px solid var(--rule); border-radius: var(--panel-radius); background: var(--tint); }
 .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: 1rem; }
-.resourceCard { display: flex; min-width: 0; height: 100%; flex-direction: column; overflow: hidden; }
-.resourceCard img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
-.resourceCard:hover { border-color: var(--accent); }
 .toolForm input:not([type="checkbox"]), .searchInput {
   min-width: 0;
   min-height: 2.75rem;

@@ -24,9 +24,9 @@ export default async function ResourcesPage() {
   const publishedCollections = Object.values(editorialCollections)
     .filter((_collection, index) => collectionData[index]?.posts?.length > 0);
   return (
-    <PublicShell wide title="CAT and MBA Preparation Resources"
-      description="Study guidance, interview practice and admissions resources for MBA applicants.">
-      <section data-replay-public-copy="" aria-labelledby="featured-guides" className="mb-10">
+    <PublicShell wide>
+      <ResourceDirectory initialPosts={posts?.posts} initialTags={tags?.tags} />
+      <section data-replay-public-copy="" aria-labelledby="featured-guides" className="mt-10">
         <h2 id="featured-guides" className="text-xl font-bold text-[var(--ink)]">Preparation guides</h2>
         <ul className={`${styles.cards} mt-4`}>
           {[...Object.values(editorialGuides), ...publishedCollections].map(({ path, title, description }) => (
@@ -39,7 +39,6 @@ export default async function ResourcesPage() {
           ))}
         </ul>
       </section>
-      <ResourceDirectory initialPosts={posts?.posts} initialTags={tags?.tags} />
       <section aria-labelledby="mba-transition-guide" data-replay-public-copy=""
         className={`${workspace.panel} ${workspace.panelPadding} mt-10 flex flex-wrap items-center justify-between gap-4`}>
         <div>

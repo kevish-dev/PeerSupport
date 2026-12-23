@@ -127,10 +127,10 @@ export default function AfterCat() {
 <h2 id="peer">The next part of the journey should not be navigated alone</h2>
 <p>The MBA admission process is deeply personal, yet often navigated in isolation. Candidates search for interview questions, compare cutoffs, watch mock interviews and ask strangers whether a college is worth joining. Some information is useful. Some is incomplete, outdated or detached from the circumstances of the person asking.</p>
 <p>What is often missing is context: a senior who can explain how an interview felt; a student who can describe the difference between a placement headline and the actual experience; or a mentor who can help make sense of an unusual academic or professional profile.</p>
-<p>That is the idea behind PeerSupport. Not a promise that admission can be guaranteed, and not a formula that every candidate must follow. It is a place to learn from people who have navigated parts of the MBA journey before you—and to make better-informed decisions with their experience in view.</p>
+<p>That is the idea behind Peer Support. Not a promise that admission can be guaranteed, and not a formula that every candidate must follow. It is a place to learn from people who have navigated parts of the MBA journey before you—and to make better-informed decisions with their experience in view.</p>
 <p>CAT may have tested speed, accuracy and composure. The months that follow will ask for something broader: self-awareness, preparation, judgement and the ability to choose well.</p>
 <p>You have finished one examination. You have not finished becoming the candidate—and the professional—you want to be.</p>
-<div className="note"><div className="eyebrow">Continue the journey with PeerSupport</div><p>Explore MBA guidance, interview preparation, B-school perspectives and first-hand experiences from students and alumni at <a href="https://peersupport.space" target="_blank" rel="noopener">peersupport.space</a>.</p></div>
+<div className="note"><div className="eyebrow">Continue the journey with Peer Support</div><p>Explore MBA guidance, interview preparation, B-school perspectives and first-hand experiences from students and alumni at <a href="https://peersupport.space" target="_blank" rel="noopener">peersupport.space</a>.</p></div>
 
 <h2 id="sources">Sources and further reading</h2>
 <ol className="sources">
@@ -139,7 +139,7 @@ export default function AfterCat() {
  <li><a href="https://www.iima.ac.in/academics/mba/admissions" target="_blank" rel="noopener">IIM Ahmedabad admissions</a> — consult the current programme admission policy.</li>
  <li><a href="https://www.iimcal.ac.in/" target="_blank" rel="noopener">IIM Calcutta</a> — consult current admission notices and policies.</li>
 </ol>
-<p className="sources"><strong>Editorial note:</strong> Admission criteria, dates and assessment formats can change. This blog is an orientation guide, not an admission prediction or a substitute for institute-specific instructions. Verify time-sensitive details on official websites.</p>
-<div className="endnote">PeerSupport is an MBA guidance platform built around informed decisions, practical preparation and the experience of people who have navigated the journey. This blog is part of The MBA Journal.</div>
+<p className="sources"><strong>Editorial note:</strong> Admission criteria, dates and assessment formats can change. This article is an orientation guide, not an admission prediction or a substitute for institute-specific instructions. Verify time-sensitive details on official websites.</p>
+<div className="endnote">Peer Support is an MBA guidance platform built around informed decisions, practical preparation and the experience of people who have navigated the journey. This article is part of The MBA Journal.</div>
   </>);
 }

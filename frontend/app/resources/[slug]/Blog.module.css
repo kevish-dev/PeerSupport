@@ -120,3 +120,28 @@
     visibility: hidden;
   }
 }
+
+.story :is(:global(.factor-grid), :global(.policy-cards)) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: .8rem;
+  margin-top: 1.4rem;
+}
+.story :is(:global(.factor), :global(.policy)) {
+  background: var(--paper);
+  padding: 1.1rem;
+  border-radius: var(--inset-radius);
+}
+.story :global(.factor) { display: flex; gap: .85rem; }
+.story :global(.ico) svg { width: 24px; min-width: 0; color: var(--accent); }
+.story :global(.factor) small { display: block; font-size: .92rem; }
+.story :global(.brand) { color: var(--accent); font-weight: 700; margin-bottom: .6rem; }
+.story :global(.policy) h3 { font-size: 1.17rem; }
+.story :global(.callout) {
+  background: var(--ink);
+  color: var(--paper);
+  padding: 1.4rem;
+  font: 1rem/1.6 system-ui, sans-serif;
+}
+.story :global(.callout) strong { display: block; margin-bottom: .5rem; font-size: 1.18rem; }
+.story :global(.cta) { display: inline-block; margin: .75rem 1rem 0 0; font-weight: 600; }

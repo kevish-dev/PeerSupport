@@ -9,7 +9,7 @@ import { contentApi, resolveUploadUrl } from "../../lib/api";
 import { formatDate } from "../../components/ui/kit";
 import { OnboardingField as Field } from "../../components/onboarding/OnboardingFlow";
 import workspace from "../../components/shared/Workspace.module.css";
-import styles from "../../components/public/Public.module.css";
+import styles from "./Directory.module.css";
 
 export default function ResourceDirectory({ initialPosts, initialTags }) {
   const [remote, setPosts] = useState(initialPosts || []);
@@ -91,11 +91,11 @@ export default function ResourceDirectory({ initialPosts, initialTags }) {
   return (
     <section className={workspace.stack} aria-labelledby="resource-library">
       <div className="flex items-center justify-between gap-3">
-        <h2 className={workspace.sectionTitle} id="resource-library">Blogs</h2>
+        <h1 className={workspace.title} id="resource-library">Blogs</h1>
         <button type="button" className={savedOnly ? workspace.primary : workspace.secondary}
           aria-pressed={savedOnly} onClick={() => setSavedOnly(!savedOnly)}>Saved blogs</button>
       </div>
-      <div className={`${workspace.panel} ${workspace.panelPadding} ${workspace.stack}`}>
+      <div className={styles.filters}>
         <Field label="Search blogs" type="search" value={search} onChange={(event) => setSearch(event.target.value)}
           placeholder="Search by topic, school, or interview question" />
         {tags.length > 0 && (
@@ -113,23 +113,22 @@ export default function ResourceDirectory({ initialPosts, initialTags }) {
           ? "Use Save on a blog to keep it in this browser."
           : loadError ? "No matching local blogs. Other blogs couldn’t load." : "No blogs match those filters."}</p>
       ) : (
-        <ul className={styles.cards}>
+        <ul className={styles.grid}>
           {posts.map((post) => (
             <li key={post.id} className={`${workspace.panel} ${styles.resourceCard}`}>
               <Link href={resourcePath(post.slug)} className="group flex h-full flex-col">
                 {(post.artwork || post.coverImageUrl) && <img src={post.artwork || resolveUploadUrl(post.coverImageUrl)} loading="lazy" decoding="async" alt="" />}
-                <div className={`${workspace.panelPadding} flex flex-1 flex-col gap-2`}>
-                  {post.tags?.[0] && <div><span className={workspace.badge}>{post.tags[0]}</span></div>}
-                  <h3 className="flex items-start justify-between gap-2 font-bold">
-                    <span>{post.title}</span><ArrowUpRight size={16} aria-hidden="true" className="shrink-0 text-[var(--accent)]" />
-                  </h3>
-                  {post.excerpt && <p className={`text-sm ${workspace.muted}`}>{post.excerpt}</p>}
-                  <div className={`mt-auto flex flex-wrap items-center gap-2 pt-1 text-xs ${workspace.muted}`}>
-                    {Number(post.readingMinutes) > 0 && <span className="inline-flex items-center gap-1">
+                <div className={styles.copy}>
+                  <div className={styles.meta}>
+                    {post.tags?.[0] && <strong>{post.tags[0]}</strong>}
+                    {!!post.readingMinutes && <span className="inline-flex items-center gap-1">
                       <Clock size={13} aria-hidden="true" /> {post.readingMinutes} min read
                     </span>}
                     {post.publishedAt && <time dateTime={post.publishedAt}>{formatDate(post.publishedAt)}</time>}
                   </div>
+                  <h3 className="flex items-start justify-between gap-2 font-bold">
+                    <span>{post.title}</span><ArrowUpRight size={18} aria-hidden="true" className="shrink-0 text-[var(--accent)]" />
+                  </h3>
                 </div>
               </Link>
             </li>
