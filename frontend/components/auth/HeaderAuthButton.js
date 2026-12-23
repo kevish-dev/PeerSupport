@@ -12,7 +12,7 @@ export default function HeaderAuthButton({ className, checkSession = true, onCli
     if (checkSession && !hasCheckedSession) fetchCurrentUser();
   }, [checkSession, hasCheckedSession, fetchCurrentUser]);
 
-  if (!user) return <Link href="/auth?mode=login" className={className} onClick={onClick}>Sign in</Link>;
+  if (!user) return <Link href="/auth?mode=login" className={className} onClick={onClick}>Sign In</Link>;
 
   const accountPath = isStaff(user.role)
     ? staffHome(user.role)

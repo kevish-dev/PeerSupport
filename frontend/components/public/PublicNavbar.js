@@ -10,10 +10,10 @@ import brand from "../../app/landingTheme.module.css";
 import styles from "./PublicNavbar.module.css";
 
 const navigation = [
-  { label: "Find a mentor", href: "/find-mentors", relatedPath: "/mentors" },
-  { label: "Mock interviews", href: "/mba-mock-interviews" },
-  { label: "Resources", href: "/resources", relatedPath: "/student-stories" },
-  { label: "Help", href: "/faq" },
+  { label: "Find Your Mentor", href: "/find-mentors", relatedPath: "/mentors" },
+  { label: "Our Services", href: "/about" },
+  { label: "Preparation Hub", href: "/resources", relatedPath: "/student-stories" },
+  { label: "Notice Board", href: "/notice-board" },
 ];
 
 export default function PublicNavbar() {

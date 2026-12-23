@@ -15,6 +15,7 @@ export const PUBLIC_ROUTES = [
   "/mba-mock-interviews",
   "/find-mentors",
   "/resources",
+  "/notice-board",
   ...Object.values(editorialGuides).map(({ path }) => path),
   "/faq",
   "/privacy-policy",

@@ -75,10 +75,8 @@ export default function OnboardingFlow({
               return (
                 <li key={label}>
                   <button type="button" disabled={!visited || busy} aria-current={number === step ? "step" : undefined}
-                    data-completed={visited || undefined} onClick={() => onBack(number)}>
-                    <span className={styles.stepIcon} aria-hidden="true">
-                      {visited ? <Check size={15} /> : number}
-                    </span>
+                    onClick={() => onBack(number)}>
+                    <span className={styles.stepIcon} aria-hidden="true">{number}</span>
                     <span className={styles.stepLabel}>{label}</span>
                   </button>
                 </li>

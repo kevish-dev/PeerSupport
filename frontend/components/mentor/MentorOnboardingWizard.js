@@ -141,6 +141,21 @@ const compressImage = async (file, maxWidth = 800, maxHeight = 800, quality = 0.
   });
 };
 
+const firstGraduationYear = 1950;
+const lastGraduationYear = () => new Date().getFullYear() + 10;
+
+function GraduationYear(props) {
+  const lastYear = lastGraduationYear();
+  return (
+    <Field label="Graduation year" as="select" required {...props}>
+      <option value="">Select year</option>
+      {Array.from({ length: lastYear - firstGraduationYear + 1 }, (_, index) => (
+        <option key={lastYear - index} value={lastYear - index}>{lastYear - index}</option>
+      ))}
+    </Field>
+  );
+}
+
 export default function MentorOnboardingWizard({
   existingProfile,
   onComplete,
@@ -295,9 +310,9 @@ export default function MentorOnboardingWizard({
     if (step === 2) {
       const education = [formData.mbaCollege, formData.ugCollege, formData.ugDegree];
       if (education.some((value) => value.trim().length < 2)) return "Complete your MBA and undergraduate education details.";
-      const lastYear = new Date().getFullYear() + 10;
+      const lastYear = lastGraduationYear();
       const years = [Number(formData.mbaYear), Number(formData.ugYear)];
-      if (years.some((year) => !Number.isInteger(year) || year < 1950 || year > lastYear)) {
+      if (years.some((year) => !Number.isInteger(year) || year < firstGraduationYear || year > lastYear)) {
         return "Enter valid graduation years for both qualifications.";
       }
     }
@@ -456,13 +471,12 @@ export default function MentorOnboardingWizard({
     }
   }
 
-  const maxGraduationYear = new Date().getFullYear() + 10;
   const photo = photoPreviewUrl || resolveUploadUrl(formData.profilePhotoUrl);
   const field = (name) => ({ name, value: formData[name], onChange: handleChange });
 
   return (
     <OnboardingFlow
-      title="Set up your mentor profile"
+      title={<>Set up your <span>mentor profile</span></>}
       description="Show aspirants what you can help with and share the experience behind your advice."
       steps={STEPS}
       step={currentStep}
@@ -509,17 +523,17 @@ export default function MentorOnboardingWizard({
             <datalist id="onboarding-mba-colleges">
               {MBA_COLLEGES.map((college) => <option key={college} value={college} />)}
             </datalist>
-            <div className={`${styles.fields} ${styles.columns}`}>
+            <div className={`${styles.fields} ${styles.yearColumns}`}>
               <Field label="Specialization (optional)" maxLength={120} {...field("mbaSpecialization")} />
-              <Field label="Graduation year" type="number" min={1950} max={maxGraduationYear} required {...field("mbaYear")} />
+              <GraduationYear {...field("mbaYear")} />
             </div>
           </Group>
 
           <Group title="Undergraduate studies">
             <Field label="College or university" minLength={2} maxLength={120} required {...field("ugCollege")} />
-            <div className={`${styles.fields} ${styles.columns}`}>
+            <div className={`${styles.fields} ${styles.yearColumns}`}>
               <Field label="Degree" placeholder="E.g. B.Tech" minLength={2} maxLength={120} required {...field("ugDegree")} />
-              <Field label="Graduation year" type="number" min={1950} max={maxGraduationYear} required {...field("ugYear")} />
+              <GraduationYear {...field("ugYear")} />
             </div>
             <Field label="Specialization (optional)" maxLength={120} {...field("ugSpecialization")} />
           </Group>
