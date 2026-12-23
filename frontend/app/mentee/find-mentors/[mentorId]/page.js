@@ -182,7 +182,7 @@ export default function MentorProfilePage() {
             {/* Book Session CTA */}
             <button
               onClick={scrollToBook}
-              className="w-full sm:w-auto shrink-0 flex items-center justify-center gap-2 bg-[var(--ink)] px-4 sm:px-5 py-2.5 text-xs sm:text-sm font-bold text-white motion-safe:transition-colors hover:bg-[var(--accent)] cursor-pointer"
+              className="w-full sm:w-auto shrink-0 flex items-center justify-center gap-2 rounded-lg bg-[var(--ink)] px-4 sm:px-5 py-2.5 text-xs sm:text-sm font-bold text-white motion-safe:transition-colors hover:bg-[var(--accent)] cursor-pointer"
             >
               <CalendarCheck className="h-4 w-4" /> Book Session
             </button>
@@ -210,7 +210,7 @@ export default function MentorProfilePage() {
               <h3 className="mb-2.5 text-xs font-bold uppercase tracking-wider text-[var(--muted)]">Areas of Expertise</h3>
               <div className="flex flex-wrap gap-1.5 sm:gap-2">
                 {mentor.expertiseTags.map((tag) => (
-                  <span key={tag} className="bg-[var(--ink)] px-2.5 py-1 text-[11px] sm:text-xs font-bold text-white truncate max-w-full">
+                  <span key={tag} className="rounded-lg bg-[var(--ink)] px-2.5 py-1 text-[11px] sm:text-xs font-bold text-white truncate max-w-full">
                     {tag}
                   </span>
                 ))}

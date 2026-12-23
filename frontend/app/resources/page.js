@@ -40,6 +40,16 @@ export default async function ResourcesPage() {
         </ul>
       </section>
       <ResourceDirectory initialPosts={posts?.posts} initialTags={tags?.tags} />
+      <section aria-labelledby="mba-transition-guide" data-replay-public-copy=""
+        className={`${workspace.panel} ${workspace.panelPadding} mt-10 flex flex-wrap items-center justify-between gap-4`}>
+        <div>
+          <h2 id="mba-transition-guide" className={workspace.sectionTitle}>MBA Transition Guide</h2>
+          <p className={`${workspace.muted} mt-2 max-w-xl`}>
+            Get a personalised plan for what comes after your entrance exams, from building a shortlist to your first month at B-school.
+          </p>
+        </div>
+        <Link href="/resources/mba-transition-guide" className={workspace.primary}>Create your guide</Link>
+      </section>
     </PublicShell>
   );
 }

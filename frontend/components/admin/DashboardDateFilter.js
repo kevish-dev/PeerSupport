@@ -56,7 +56,7 @@ export default function DashboardDateFilter({ range, onChange, compact = false, 
 
   return (
     <div ref={root} className="relative flex flex-wrap items-center gap-2">
-      {!compact && <div role="group" aria-label="Quick date ranges" className="flex flex-wrap items-center rounded-lg border border-zinc-200 bg-white p-0.5 dark:border-zinc-800 dark:bg-zinc-900">
+      {!compact && <div role="group" aria-label="Quick date ranges" className="flex flex-wrap items-center rounded-xl border border-zinc-200 bg-white p-1 dark:border-zinc-800 dark:bg-zinc-900">
         {quickRanges.map(({ label, days }) => {
           const preset = days === null ? null : rollingRange(days);
           const active = range && preset
@@ -68,7 +68,7 @@ export default function DashboardDateFilter({ range, onChange, compact = false, 
               type="button"
               aria-pressed={active}
               onClick={() => { onChange(preset); setOpen(false); }}
-              className={`${buttonClass} ${active ? "bg-zinc-100 font-semibold text-zinc-950 dark:bg-zinc-800 dark:text-white" : "text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white"}`}
+              className={`${buttonClass} ${active ? "bg-[var(--admin-accent)] font-semibold text-white" : "text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white"}`}
             >
               {label}
             </button>

@@ -1,6 +1,6 @@
 .palette, .shell {
-  --surface: #fffdfa;
-  --tint: color-mix(in srgb, var(--accent) 9%, var(--paper));
+  --surface: #fdfafa;
+  --tint: #f6f2f1;
   --gold-tint: color-mix(in srgb, var(--soft) 19%, var(--paper));
   --muted: color-mix(in srgb, var(--ink) 75%, var(--paper));
 }
@@ -59,6 +59,7 @@
 .header p { max-width: 62ch; margin: 0.5rem 0 0; line-height: 1.55; }
 
 .panel {
+  border-radius: var(--panel-radius);
   min-width: 0;
   border: 1px solid var(--rule);
   background: var(--surface);
@@ -70,6 +71,7 @@
 .stack { display: grid; align-content: start; gap: 1rem; min-width: 0; }
 .actions { display: flex; flex-wrap: wrap; gap: 0.55rem; }
 .primary, .secondary, .switcher button {
+  border-radius: var(--control-radius);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -98,17 +100,18 @@
   margin-bottom: 1.2rem;
   padding: 0.85rem 1rem;
   border: 1px solid var(--rule);
-  border-inline-start: 3px solid var(--soft);
-  background: var(--gold-tint);
+  border-radius: var(--inset-radius);
+  background: var(--tint);
   overflow-wrap: anywhere;
 }
 .notice p { margin: 0.3rem 0 0; white-space: pre-wrap; }
-.notice[data-tone="error"] { border-inline-start-color: #92354f; }
+.notice[data-tone="error"] { border-color: #e8c3ce; background: #f9e7eb; color: #792138; }
 
 .profileGrid { display: grid; align-items: start; gap: 1rem; }
-.identity { border-top: 3px solid var(--accent); background: var(--tint); }
+.identity { background: var(--tint); }
 .identity > h2 { margin: 0; line-height: 1.15; font-size: 1.4rem; font-weight: 800; }
 .portrait {
+  border-radius: var(--inset-radius);
   display: grid;
   place-items: center;
   width: min(100%, 8rem);
@@ -138,14 +141,23 @@
 .profileGroup h3 { font-weight: 750; }
 .bio { margin: 0; white-space: pre-wrap; }
 .tags { display: flex; flex-wrap: wrap; gap: 0.45rem; }
-.tag { border: 1px solid var(--rule); padding: 0.3rem 0.55rem; overflow-wrap: anywhere; }
+.tag { border-radius: var(--control-radius); border: 1px solid var(--rule); padding: 0.3rem 0.55rem; overflow-wrap: anywhere; }
 .tags button { min-height: 2.75rem; }
 .tags button[aria-pressed="true"] { border-color: var(--accent); background: var(--tint); }
 
 .calendarNav { display: flex; align-items: center; justify-content: space-between; gap: 0.45rem; padding: clamp(0.7rem, 2.4vw, 1.45rem); }
 .calendarNav > div { min-width: 0; }
 .calendarNav h3 { overflow-wrap: anywhere; }
-.calendarCell { min-width: 0; min-height: clamp(2.8rem, 7vw, 5.5rem); }
+.calendarCell { border-radius: 0; min-width: 0; min-height: clamp(2.8rem, 7vw, 5.5rem); }
+/* Keep grid seams straight and round only the selection inside the cell. */
+.calendarCell[aria-pressed="true"]::after, .calendarDropTarget::after {
+  content: "";
+  position: absolute;
+  inset: 1px;
+  pointer-events: none;
+  border: 2px solid var(--accent);
+  border-radius: var(--control-radius);
+}
 .calendarCount { display: none; }
 .calendarCell:focus-visible { position: relative; z-index: 1; }
 .shell :is(a, button, input, select, textarea, summary):focus-visible {
@@ -174,7 +186,7 @@
   display: flex;
   flex-direction: column;
   overflow: auto;
-  border-top: 3px solid var(--accent);
+  border-radius: var(--panel-radius);
 }
 .dialogHeader {
   display: flex;
@@ -229,7 +241,6 @@
   display: grid;
   align-content: start;
   gap: 0.55rem;
-  border-top: 2px solid var(--soft);
   overflow-wrap: anywhere;
 }
 .metric > svg { color: var(--accent); }
@@ -257,12 +268,15 @@
   align-items: center;
   gap: 0.7rem;
   padding: 0.65rem;
-  border-inline-start: 2px solid transparent;
+  border-radius: var(--control-radius);
   text-align: start;
   overflow-wrap: anywhere;
 }
-.menteesList button:hover, .menteesList button[aria-pressed="true"] { background: var(--tint); border-inline-start-color: var(--accent); }
+.menteesList button:hover { background: var(--tint); }
+.menteesList button[aria-pressed="true"] { background: var(--plum-tint); color: var(--plum); }
 .menteeAvatar {
+  border-radius: var(--control-radius);
+  overflow: hidden;
   display: grid;
   place-items: center;
   flex: 0 0 2.5rem;
@@ -286,11 +300,13 @@
 }
 .sessionsCalendar { grid-area: calendar; min-width: 0; }
 .sessionsDay { grid-area: daily; }
+.sessionsDay, .sessionsUpcoming { overflow: clip; }
 .sessionsUpcoming { grid-area: upcoming; }
 @media (min-width: 71rem) {
   .sessionsGrid { grid-template-columns: minmax(0, 1fr) minmax(15rem, 0.54fr); grid-template-areas: "calendar upcoming" "daily upcoming"; }
 }
 .badge {
+  border-radius: var(--control-radius);
   display: inline-flex;
   max-width: 100%;
   border: 1px solid var(--rule);
@@ -342,6 +358,10 @@
 
 .bookingProgress {
   display: grid;
+  gap: 0.75rem;
+}
+.bookingProgress ol {
+  display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.35rem;
   margin: 0;
@@ -353,9 +373,9 @@
   justify-items: start;
   gap: 0.4rem;
   min-width: 0;
-  padding: 0.6rem;
-  border: 1px solid var(--rule);
-  background: var(--surface);
+  padding: clamp(0.35rem, 1vw, 0.6rem);
+  border-radius: var(--control-radius);
+  overflow-wrap: anywhere;
   color: var(--muted);
   font-size: 0.78rem;
   font-weight: 700;
@@ -365,7 +385,13 @@
   width: 1.5rem;
   height: 1.5rem;
   place-items: center;
-  border: 1px solid var(--rule);
+  background: #f0eaea;
+  border-radius: var(--control-radius);
 }
-.bookingProgress li[aria-current="step"] { border-color: var(--ink); background: var(--ink); color: var(--paper); }
-.bookingProgress li[data-completed] { background: var(--tint); color: var(--ink); }
+.bookingProgress li[aria-current="step"] { background: var(--plum); color: white; }
+.bookingProgress li[aria-current="step"] > span { background: #ffffff12; }
+
+@media (min-width: 40rem) {
+  .bookingProgress li { grid-template-columns: auto 1fr; align-items: center; gap: 0.65rem; }
+  .bookingProgress li > span { width: 2rem; height: 2rem; }
+}

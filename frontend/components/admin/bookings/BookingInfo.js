@@ -101,8 +101,8 @@ export function RefundHistory({ payment, icon }) {
         ))}
       </dl>
       {payment.paidMinor > 0 && (
-        <div className="h-1.5 overflow-hidden rounded-full bg-indigo-100 dark:bg-indigo-950" aria-hidden="true">
-          <div className="h-full rounded-full bg-indigo-600 transition-[width] duration-300 motion-reduce:transition-none dark:bg-indigo-400" style={{ width: `${usedPercent}%` }} />
+        <div className="h-1.5 overflow-hidden rounded-full bg-[var(--progress-track)] dark:bg-zinc-700" aria-hidden="true">
+          <div className="h-full rounded-full bg-[var(--plum)] transition-[width] duration-300 motion-reduce:transition-none dark:bg-purple-300" style={{ width: `${usedPercent}%` }} />
         </div>
       )}
       {pendingMinor > 0 && <p className="text-sm font-medium text-amber-800 dark:text-amber-300">{money(pendingMinor)} in progress</p>}

@@ -8,9 +8,9 @@
   background: var(--paper);
   overflow-wrap: anywhere;
 }
-.roomCard { width: min(100%, 44rem); border-top: 3px solid var(--accent); }
+.roomCard { width: min(100%, 44rem); border-radius: var(--panel-radius); }
 .participants { display: grid; gap: 0.65rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); }
-.participant { display: flex; min-width: 0; align-items: center; gap: 0.65rem; padding: 0.7rem; background: var(--tint); border: 1px solid var(--rule); }
+.participant { border-radius: var(--inset-radius); display: flex; min-width: 0; align-items: center; gap: 0.65rem; padding: 0.7rem; background: var(--tint); border: 1px solid var(--rule); }
 .participant span { display: block; }
 .call {
   display: grid;
@@ -31,9 +31,10 @@
 }
 .tiles { display: grid; min-height: 100%; grid-template-rows: repeat(2, minmax(8rem, 1fr)); gap: 0.55rem; }
 .tiles[data-solo] { grid-template-rows: minmax(10rem, 1fr); }
-.video { position: relative; display: grid; min-width: 0; width: 100%; height: 100%; overflow: hidden; background: #23152a; color: var(--paper); border: 1px solid var(--ink); }
+.video { border-radius: var(--panel-radius); position: relative; display: grid; min-width: 0; width: 100%; height: 100%; overflow: hidden; background: #23152a; color: var(--paper); border: 1px solid var(--ink); }
 .videoSurface { position: absolute; inset: 0; }
 .videoLabel {
+  border-radius: var(--control-radius);
   position: absolute;
   inset: auto auto 0.5rem 0.5rem;
   display: flex;
@@ -46,7 +47,7 @@
   font-size: 0.8rem;
   font-weight: 700;
 }
-.videoLabel img { flex-shrink: 0; width: 1.45rem; height: 1.45rem; object-fit: cover; }
+.videoLabel img { border-radius: var(--control-radius); flex-shrink: 0; width: 1.45rem; height: 1.45rem; object-fit: cover; }
 .videoLabel svg { flex-shrink: 0; }
 .waiting, .connection { position: absolute; z-index: 5; left: 50%; transform: translateX(-50%); max-width: calc(100% - 1.5rem); }
 .waiting { top: 1rem; }

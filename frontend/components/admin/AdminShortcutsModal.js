@@ -54,7 +54,7 @@ export default function AdminShortcutsModal({ isOpen, onClose }) {
       onClick={onClose}
     >
       <div
-        className="w-full max-w-2xl rounded-3xl admin-bg-card admin-border-base border shadow-2xl p-6 sm:p-8 overflow-hidden relative admin-text-base"
+        className="w-full max-w-2xl rounded-2xl admin-bg-card admin-border-base border shadow-lg p-6 sm:p-8 overflow-hidden relative admin-text-base"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}

@@ -24,9 +24,9 @@
   inline-size: min(100%, 35rem);
   min-inline-size: 0;
   border: 1px solid var(--rule);
-  border-top: 3px solid var(--accent);
+  border-radius: var(--panel-radius);
   background: var(--paper);
-  box-shadow: 0 1.1rem 2.5rem color-mix(in srgb, var(--ink) 10%, transparent);
+  box-shadow: 0 3px 6px #381b3908;
 }
 
 .formHeading {
@@ -59,14 +59,15 @@
   gap: 0.35rem;
   min-height: 2.75rem;
   padding: 0.25rem 0.55rem;
-  border: 1px solid var(--soft);
+  border: 1px solid var(--field-border);
+  border-radius: var(--control-radius);
   color: var(--ink);
   font-size: 0.8rem;
   font-weight: 700;
   cursor: pointer;
 }
 
-.modeSwitch:hover:not(:disabled) { background: color-mix(in srgb, var(--soft) 32%, var(--paper)); }
+.modeSwitch:hover:not(:disabled) { background: #f0eaea; }
 
 .modeSwitch:disabled { opacity: 0.75; cursor: wait; }
 
@@ -111,7 +112,8 @@
   min-inline-size: 0;
   min-height: 2.75rem;
   padding: 0.45rem 0.65rem;
-  border: 1px solid var(--accent);
+  border: 1px solid var(--field-border);
+  border-radius: var(--control-radius);
   font-size: 0.9rem;
   cursor: pointer;
 }
@@ -131,13 +133,13 @@
 .roleOption:has(:checked) {
   border-color: var(--ink);
   background: color-mix(in srgb, var(--accent) 12%, var(--paper));
-  box-shadow: inset 0 -2px var(--ink);
 }
 
 .roleOption:hover { border-color: var(--ink); }
 
 .google,
 .submit {
+  border-radius: var(--control-radius);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -150,7 +152,7 @@
 }
 
 .google { background: var(--paper); }
-.google:hover { background: color-mix(in srgb, var(--soft) 20%, var(--paper)); }
+.google:hover { background: #f0eaea; }
 
 .divider {
   display: flex;
@@ -184,14 +186,14 @@
   align-items: center;
   min-inline-size: 0;
   min-height: 2.75rem;
-  border: 1px solid var(--accent);
+  border: 1px solid var(--field-border);
+  border-radius: var(--control-radius);
   background: color-mix(in srgb, var(--paper) 66%, white);
 }
 
 .inputRow:focus-within {
   border-color: var(--ink);
   outline: 1px solid var(--ink);
-  box-shadow: inset 3px 0 var(--soft);
 }
 
 .fieldIcon {
@@ -207,7 +209,7 @@
   min-inline-size: 0;
   padding: 0.55rem 0.78rem;
   border: 0;
-  border-radius: 0;
+  border-radius: inherit;
   outline: none;
   background: transparent;
   color: var(--ink);
@@ -323,6 +325,7 @@
   }
 
   .portraitGroup img {
+    border-radius: var(--inset-radius);
     display: block;
     width: 100%;
     height: var(--portrait-height, 54svh);
@@ -361,7 +364,8 @@
     position: absolute;
     inset: auto 0 0;
     height: 2px;
-    background: var(--soft);
+    background: var(--paper);
+    border-radius: var(--control-radius);
     animation: submit-progress 1.15s ease-in-out infinite alternate;
     transform-origin: left;
     content: "";

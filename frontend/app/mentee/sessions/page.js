@@ -123,7 +123,7 @@ function FeedbackModal({ session, onClose, onRefresh }) {
                   </div>
                 )}
                 {fb.recommendations && (
-                  <div className="border border-[var(--rule)] border-s-[3px] border-s-[var(--accent)] bg-[var(--tint)] p-4">
+                  <div className="border border-[var(--rule)] bg-[var(--tint)] p-4">
                     <p className="text-xs font-bold text-[var(--accent)] mb-1">Recommendations</p>
                     <p className="text-sm text-[var(--ink)] leading-relaxed whitespace-pre-wrap">{fb.recommendations}</p>
                   </div>
@@ -189,7 +189,7 @@ function SessionCard({ session, isUpcoming, onFeedbackClick, onSessionUpdated })
   };
 
   return (
-    <div className="border border-[var(--rule)] bg-[var(--surface)] overflow-hidden motion-safe:transition-colors">
+    <div className="rounded-2xl border border-[var(--rule)] bg-[var(--surface)] overflow-hidden motion-safe:transition-colors">
       {/* Main row */}
       <div className={`${styles.panelPadding} flex flex-wrap items-center justify-between gap-3`}>
         <div className="flex min-w-0 flex-1 basis-52 items-center gap-3">

@@ -13,12 +13,13 @@ export default function AdminFloatingNav() {
   const active = items.findIndex(({ href }) => pathname === href || pathname.startsWith(`${href}/`));
 
   return (
-    <div className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-50 flex max-w-[calc(100vw-1.5rem)] -translate-x-1/2 items-center gap-2 rounded-2xl border-x border-t border-zinc-200 bg-white/95 p-1.5 shadow-lg shadow-zinc-950/10 backdrop-blur dark:border-zinc-800 dark:bg-zinc-950/95">
+    <div className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-50 flex max-w-[calc(100vw-1.5rem)] -translate-x-1/2 items-center gap-2 rounded-2xl border border-zinc-200 bg-white/95 p-1.5 shadow-md shadow-zinc-950/5 backdrop-blur dark:border-zinc-800 dark:bg-zinc-950/95">
       <GooeyNav
         aria-label="Staff navigation"
         size="sm"
         color="monochrome"
-        activeColor="#4f46e5"
+        activeColor="var(--admin-accent)"
+        radius={8}
         activeLabelColor="#ffffff"
         separation={8}
         value={active}

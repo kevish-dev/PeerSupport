@@ -13,12 +13,12 @@ const FOOTER_LINKS = [
   { href: "/about", label: "About" },
 ];
 
-export default function PublicShell({ children, title, description, wide = false }) {
+export default function PublicShell({ children, title, description, wide = false, immersive = false }) {
   const measure = wide ? workspace.page : `${workspace.page} ${styles.narrow}`;
 
   return (
     <div className={`${brand.theme} ${workspace.palette} ${styles.shell}`}>
-      <PublicNavbar />
+      {immersive ? <div className="absolute inset-x-0 top-0 z-40"><PublicNavbar /></div> : <PublicNavbar />}
       <main>
         {(title || description) && (
           <header data-replay-public-copy="" className={styles.intro}>
@@ -28,7 +28,7 @@ export default function PublicShell({ children, title, description, wide = false
             </div>
           </header>
         )}
-        <div className={measure}>{children}</div>
+        {immersive ? children : <div className={measure}>{children}</div>}
       </main>
 
       <footer data-replay-public-copy="" className={styles.footer}>

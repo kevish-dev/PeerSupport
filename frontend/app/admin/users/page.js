@@ -352,7 +352,7 @@ function AccountPanel({ account, ownAccount, canManage, onClose, onChanged, onRe
         onCloseAutoFocus={(event) => { event.preventDefault(); onRestoreFocus(); }}
         onEscapeKeyDown={preventDismissWhileSaving}
         onInteractOutside={preventDismissWhileSaving}
-        className={`fixed inset-x-0 bottom-0 z-[61] flex max-h-[calc(100dvh-0.75rem)] min-h-0 flex-col overflow-hidden rounded-t-2xl border bg-white text-zinc-950 shadow-2xl outline-none dark:bg-zinc-900 dark:text-zinc-100 sm:inset-y-0 sm:left-auto sm:right-0 sm:max-h-none sm:w-full sm:max-w-lg sm:rounded-none ${divider}`}
+        className={`fixed inset-x-0 bottom-0 z-[61] flex max-h-[calc(100dvh-0.75rem)] min-h-0 flex-col overflow-hidden rounded-t-2xl border bg-white text-zinc-950 shadow-lg outline-none dark:bg-zinc-900 dark:text-zinc-100 sm:inset-y-0 sm:left-auto sm:right-0 sm:max-h-none sm:w-full sm:max-w-lg sm:rounded-r-none sm:rounded-l-2xl ${divider}`}
       >
         <header className={`flex shrink-0 items-start gap-3 border-b px-4 py-4 sm:px-6 ${divider}`}>
           {account && <UserAvatar account={account} className="size-11" />}

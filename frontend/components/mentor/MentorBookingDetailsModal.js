@@ -72,7 +72,7 @@ export default function MentorBookingDetailsModal({ session, mentee, onClose, on
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="relative flex max-h-[calc(100dvh-2rem)] w-full max-w-lg flex-col overflow-hidden bg-[var(--surface)] border border-[var(--rule)]"
+        className="relative flex max-h-[calc(100dvh-2rem)] w-full max-w-lg flex-col overflow-hidden rounded-2xl bg-[var(--surface)] border border-[var(--rule)]"
       >
         {/* Header */}
         <div className="flex items-center justify-between gap-2 p-4 pb-2">
@@ -137,7 +137,7 @@ export default function MentorBookingDetailsModal({ session, mentee, onClose, on
           {(session.discussionTopic || session.purposeOfCall) && (
             <div>
               <h3 className="mb-3 text-sm font-extrabold text-[var(--ink)]">What Mentee Wants to Discuss</h3>
-              <div className="border border-[var(--rule)] bg-[var(--gold-tint)] p-4">
+              <div className="border border-[var(--rule)] bg-[var(--tint)] p-4">
                 <p className="text-sm font-medium text-[var(--ink)] leading-relaxed whitespace-pre-wrap">
                   {session.discussionTopic || session.purposeOfCall}
                 </p>

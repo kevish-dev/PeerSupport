@@ -139,12 +139,12 @@ export default function FinanceWorkspace() {
   return (
     <div className="mx-auto max-w-6xl space-y-5 pt-5">
       <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Payments &amp; payouts</h1>
-      <div role="tablist" ref={tablist} aria-label="Finance views" className={`flex gap-4 border-b ${border}`}>
+      <div role="tablist" ref={tablist} aria-label="Finance views" className={`flex flex-wrap gap-2 pb-2 border-b ${border}`}>
         {tabs.map(({ key, label, icon: Icon }, index) => (
           <button
             key={key} id={`${id}-${key}-tab`} type="button" role="tab" aria-controls={`${id}-${key}`}
             aria-selected={tab === key} tabIndex={tab === key ? 0 : -1}
-            className={`inline-flex min-h-11 items-center gap-2 border-b-2 px-1.5 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-indigo-500 ${tab === key ? "border-indigo-600 text-indigo-700 dark:border-indigo-400 dark:text-indigo-300" : `border-transparent ${muted}`}`}
+            className={`inline-flex min-h-11 items-center gap-2 rounded-lg px-2.5 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-indigo-500 ${tab === key ? "bg-[var(--plum)] text-white dark:bg-[var(--plum-dark-mode)]" : `hover:bg-zinc-100 dark:hover:bg-zinc-800 ${muted}`}`}
             onClick={() => select(key)}
             onKeyDown={(event) => {
               if (!["ArrowRight", "ArrowLeft", "Home", "End"].includes(event.key)) return;

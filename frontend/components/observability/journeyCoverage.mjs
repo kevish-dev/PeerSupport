@@ -17,6 +17,7 @@ const menteePages = new Map([
 
 export function classifyJourney(pathname, role = null) {
   const path = pathname.replace(/\/+$/, "") || "/";
+  if (path === "/resources/mba-transition-guide") return { name: "public_discovery" };
   if (publicPages.has(path) || /^\/resources\/[a-z0-9-]+$/.test(path)) {
     return { name: "public_discovery", replay: "public", replayPath: path };
   }

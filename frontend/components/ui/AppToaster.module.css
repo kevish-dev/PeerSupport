@@ -6,24 +6,23 @@
 }
 
 .toaster [data-sonner-toast][data-styled="true"] {
-  --toast-stripe: var(--accent);
+  --toast-tint: var(--accent);
   --toast-icon: var(--accent);
   align-items: flex-start;
   flex-wrap: wrap;
   gap: 0.65rem;
   padding: 0.85rem 3.25rem 0.85rem 0.8rem;
   border: 1px solid var(--rule);
-  border-inline-start: 3px solid var(--toast-stripe);
-  border-radius: 4px;
+  border-radius: var(--inset-radius);
   background: var(--paper);
   color: var(--ink);
   box-shadow: 0 0.5rem 1.5rem color-mix(in srgb, var(--ink) 14%, transparent);
   font-size: 0.9rem;
 }
 
-.toaster [data-sonner-toast][data-type="success"] { --toast-stripe: #397151; --toast-icon: #214e34; }
-.toaster [data-sonner-toast][data-type="error"] { --toast-stripe: #92354f; --toast-icon: #792138; }
-.toaster [data-sonner-toast][data-type="warning"] { --toast-stripe: var(--soft); --toast-icon: #604011; }
+.toaster [data-sonner-toast][data-type="success"] { --toast-tint: #397151; --toast-icon: #214e34; }
+.toaster [data-sonner-toast][data-type="error"] { --toast-tint: #92354f; --toast-icon: #792138; }
+.toaster [data-sonner-toast][data-type="warning"] { --toast-tint: var(--soft); --toast-icon: #604011; }
 .toaster [data-sonner-toast][data-type="info"] { --toast-icon: var(--ink); }
 
 .toaster [data-sonner-toast][data-styled="true"] [data-content] {
@@ -44,8 +43,8 @@
   block-size: 1.8rem;
   justify-content: center;
   margin: 0;
-  border-radius: 3px;
-  background: color-mix(in srgb, var(--toast-stripe) 14%, var(--paper));
+  border-radius: var(--control-radius);
+  background: color-mix(in srgb, var(--toast-tint) 14%, var(--paper));
   color: var(--toast-icon);
 }
 
@@ -58,7 +57,7 @@
   block-size: 2.75rem;
   transform: none;
   border: 0;
-  border-radius: 3px;
+  border-radius: var(--control-radius);
   background: transparent;
   color: var(--ink);
 }
@@ -70,7 +69,7 @@
 .toaster [data-sonner-toast][data-styled="true"] [data-button] {
   min-block-size: 2.25rem;
   padding-inline: 0.65rem;
-  border-radius: 3px;
+  border-radius: var(--control-radius);
   font-weight: 700;
 }
 

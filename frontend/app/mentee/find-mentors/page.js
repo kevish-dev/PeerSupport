@@ -174,7 +174,7 @@ function MentorCard({ mentor }) {
           {tags.map((tag) => (
             <span
               key={tag}
-              className="border border-[var(--rule)] bg-[var(--surface)] px-2 py-0.5 text-[11px] font-semibold text-[var(--muted)] truncate max-w-full"
+              className="rounded-lg border border-[var(--rule)] bg-[var(--surface)] px-2 py-0.5 text-[11px] font-semibold text-[var(--muted)] truncate max-w-full"
             >
               {tag}
             </span>
@@ -348,8 +348,8 @@ export default function ExploreMentorsPage() {
               onClick={() => setMinRating(r.value)}
               className={`border px-3 py-1 text-xs font-bold motion-safe:transition-colors cursor-pointer ${
                 minRating === r.value
-                  ? "border-[#F59E0B] bg-[var(--soft)] text-[var(--ink)]"
-                  : "border-[var(--rule)] bg-[var(--surface)] text-[var(--ink)] hover:border-[#F59E0B] hover:text-[#72521f]"
+                  ? "border-[var(--plum)] bg-[var(--plum)] text-white"
+                  : "border-[var(--rule)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--accent)]"
               }`}
             >
               {r.label}

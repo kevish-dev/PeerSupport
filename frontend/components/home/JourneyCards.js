@@ -197,9 +197,7 @@ export default function JourneyCards() {
           </div>
           <div className={styles.counter} aria-hidden="true">
             <span>{active + 1} / {cards.length} steps</span>
-            <span className={styles.stepMeter}>
-              {cards.map(({ title }, index) => <i key={title} data-reached={index <= active ? "" : undefined} />)}
-            </span>
+            <progress className={styles.stepMeter} max={cards.length} value={active + 1} />
           </div>
         </div>
 

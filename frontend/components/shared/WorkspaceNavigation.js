@@ -64,16 +64,16 @@ export default function WorkspaceNavigation({ role, items, activePath, homeHref 
           {items.map(({ href, label, icon: Icon, locked }) => {
             const current = activePath === href;
             const active = current || activePath?.startsWith(href + "/");
-            const itemClass = "flex min-h-11 items-center gap-3 border-s-2 px-3 py-2 text-sm font-bold";
+            const itemClass = "flex min-h-11 items-center gap-3 rounded-lg px-3 py-2 text-sm font-bold";
             return locked ? (
-              <div key={href} className={`${itemClass} border-transparent text-[var(--accent)]`}>
+              <div key={href} className={`${itemClass} text-[var(--accent)]`}>
                 <Icon size={18} aria-hidden="true" />
                 {label}
                 <LockKeyhole size={14} aria-label="Locked" className="ms-auto shrink-0" />
               </div>
             ) : (
               <Link key={href} href={href} aria-current={current ? "page" : undefined} onClick={() => setOpen(false)}
-                className={`${itemClass} motion-safe:transition-colors ${active ? "border-[var(--soft)] bg-[var(--ink)] text-[var(--paper)]" : "border-transparent hover:border-[var(--soft)] hover:bg-[color-mix(in_srgb,var(--soft)_22%,transparent)]"}`}>
+                className={`${itemClass} motion-safe:transition-colors ${active ? "bg-[var(--ink)] text-white" : "hover:bg-[var(--tint)]"}`}>
                 <Icon size={18} aria-hidden="true" />
                 {label}
               </Link>

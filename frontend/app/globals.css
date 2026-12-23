@@ -4,7 +4,51 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+@theme {
+  --radius-lg: 0.5rem;
+  --radius-xl: 0.75rem;
+  --radius-2xl: 1rem;
+}
+
+:root {
+  --control-radius: var(--radius-lg);
+  --inset-radius: var(--radius-xl);
+  --panel-radius: var(--radius-2xl);
+  --plum: #421f46;
+  --canvas: #faf7f5;
+  --field-border: #bcb8c4;
+  --progress-track: #e3dcdd;
+  --plum-tint: #efe6ef;
+  --plum-dark-mode: #784b7d;
+}
+
 @layer base {
+  /* Default standalone controls and bordered surfaces. Utilities and modules
+     can override these for avatars, grouped controls and other special cases. */
+  .border:not(:where(table, tr, th, td, button, select, textarea, input, a)) {
+    border-radius: var(--inset-radius);
+  }
+
+  button, select, textarea, input:not(:where([type="checkbox"], [type="radio"], [type="range"])), a.border {
+    border-radius: var(--control-radius);
+  }
+
+  progress {
+    appearance: none;
+    display: block;
+    width: 100%;
+    height: clamp(0.375rem, 0.47vw, 0.5rem);
+    border: 0;
+    border-radius: 1rem;
+    overflow: hidden;
+    background: var(--progress-track);
+    color: var(--plum);
+  }
+
+  progress::-webkit-progress-bar { background: transparent; }
+  progress::-webkit-progress-value { background: var(--plum); border-radius: 1rem; }
+  progress::-moz-progress-bar { background: var(--plum); border-radius: 1rem; }
+
   * {
     box-sizing: border-box;
   }
@@ -56,15 +100,15 @@ button {
   --admin-input-bg: #141417;
   --admin-badge-bg: rgba(39, 39, 42, 0.6);
   --admin-hover-bg: rgba(39, 39, 42, 0.5);
-  --admin-accent: #6366f1;
+  --admin-accent: var(--plum-dark-mode);
 }
 
 .admin-shell.theme-light {
-  --admin-bg: #f8fafc;
+  --admin-bg: var(--canvas);
   --admin-surface: #ffffff;
   --admin-card: #ffffff;
-  --admin-card-inner: #f8fafc;
-  --admin-border: #e2e8f0;
+  --admin-card-inner: #f6f2f1;
+  --admin-border: #e9e1e1;
   --admin-border-subtle: #cbd5e1;
   --admin-text-primary: #0f172a;
   --admin-text-secondary: #475569;
@@ -75,7 +119,7 @@ button {
   --admin-input-bg: #ffffff;
   --admin-badge-bg: #f1f5f9;
   --admin-hover-bg: rgba(241, 245, 249, 0.9);
-  --admin-accent: #4f46e5;
+  --admin-accent: var(--plum);
 }
 
 .admin-bg-base {

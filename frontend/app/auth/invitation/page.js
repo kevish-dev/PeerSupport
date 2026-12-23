@@ -40,7 +40,7 @@ export default function InvitationPage() {
 
   return (
     <main className={`${workspace.palette} ${workspace.page}`}>
-      <section className={`${workspace.panel} ${workspace.panelPadding} ${workspace.stack} mx-auto max-w-xl border-t-[3px] border-t-[var(--accent)]`}>
+      <section className={`${workspace.panel} ${workspace.panelPadding} ${workspace.stack} mx-auto max-w-xl`}>
         <h1 className={workspace.title}>Set up your account</h1>
         {complete ? (
           <>

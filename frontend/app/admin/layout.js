@@ -138,8 +138,8 @@ export default function AdminLayout({ children }) {
 
   return (
     <div
-      className={`admin-shell min-h-screen flex flex-col font-sans transition-colors duration-200 ${
-        theme === "dark" ? "theme-dark dark bg-[#09090b] text-zinc-100" : "theme-light bg-[#f8fafc] text-zinc-900"
+      className={`admin-shell admin-bg-base min-h-screen flex flex-col font-sans transition-colors duration-200 ${
+        theme === "dark" ? "theme-dark dark text-zinc-100" : "theme-light text-zinc-900"
       }`}
     >
       {/* Top Right Theme Toggle Only */}

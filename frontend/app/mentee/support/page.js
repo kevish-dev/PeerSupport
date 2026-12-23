@@ -115,7 +115,7 @@ function TicketThread({ ticket, onUpdated }) {
       <ol className="grid min-w-0 gap-3">
         {ticket.messages.map((message) => (
           <li key={message.id} className={`w-fit max-w-full border border-[var(--rule)] p-3 sm:max-w-[85%] ${
-            message.isStaffReply ? "bg-[var(--tint)]" : "ms-auto bg-[var(--gold-tint)]"
+            message.isStaffReply ? "bg-[var(--tint)]" : "ms-auto bg-[var(--plum-tint)]"
           }`}>
             <p className={`mb-1 text-xs font-bold ${styles.muted}`}>
               {message.isStaffReply ? "PeerSupport team" : "You"} · {formatDateTime(message.createdAt)}

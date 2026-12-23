@@ -312,7 +312,7 @@ export default function MentorBookingPage({ mentorProfileId, initialMentor, init
                                 aria-pressed={isSelected}
                                 className={`border py-2.5 text-center text-sm font-bold motion-safe:transition-colors ${
                                   isSelected
-                                    ? "border-[#22C55E] bg-[var(--ink)] text-white"
+                                    ? "border-[var(--ink)] bg-[var(--ink)] text-white"
                                     : "border-[var(--rule)] bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--tint)]"
                                 }`}
                               >

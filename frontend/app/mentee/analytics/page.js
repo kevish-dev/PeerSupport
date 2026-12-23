@@ -73,7 +73,7 @@ function HorizontalBarChart({ data }) {
           <span className="text-xs font-bold text-[var(--muted)] w-16 truncate flex-shrink-0">
             {item.college.length > 8 ? item.college.slice(0, 8) : item.college}
           </span>
-          <div className="flex-1 h-6 bg-[var(--tint)] rounded-full overflow-hidden">
+          <div className="flex-1 h-6 bg-[var(--progress-track)] rounded-full overflow-hidden">
             <div
               className="h-full rounded-full motion-safe:transition-colors duration-700 ease-out"
               style={{
@@ -175,7 +175,7 @@ function FeedbackThemesChart({ themes }) {
           <span className="text-xs font-bold text-[var(--muted)] w-28 truncate flex-shrink-0">
             {theme.label}
           </span>
-          <div className="flex-1 h-4 bg-[var(--tint)] rounded-full overflow-hidden">
+          <div className="flex-1 h-4 bg-[var(--progress-track)] rounded-full overflow-hidden">
             <div
               className="h-full rounded-full motion-safe:transition-colors duration-700 ease-out"
               style={{
@@ -491,16 +491,8 @@ export default function MenteeAnalyticsPage() {
             </div>
           </div>
 
-          {/* Progress bar */}
-          <div className="h-4 bg-[var(--tint)] rounded-full overflow-hidden mb-4">
-            <div
-              className="h-full rounded-full motion-safe:transition-colors duration-1000 ease-out"
-              style={{
-                width: `${progressTracking.goalCompletion.percentage}%`,
-                backgroundColor: "var(--accent)",
-              }}
-            />
-          </div>
+          <progress className="mb-4" aria-label="Mock interview goal" max={100}
+            value={progressTracking.goalCompletion.percentage} />
 
           <div className="flex items-center gap-3">
             <span className="text-xs font-bold text-[var(--muted)]">Set goal (mock interviews)</span>
@@ -511,7 +503,7 @@ export default function MenteeAnalyticsPage() {
               >
                 −
               </button>
-              <span className="px-3 py-1 text-xs font-bold text-[var(--ink)] bg-[var(--surface)]">{mockGoal}</span>
+              <span className="rounded-lg px-3 py-1 text-xs font-bold text-[var(--ink)] bg-[var(--surface)]">{mockGoal}</span>
               <button
                 onClick={() => setMockGoal(g => g + 1)}
                 className="px-2 py-1 text-xs font-bold text-[var(--muted)] hover:bg-[var(--tint)] transition-colors"

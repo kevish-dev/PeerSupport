@@ -58,8 +58,7 @@
 .panel, .mobilePanel {
   padding: clamp(0.75rem, 1.5vw, 1.125rem);
   border: 1px solid var(--rule);
-  border-inline-start: 4px solid var(--soft);
-  border-radius: 4px;
+  border-radius: var(--panel-radius);
   background: var(--panel-surface);
 }
 
@@ -84,7 +83,7 @@
   width: 2.125rem;
   aspect-ratio: 1;
   border: 1px solid var(--rule);
-  border-radius: 50%;
+  border-radius: var(--control-radius);
   background: var(--paper);
   color: var(--accent);
 }
@@ -105,7 +104,7 @@
 .wave path { fill: none; stroke-linecap: round; vector-effect: non-scaling-stroke; }
 .guide { stroke: var(--rule); stroke-width: 2; stroke-dasharray: 3 6; }
 .progress { stroke: var(--accent); stroke-width: 3; }
-.tip { fill: var(--accent); filter: drop-shadow(0 0 4px var(--accent)); }
+.tip { fill: var(--accent); }
 
 .steps, .mobileSteps { margin: 0; padding: 0; list-style: none; }
 .steps button, .mobileSteps button { min-height: 2.75rem; color: var(--ink); }
@@ -122,7 +121,7 @@
 
 button[data-reached] .dot { background: color-mix(in srgb, var(--accent) 25%, var(--paper)); }
 button[aria-pressed="true"] .dot, button[aria-expanded="true"] .dot { background: var(--accent); }
-button[aria-pressed="true"] .dot { box-shadow: 0 0 0 5px color-mix(in srgb, var(--soft) 40%, var(--paper)); }
+button[aria-pressed="true"] .dot { box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 15%, var(--paper)); }
 
 .counter {
   display: flex;
@@ -136,9 +135,7 @@ button[aria-pressed="true"] .dot { box-shadow: 0 0 0 5px color-mix(in srgb, var(
   font-variant-numeric: tabular-nums;
 }
 
-.stepMeter { display: flex; gap: 0.3rem; }
-.stepMeter i { width: 0.85rem; height: 2px; background: var(--rule); }
-.stepMeter i[data-reached] { background: var(--accent); }
+.stepMeter { width: min(40%, 9rem); }
 
 .mobileSteps {
   position: relative;

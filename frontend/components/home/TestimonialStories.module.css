@@ -26,6 +26,7 @@
 .sampleNote { margin-top: 0.65rem; font-size: 0.9rem; }
 
 .directory {
+  border-radius: var(--control-radius);
   display: inline-flex;
   align-items: center;
   gap: 0.55rem;
@@ -89,7 +90,7 @@
   margin: 0;
   padding: clamp(1rem, 2.3vw, 1.9rem);
   border: 1px solid var(--rule);
-  border-radius: 4px;
+  border-radius: var(--panel-radius);
   background: #fffdfa;
   overflow-wrap: anywhere;
 }

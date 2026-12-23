@@ -96,12 +96,12 @@ function CalendarSkeleton() {
   return (
     <div className="border border-[var(--rule)] bg-[var(--surface)] overflow-hidden animate-pulse">
       <div className="flex items-center justify-between px-3 py-4 sm:px-5 border-b border-[var(--rule)]">
-        <div className="h-10 w-10 bg-gray-200" />
+        <div className="h-10 w-10 rounded-lg bg-gray-200" />
         <div className="flex flex-col items-center gap-2">
           <div className="h-7 w-24 sm:w-40 bg-gray-200 rounded" />
           <div className="h-3 w-20 sm:w-32 bg-gray-200 rounded" />
         </div>
-        <div className="h-10 w-10 bg-gray-200" />
+        <div className="h-10 w-10 rounded-lg bg-gray-200" />
       </div>
       <div className="grid grid-cols-7 border-b border-[var(--rule)]">
         {Array.from({ length: 7 }).map((_, i) => (
@@ -127,15 +127,15 @@ function SidebarSkeleton() {
           <div className="flex items-center gap-3">
             <div className="h-11 w-11 rounded-full bg-gray-200 shrink-0" />
             <div className="space-y-1.5 flex-1">
-              <div className="h-4 w-24 bg-gray-200" />
-              <div className="h-3 w-12 bg-gray-200" />
+              <div className="h-4 w-24 rounded-lg bg-gray-200" />
+              <div className="h-3 w-12 rounded-lg bg-gray-200" />
             </div>
           </div>
-          <div className="h-3 w-full bg-gray-200" />
-          <div className="h-3 w-3/4 bg-gray-200" />
+          <div className="h-3 w-full rounded-lg bg-gray-200" />
+          <div className="h-3 w-3/4 rounded-lg bg-gray-200" />
           <div className="flex flex-wrap gap-2">
-            <div className="h-9 flex-1 bg-gray-200" />
-            <div className="h-9 flex-1 bg-gray-200" />
+            <div className="h-9 flex-1 rounded-lg bg-gray-200" />
+            <div className="h-9 flex-1 rounded-lg bg-gray-200" />
           </div>
         </div>
       ))}
@@ -515,21 +515,17 @@ export default function MentorSessionsPage() {
                         unavailable
                           ? "opacity-35 cursor-not-allowed"
                           : "hover:bg-[var(--tint)] cursor-pointer"
-                      } ${hasSessions ? "bg-[var(--tint)]" : ""} ${
-                        today && !isSelected ? "bg-[var(--gold-tint)]" : ""
                       } ${
-                        isSelected
-                          ? "bg-[var(--tint)] ring-2 ring-inset ring-[var(--accent)]"
-                          : ""
+                        today || isSelected ? "bg-[var(--plum-tint)]" : hasSessions ? "bg-[var(--tint)]" : ""
                       }`}
                     >
                       {/* Date number */}
                       <span
                         className={`text-sm font-bold ${
                           today
-                            ? "size-5 sm:size-7 flex items-center justify-center bg-[var(--soft)] text-[var(--ink)]"
+                            ? "size-5 sm:size-7 flex items-center justify-center rounded-md bg-[var(--accent)] text-white"
                             : isSelected
-                            ? "size-5 sm:size-7 flex items-center justify-center bg-[var(--ink)] text-white"
+                            ? "size-5 sm:size-7 flex items-center justify-center rounded-md bg-[var(--ink)] text-white"
                             : hasSessions
                             ? "text-[var(--accent)] font-black"
                             : "text-[var(--muted)]"
@@ -551,7 +547,7 @@ export default function MentorSessionsPage() {
               {/* Legend */}
               <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-3 py-3 border-t border-[var(--rule)] sm:px-5">
                 <div className="flex items-center gap-2">
-                  <span className="h-3 w-3 rounded-full bg-[var(--soft)] border border-[var(--rule)]" />
+                  <span className="h-3 w-3 rounded-full bg-[var(--accent)] border border-[var(--rule)]" />
                   <span className="text-xs font-semibold text-[var(--muted)]">Today</span>
                 </div>
                 <div className="flex items-center gap-2">
@@ -569,7 +565,7 @@ export default function MentorSessionsPage() {
 
         {/* ── Upcoming Sessions Sidebar ─────────────────────────── */}
         <div className={`${styles.sessionsUpcoming} ${styles.panel}`}>
-          <div className="flex items-center gap-2 border-b border-[var(--rule)] bg-[var(--gold-tint)] px-5 py-4">
+          <div className="flex items-center gap-2 border-b border-[var(--rule)] bg-[var(--tint)] px-5 py-4">
             <CalendarIcon size={18} className="text-[var(--ink)]" />
             <h3 className="text-lg font-black text-[var(--ink)]">Upcoming Sessions</h3>
           </div>
@@ -596,7 +592,7 @@ export default function MentorSessionsPage() {
 
         {/* ── Selected Date Sessions Panel ───────────────────────── */}
         <div className={`${styles.sessionsDay} ${styles.panel}`}>
-          <div className="flex items-center gap-2 border-b border-[var(--rule)] bg-[var(--gold-tint)] px-6 py-4">
+          <div className="flex items-center gap-2 border-b border-[var(--rule)] bg-[var(--tint)] px-6 py-4">
             <CalendarIcon size={18} className="text-[var(--ink)]" />
             <h3 className="text-lg font-black text-[var(--ink)]">
               Sessions on {selectedDateDisplay}

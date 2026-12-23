@@ -64,6 +64,8 @@
 }
 
 .card {
+  border-radius: var(--panel-radius);
+  overflow: hidden;
   display: grid;
   grid-template-rows: auto 1fr;
   min-width: 0;
@@ -74,7 +76,7 @@
 
 .portraitFrame {
   overflow: hidden;
-  background: color-mix(in srgb, var(--paper) 78%, var(--soft));
+  background: #f0eaea;
 }
 
 .portrait {
@@ -127,6 +129,7 @@
 }
 
 .specialties li {
+  border-radius: var(--control-radius);
   max-width: 100%;
   padding: 0.16rem 0.34rem;
   border: 1px solid var(--rule);
@@ -166,6 +169,7 @@
 .rating svg { fill: var(--soft); stroke: var(--ink); }
 
 .directory {
+  border-radius: var(--control-radius);
   display: inline-flex;
   align-items: center;
   gap: 0.65rem;

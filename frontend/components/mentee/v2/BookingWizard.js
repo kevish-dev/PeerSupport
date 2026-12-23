@@ -93,7 +93,7 @@ function BookingInformation({ email, onEmailChange, onEmailBlur, emailError, ema
       </div>
       <div>
         <label className="block text-sm font-bold" htmlFor={phoneId}>Mobile number <span aria-hidden="true">*</span></label>
-        <div className={`mt-1 flex items-stretch border bg-[var(--surface)] focus-within:border-[var(--accent)] ${phoneError ? "border-[#92354f]" : "border-[var(--rule)]"}`}>
+        <div className={`mt-1 flex items-stretch overflow-hidden rounded-lg border bg-[var(--surface)] focus-within:border-[var(--accent)] ${phoneError ? "border-[#92354f]" : "border-[var(--field-border)]"}`}>
           <span className="grid shrink-0 place-items-center border-e border-[var(--rule)] bg-[var(--tint)] px-3 text-sm font-bold" aria-hidden="true">+91</span>
           <input id={phoneId} ref={phoneInput} type="tel" inputMode="numeric" autoComplete="tel-national"
             aria-describedby={phoneId + "-hint"} aria-invalid={phoneError || undefined} required
@@ -106,7 +106,7 @@ function BookingInformation({ email, onEmailChange, onEmailBlur, emailError, ema
         </p>
       </div>
       {children}
-      <div className="flex items-start gap-3 border border-[var(--rule)] border-s-[3px] border-s-[var(--accent)] bg-[var(--tint)] p-4">
+      <div className="flex items-start gap-3 border border-[var(--rule)] bg-[var(--tint)] p-4">
         <Video size={16} className="mt-0.5 shrink-0 text-[var(--accent)]" aria-hidden="true" />
         <div>
           <p className="text-sm font-bold">How to join</p>

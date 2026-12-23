@@ -1,0 +1,1116 @@
+{
+  "STAGES": [
+    {
+      "key": "awaiting",
+      "label": "Exams done, results awaited",
+      "short": "Awaiting results",
+      "focus": [
+        1,
+        2,
+        4
+      ],
+      "headline": "Use the wait well. Every week of early interview practice is a head start.",
+      "actions": [
+        "Assemble your document kit and store scans in one cloud folder (Chapter 1).",
+        "Write an exam debrief for every exam while the memory is fresh (Chapter 1).",
+        "Draft your 'Why MBA, why now' story and read it aloud (Chapter 4).",
+        "Begin one written-ability and one group-discussion practice session a week (Chapter 5).",
+        "List every exam or application still pending and note each registration window."
+      ],
+      "trap": "Refreshing answer-key estimates all day. They give you a range, never a number, so spend that energy on practice instead."
+    },
+    {
+      "key": "results",
+      "label": "Results are out, shortlists to build",
+      "short": "Results out",
+      "focus": [
+        2,
+        3,
+        4
+      ],
+      "headline": "Convert a score into a strategy: read it correctly, then build a balanced list.",
+      "actions": [
+        "Read every scorecard for sectional as well as overall performance (Chapter 2).",
+        "Build a list of programmes in three tiers: ambitious, target and secure (Chapter 3).",
+        "Put every application deadline, fee and document requirement on one calendar.",
+        "Finalise your resume and the three-minute version of your story (Chapter 4).",
+        "Start mock interviews now; calls often arrive within weeks (Chapter 5)."
+      ],
+      "trap": "Applying only to dream schools, or to last year's list without checking this year's criteria."
+    },
+    {
+      "key": "calls",
+      "label": "I have interview calls",
+      "short": "Interview calls",
+      "focus": [
+        4,
+        5,
+        6
+      ],
+      "headline": "Selection is now about clarity, structure and credibility under pressure.",
+      "actions": [
+        "Know every line of your resume well enough to defend it for ten minutes (Chapter 5).",
+        "Run two mock personal interviews and one mock group discussion per week (Chapter 5).",
+        "Prepare two current-affairs topics in depth for each sector you care about.",
+        "Plan travel, documents and attire for each interview day well in advance.",
+        "Keep a running log of every question you are asked and how you answered."
+      ],
+      "trap": "Memorised answers. A single follow-up question breaks a script, so practise ideas and examples instead of exact sentences."
+    },
+    {
+      "key": "offers",
+      "label": "I have one or more offers",
+      "short": "Offers in hand",
+      "focus": [
+        6
+      ],
+      "headline": "A good decision is made on evidence and a deadline, not on brand alone.",
+      "actions": [
+        "Build the weighted decision matrix in Chapter 6 and score every option honestly.",
+        "Compute the total cost of each option: fees, living costs and the salary you give up.",
+        "Read each offer's deadlines, fee schedule and refund terms carefully.",
+        "Speak to two current students or alumni of each shortlisted programme.",
+        "Decline politely and promptly where you have decided; keep waitlisted options alive."
+      ],
+      "trap": "Deciding at the last hour, or on one data point such as the highest advertised package. Give yourself a decision date well before the deadline."
+    },
+    {
+      "key": "joining",
+      "label": "I have accepted, joining soon",
+      "short": "Joining soon",
+      "focus": [
+        7,
+        8
+      ],
+      "headline": "Arrive prepared in the three areas that matter: foundations, logistics and wellbeing.",
+      "actions": [
+        "Complete the fee, document, accommodation and travel checklist in Chapter 7.",
+        "Begin the pre-MBA plan: accounting, spreadsheets, statistics and business reading.",
+        "Contact two seniors and one alumnus of your programme with specific questions.",
+        "Set a monthly budget and an emergency buffer before you arrive.",
+        "Settle your sleep, exercise and routine before the term starts."
+      ],
+      "trap": "Over-preparing academics while neglecting logistics and rest, then arriving tired and unsettled."
+    },
+    {
+      "key": "firstweek",
+      "label": "Orientation or first month",
+      "short": "First month",
+      "focus": [
+        8
+      ],
+      "headline": "The first month sets habits, relationships and reputation for the next two years.",
+      "actions": [
+        "Attend every orientation session and take notes on policies, deadlines and contacts.",
+        "Form your study group deliberately, with complementary strengths.",
+        "Choose two clubs or committees, not six, and commit to them.",
+        "Keep one fixed hour a day for reading and one for reflection or exercise.",
+        "Meet at least one faculty member and one senior each week."
+      ],
+      "trap": "Saying yes to everything in week one, then having no time for anything done well."
+    }
+  ],
+  "EXAMS": {
+    "cat": {
+      "name": "CAT",
+      "used": "IIMs and many other leading business schools",
+      "format": "Three timed sections: Verbal Ability and Reading Comprehension, Data Interpretation and Logical Reasoning, Quantitative Ability. Percentile-scored.",
+      "check": "Sectional and overall cut-offs, and how each school weights CAT against academics, work experience and the interview."
+    },
+    "xat": {
+      "name": "XAT",
+      "used": "XLRI and a large group of XAT-accepting schools",
+      "format": "Includes a Decision Making section, plus general knowledge and an essay that many schools assess separately from the percentile.",
+      "check": "Check the current exam sections and which scores each programme uses at each stage."
+    },
+    "gmat": {
+      "name": "GMAT",
+      "used": "ISB, one-year programmes, executive tracks and many global schools",
+      "format": "Computer-adaptive. The current edition has Quantitative, Verbal and Data Insights sections, reported on a score scale rather than a percentile.",
+      "check": "Each school's score range, validity period of the score, and whether it accepts GRE as well."
+    },
+    "gre": {
+      "name": "GRE",
+      "used": "A growing number of Indian and many international programmes",
+      "format": "Verbal, Quantitative and Analytical Writing, reported on a score scale.",
+      "check": "Whether each target school accepts GRE for its MBA, and its typical score range."
+    },
+    "nmat": {
+      "name": "NMAT by GMAC",
+      "used": "NMIMS and several other schools",
+      "format": "Language Skills, Quantitative Skills and Logical Reasoning, delivered in testing windows.",
+      "check": "Attempt rules, whether your best score is used, and each school's registration steps."
+    },
+    "snap": {
+      "name": "SNAP",
+      "used": "Symbiosis institutes",
+      "format": "Computer-based test with a fixed number of sections and a separate registration for each institute.",
+      "check": "Institute-wise registration, the second-stage process and the weight given to each component."
+    },
+    "cmat": {
+      "name": "CMAT",
+      "used": "Many AICTE-approved institutes",
+      "format": "National-level computer-based test covering quantitative ability, logical reasoning, language comprehension and general awareness.",
+      "check": "Each institute's cut-off and whether it runs its own group discussion and interview."
+    },
+    "mat": {
+      "name": "MAT",
+      "used": "A wide range of institutes",
+      "format": "Offered in several windows a year; a useful backup with multiple chances.",
+      "check": "Score validity and the best-score rule for the window you used."
+    },
+    "other": {
+      "name": "Other exams",
+      "used": "Institute-specific or state-level tests",
+      "format": "Varies by exam.",
+      "check": "Read the official brochure for the format, dates and selection stages."
+    }
+  },
+  "EXAM_ORDER": [
+    "cat",
+    "xat",
+    "gmat",
+    "gre",
+    "nmat",
+    "snap",
+    "cmat",
+    "mat",
+    "other"
+  ],
+  "MULTI_EXAM_RULES": [
+    "**Percentiles do not transfer.** A 92 percentile in one exam is not equivalent to a 92 in another. Each exam is judged by each school on its own terms.",
+    "**Rank your exams by the doors they open.** Your best-performing exam among the schools you actually want should lead your applications; secondary scores widen the safety net.",
+    "**Keep one master calendar.** Registration, group discussion, interview and fee dates from different exams often collide. Put them all in one place.",
+    "**Do not prepare for different exams separately now.** Interview and written-ability preparation serves all of them."
+  ],
+  "RETAKE_TEXT": "If your result is below your target, take a few days before deciding. A retake is worth serious consideration when you can name the cause of the shortfall (for example, one section was far below the rest) and when your profile is otherwise strong. It is a weaker choice when the gap is large across all sections and no clear fix has emerged. In either case, apply this cycle where you are competitive. A retake is a decision for the end of the cycle, not the start.",
+  "SCORE_BANDS": {
+    "unknown": [
+      "Results not yet known",
+      "Do not plan around an estimate. Build a plan that works across a range of outcomes: strong preparation for interviews, a document kit that is ready, and a school list drafted in three tiers that you will adjust when results arrive."
+    ],
+    "low": [
+      "Below 80 percentile",
+      "Your list should lean towards target and secure programmes, and your profile and interview carry more weight. Consider every exam you can still take this cycle, and build a second path early. It keeps your options wide (Chapter 6)."
+    ],
+    "mid": [
+      "80 to under 90 percentile",
+      "Compare published programme criteria with your overall and sectional results. Build a balanced list and prepare examples for interviews."
+    ],
+    "high": [
+      "90 to under 97 percentile",
+      "Review the current selection criteria, including academic record, work experience and interviews. Keep a mix of options and prepare to explain your goals."
+    ],
+    "top": [
+      "97 percentile and above",
+      "Compare your score with current programme requirements and prepare for selection rounds. Consider fit and cost while you build your list."
+    ]
+  },
+  "BACKGROUND": {
+    "engineering": {
+      "label": "Engineering / Science",
+      "strengths": "Quantitative and analytical training is usually your base. Panels expect structured thinking and comfort with data.",
+      "watch": "Communication and a clear 'why leave engineering' answer. Interviews reward plain language, not technical depth.",
+      "story": "Frame the move as a progression: from solving technical problems to deciding which problems to solve and for whom. Use one project to show the transition.",
+      "questions": [
+        "Why do you want to leave engineering for management?",
+        "Explain your most significant technical project to a non-technical person in ninety seconds.",
+        "What do you lose and what do you gain by leaving your technical path?"
+      ],
+      "prep": [
+        "Accounting and financial statements (your largest gap)",
+        "Microeconomics and basic strategy",
+        "Business writing and structured speaking"
+      ]
+    },
+    "commerce": {
+      "label": "Commerce / Economics / BBA",
+      "strengths": "Business vocabulary and accounting basics give you an early advantage in finance and operations courses.",
+      "watch": "Quantitative and analytical depth. Your 'why MBA' must go beyond what your degree already covered.",
+      "story": "Show what the MBA adds beyond your degree: leadership, breadth across functions and a network. Use one real example of applying business concepts.",
+      "questions": [
+        "Your degree already covered business. What will an MBA add?",
+        "Tell me about a business or company you have studied closely, and what you would change.",
+        "How would you handle the quantitative load of the first term?"
+      ],
+      "prep": [
+        "Statistics and probability",
+        "Spreadsheet modelling",
+        "A refresher on algebra and data interpretation"
+      ]
+    },
+    "arts": {
+      "label": "Arts / Humanities / Law",
+      "strengths": "Reading, writing and argument are strengths in written-ability tests, group discussions and interviews.",
+      "watch": "Quantitative and finance courses will be the steepest slope. Show early that you can handle numbers.",
+      "story": "Present your background as a differentiator: perspective on people, policy or communication that a cohort of engineers and commerce graduates may lack.",
+      "questions": [
+        "How will your background help you in management?",
+        "How will you handle the finance and statistics courses?",
+        "Why management rather than continuing in your own field?"
+      ],
+      "prep": [
+        "Statistics and quantitative basics",
+        "Accounting and finance fundamentals",
+        "Spreadsheet skills"
+      ]
+    },
+    "other": {
+      "label": "Other background",
+      "strengths": "A non-standard background adds diversity to the batch, which many schools value.",
+      "watch": "Make sure no foundational area, whether quantitative, financial or communication, is a weak link.",
+      "story": "Name the three most distinctive things in your profile and connect each to a management outcome.",
+      "questions": [
+        "What does your background bring that others in this batch will not?",
+        "How have you prepared for the quantitative parts of the programme?",
+        "Where do you see your career going and why does it need an MBA?"
+      ],
+      "prep": [
+        "Accounting and finance basics",
+        "Statistics",
+        "Business reading and structured writing"
+      ]
+    }
+  },
+  "WORKEX": {
+    "none": {
+      "label": "Fresher (no full-time work experience)",
+      "text": "Freshers are assessed on academics, scores, internships, projects and leadership in activities. The most probed question is why now rather than after working.",
+      "questions": [
+        "Why do you want an MBA now rather than after gaining work experience?",
+        "What have you learned from your internship or project that shaped your goal?",
+        "Tell me about a time you led a team without formal authority."
+      ],
+      "actions": [
+        "List internships, projects, competitions and leadership roles, with one quantified result each.",
+        "Prepare a convincing answer on 'why now'. Panels look closely at it for freshers.",
+        "Where schools offer deferred or early-entry routes for freshers, read the eligibility carefully."
+      ]
+    },
+    "junior": {
+      "label": "Up to 2 years of work experience",
+      "text": "You have some professional context. Panels probe what you learned and the impact you created, not your title.",
+      "questions": [
+        "What is the biggest thing you have learned at work?",
+        "Explain your company's business model in two minutes.",
+        "Why leave your job after such a short time?"
+      ],
+      "actions": [
+        "Write three STAR stories (Situation, Task, Action, Result): a win, a failure, and leading without authority.",
+        "Quantify your impact: cost saved, time reduced, users or revenue added.",
+        "Prepare to explain why the MBA is the next step in your career, not an escape from it."
+      ]
+    },
+    "mid": {
+      "label": "2 to 5 years of work experience",
+      "text": "Work experience is a real differentiator, and the question is how clearly it connects to a specific post-MBA goal.",
+      "questions": [
+        "What do you want to do after the MBA, and why can you not do it now?",
+        "Tell me about a time you managed conflict at work.",
+        "What decision at work are you most proud of, and what did it cost?"
+      ],
+      "actions": [
+        "Define a short-term and long-term goal and explain exactly how the MBA bridges them.",
+        "Prepare leadership, conflict and ethics stories from your real work.",
+        "Be ready to discuss your industry's trends and your company's competitors."
+      ]
+    },
+    "senior": {
+      "label": "5 or more years of work experience",
+      "text": "Experienced candidates are considered for two-year, one-year and executive programmes. Panels expect depth, leadership and a mature, specific goal.",
+      "questions": [
+        "Why an MBA at this stage of your career?",
+        "Describe the largest team or budget you have managed and a decision that went wrong.",
+        "How will you contribute to a batch of younger classmates?"
+      ],
+      "actions": [
+        "Compare one-year and executive programmes with two-year MBAs against your career goal.",
+        "Prepare a leadership narrative: team size, decisions, trade-offs and outcomes.",
+        "Check what each programme expects in terms of GMAT, GRE or other test validity."
+      ]
+    }
+  },
+  "INTERESTS": {
+    "finance": {
+      "label": "Finance",
+      "roles": "Investment banking, corporate finance, equity research, asset management, risk and fintech.",
+      "interview": [
+        "Walk me through the three financial statements and how they connect.",
+        "What is happening in the markets this week, and what is your view?",
+        "How would you value a company in a sector you follow?"
+      ],
+      "pre": [
+        "Learn to read financial statements fluently.",
+        "Follow markets daily: indices, central bank decisions, major deals.",
+        "Begin basic valuation: discounted cash flow and multiples."
+      ],
+      "firstterm": "Join the finance or investment club and a case or stock-pitch competition. Recruiters look for early signals.",
+      "read": "Financial Intelligence (Berman and Knight)"
+    },
+    "marketing": {
+      "label": "Marketing",
+      "roles": "Brand management, product marketing, digital marketing, research and category management.",
+      "interview": [
+        "Which brand do you admire most, and what would you change?",
+        "How would you launch a new product in a crowded category?",
+        "How would you measure the success of a campaign?"
+      ],
+      "pre": [
+        "Analyse five brands: segment, positioning, pricing, channels, recent moves.",
+        "Run a small live project: a campaign, a page or a community event.",
+        "Learn basic analytics and consumer behaviour."
+      ],
+      "firstterm": "Join the marketing club and a brand or case competition. Start building a portfolio of brand analyses.",
+      "read": "Positioning (Ries and Trout)"
+    },
+    "consulting": {
+      "label": "Consulting",
+      "roles": "Strategy, management and operations consulting, and internal strategy teams.",
+      "interview": [
+        "Estimate the number of electric vehicles sold in India next year.",
+        "A client's profits have fallen by 20 percent. How would you approach this?",
+        "How would you decide whether a retailer should enter a new city?"
+      ],
+      "pre": [
+        "Learn case structures: profitability, market entry, pricing, growth.",
+        "Practise mental arithmetic and structured, MECE thinking out loud.",
+        "Read business press and think in drivers of revenue, cost and risk."
+      ],
+      "firstterm": "Join the consulting club early and find a case partner. Practice hours in the first term matter more than the last.",
+      "read": "Case Interview Secrets (Victor Cheng)"
+    },
+    "hr": {
+      "label": "HR / People",
+      "roles": "Talent acquisition, learning and development, HR business partnering and organisation development.",
+      "interview": [
+        "A high performer threatens to resign. What do you do?",
+        "How would you design an onboarding programme for a new graduate batch?",
+        "How would you handle a conflict between two team members?"
+      ],
+      "pre": [
+        "Read about motivation, engagement and performance management.",
+        "Understand labour-law basics and current debates on hybrid work and layoffs.",
+        "Collect examples of people leadership from your own experience."
+      ],
+      "firstterm": "Join the HR or people club and volunteer to organise something. Visible people skills are the signal here.",
+      "read": "Drive (Daniel Pink)"
+    },
+    "operations": {
+      "label": "Operations / Supply Chain",
+      "roles": "Supply chain, manufacturing, logistics, process excellence and project management.",
+      "interview": [
+        "How would you reduce delivery time by 20 percent without raising cost?",
+        "Where would you hold inventory for a product with unpredictable demand?",
+        "Walk me through the supply chain of a product you use daily."
+      ],
+      "pre": [
+        "Learn inventory, forecasting, lean and bottleneck basics.",
+        "Trace one product's supply chain end to end and identify its risks.",
+        "Consider a short certification if your profile lacks operations exposure."
+      ],
+      "firstterm": "Join the operations club and look for live projects with industry. Credibility comes from specifics.",
+      "read": "The Goal (Eliyahu Goldratt)"
+    }
+  },
+  "CH1": {
+    "intro": "The hours after an exam are quiet but valuable. Candidates who use them deliberately enter the next phase with fewer errors and less stress. This chapter covers what to do while the details are fresh and before results change your attention.",
+    "kit_title": "The document kit",
+    "kit": [
+      "Identity proof and recent passport-size photographs (with digital copies of your photograph and signature).",
+      "Class X, Class XII and graduation mark sheets (provisional versions if final ones are pending).",
+      "Work experience letters, joining and relieving letters, and recent payslips if applicable.",
+      "Category, reservation or other eligibility certificates, if relevant to you.",
+      "Scorecards and registration IDs for every exam.",
+      "Names and contact details of two referees, with their agreement to be contacted.",
+      "A one-page resume, tested for clarity and accuracy."
+    ],
+    "kit_note": "Scan everything in a single folder with consistent file names, and keep a second copy offline. Missing or mismatched documents cause more avoidable stress than almost any other issue in this season.",
+    "debrief_title": "The exam debrief",
+    "debrief_text": "Within three days of each exam, write down what happened while it is still vivid. The record helps if you retake, helps in other exams, and gives you honest material for interviews.",
+    "debrief_prompts": [
+      "Which sections felt controlled, and why?",
+      "Where did I lose time or accuracy?",
+      "What would I change in my approach next time?",
+      "What did the exam teach me about how I work under pressure?"
+    ],
+    "estimate": "**On answer keys and estimates.** Unofficial answer keys and memory-based estimates are noisy. Use them only to set a range such as 'likely 85 to 92', and make plans that hold across the whole range. Do not plan around a single number.",
+    "next_exam": "If another exam is still ahead, rest for a day or two, then resume with a shorter, targeted plan. Fatigue costs more than a missed day."
+  },
+  "CH3": {
+    "intro": "A good list is balanced, informed and tied to your goal. It is built from evidence about programmes and an honest read of your profile, not from rankings alone.",
+    "criteria_title": "What to compare",
+    "criteria": [
+      "**Curriculum and electives:** the breadth of courses, flexibility and depth in your area of interest.",
+      "**Placement outcomes:** read the report, not the headline. Look at the median, the distribution, the percentage placed and the sectors and roles hired, across two or three years.",
+      "**Faculty and learning method:** cases, projects, live industry work, and the culture of discussion.",
+      "**Alumni and peer network:** the strength of the network in your target function and city.",
+      "**Location and ecosystem:** proximity to recruiters, internships and start-up or industry activity.",
+      "**Cost and return:** total cost against the realistic range of outcomes, not the best case."
+    ],
+    "tiers_title": "Three tiers",
+    "tiers": [
+      "**Ambitious** (about three): programmes where your profile is a stretch but possible.",
+      "**Target** (about five): programmes where your profile clearly fits their criteria.",
+      "**Secure** (about three): programmes where you are likely to be selected and would be glad to attend."
+    ],
+    "selection_note": "Schools weigh academics, exam scores, work experience, diversity and the interview differently. Read each one's published selection criteria for the current year. A strong profile can offset a lower score in some schools and not in others.",
+    "tip": "Speak to at least two current students or alumni of every school on your final list. Ask about workload, placement reality and what they would have done differently."
+  },
+  "CH4": {
+    "intro": "Every selection panel asks versions of the same questions: why management, why now, why here, and what next. A prepared, honest, specific story answers all of them without sounding rehearsed.",
+    "structure_title": "The structure of a strong story",
+    "structure": [
+      "**Past:** what you have done, and the one or two moments that shaped your direction.",
+      "**Present:** the gap you have found, the skill, network or credential you need.",
+      "**Future:** a specific short-term goal and a broader long-term ambition, linked to what this programme provides."
+    ],
+    "proof": "**The rule of three proofs.** For every claim you make about yourself, have one concrete example ready. 'I am a leader' is an assertion. 'I led a team of eight through a delayed launch and delivered it in nine days' is a proof.",
+    "goals_note": "Goals should be specific enough to be believable and flexible enough to survive a follow-up question. 'I want to be a product manager in a health-technology company' is stronger than 'I want to do something in business'.",
+    "worksheet_title": "Story worksheet",
+    "worksheet_prompts": [
+      "The moment that made me consider management:",
+      "Why an MBA, and why now:",
+      "My short-term goal (first role after the MBA):",
+      "My long-term goal (ten years):",
+      "Three proofs of my strengths (one line each):"
+    ]
+  },
+  "CH5": {
+    "intro": "Interviews, group discussions and written-ability tests are where many selections are decided. Panels are not looking for perfection. They look for clarity, self-awareness, structure and the ability to think under pressure.",
+    "wat_title": "Written ability test",
+    "wat": [
+      "Structure: a short opening that states your position, two or three supported points, a balanced counter-view, and a conclusion.",
+      "Use one specific example per point. Examples carry more credibility than general claims.",
+      "Practise within the time limit. Clear and finished beats ambitious and unfinished.",
+      "Read widely on current topics and write short responses on them, three times a week."
+    ],
+    "gd_title": "Group discussion",
+    "gd_text": "A group discussion assesses how you contribute, listen and move a conversation forward. It is not won by speaking the most.",
+    "gd_do": [
+      "Enter early with a point that adds something, not with a summary of what has been said.",
+      "Build on others by name and with a clear link to their point.",
+      "Bring in quiet members, and help the group when it gets stuck.",
+      "Close with a short, fair summary if the moment comes."
+    ],
+    "gd_avoid": [
+      "Interrupting, shouting over others or dominating the room.",
+      "Repeating points, or quoting statistics you cannot defend.",
+      "Staying silent until the last two minutes."
+    ],
+    "pi_title": "Personal interview",
+    "pi_text": "Your resume is the script. Panels pick items from it and probe them. Anything you list must be defensible in detail, and any claim you make must be backed by an example.",
+    "pi_tips": [
+      "Aim for answers of sixty to ninety seconds. Stop, and let the panel direct the next step.",
+      "When you do not know, say so briefly and reason aloud. Panels reward honest thinking over bluffing.",
+      "Handle stress questions calmly. They test composure more than content.",
+      "Prepare questions to ask the panel that you actually want answered."
+    ],
+    "current_title": "Current affairs and general awareness",
+    "current_text": "Follow one national business newspaper and one weekly analysis each day. Maintain a notebook of ten live topics across economy, business, technology, society and global affairs. For each topic, record the facts, the two opposing views and your own considered view.",
+    "mock_title": "A mock plan for the interview season",
+    "mock_rows": [
+      [
+        "Weekly",
+        "Two mock personal interviews, one mock group discussion and three written responses."
+      ],
+      [
+        "After each mock",
+        "Write down the question you handled worst and rework it before the next session."
+      ],
+      [
+        "Three days before",
+        "Revise your resume, story, current-affairs notebook and the school's own information."
+      ],
+      [
+        "The day before",
+        "Confirm travel and documents, rest well and stop preparing by evening."
+      ]
+    ],
+    "day_checklist": [
+      "Original documents and photocopies, arranged in order.",
+      "Travel plan with a buffer for delays, and the venue confirmed.",
+      "Formal, comfortable attire prepared in advance.",
+      "Water, a pen, a notebook and a charged phone.",
+      "Arrive early, and treat everyone you meet on the way as part of the evaluation."
+    ]
+  },
+  "CH6": {
+    "intro": "This chapter helps you decide with evidence, finance your choice responsibly and keep options open. It also sets out what to do if the cycle does not go as planned.",
+    "matrix_title": "The weighted decision matrix",
+    "matrix_text": "Choose six or seven criteria that matter to you, give each a weight out of ten, and score each offer from one to ten. Multiply and total. The number is not the decision, but it exposes what you are really valuing.",
+    "matrix_criteria": [
+      "Career outcomes in my target function",
+      "Curriculum and learning",
+      "Alumni and peer network",
+      "Location and ecosystem",
+      "Total cost and return",
+      "Personal fit and wellbeing"
+    ],
+    "cost_title": "Total cost of each option",
+    "cost_rows": [
+      [
+        "Tuition and fees for the whole programme",
+        ""
+      ],
+      [
+        "Accommodation, food and living costs",
+        ""
+      ],
+      [
+        "Books, travel and incidental costs",
+        ""
+      ],
+      [
+        "Salary and savings you give up (opportunity cost)",
+        ""
+      ],
+      [
+        "Total",
+        ""
+      ]
+    ],
+    "loan_title": "Financing your education",
+    "loan": [
+      "**Compare lenders on total cost,** not just the headline interest rate: processing fees, moratorium period, repayment schedule and prepayment terms.",
+      "**Understand collateral requirements** early, as they differ by lender and loan size.",
+      "**Apply to scholarships and fee waivers** wherever they are offered, and note each deadline.",
+      "**Estimate your post-MBA repayment** against a realistic, not the best-case, starting salary.",
+      "**Keep a buffer** of several months of living costs for the unexpected."
+    ],
+    "wait_title": "Waitlists and multiple offers",
+    "wait": [
+      "Accept the offer you would genuinely attend by its deadline, and keep paying only for what you need to hold.",
+      "Check refund and withdrawal rules before you pay anything non-refundable.",
+      "If you hold a waitlisted place you would prefer, ask politely about the likely movement and update the school on any new achievement.",
+      "When you decline, write promptly and courteously. Your decision frees a place for someone else, and the network is small."
+    ],
+    "planb_title": "Plan B: your second path if the cycle does not go as planned",
+    "planb": [
+      "**Retake and reapply.** A realistic option when you can identify and fix the cause of the shortfall.",
+      "**Broaden the list.** Consider other exams and institutes that are still open this cycle.",
+      "**Strengthen the profile.** Work experience, certifications, projects and a sharper story improve the next application.",
+      "**Consider other routes.** One-year or executive programmes, lateral moves in your current field, or a specialised master's programme.",
+      "**Protect your confidence.** A single cycle does not measure your potential. Many strong careers began on the second attempt."
+    ]
+  },
+  "CH7": {
+    "intro": "The months before joining are a rare opportunity: you are free of coursework and old routines. Use them to build foundations and settle your life, not to cram.",
+    "plan_title": "A pre-MBA plan by time available",
+    "plan_rows": [
+      [
+        "Four or more weeks",
+        "Accounting basics (statements, ratios), spreadsheets (lookups, pivots, simple models), and statistics (distributions, hypothesis tests)."
+      ],
+      [
+        "Two to four weeks",
+        "Concentrate on your weakest foundation and read one good business book each week."
+      ],
+      [
+        "Under two weeks",
+        "Skip new content. Settle logistics, rest and spend time with family and friends."
+      ]
+    ],
+    "logistics_title": "Logistics checklist",
+    "logistics": [
+      "Fee payment confirmed and receipts saved, with the joining schedule noted.",
+      "All originals and photocopies required at registration, in a single folder.",
+      "Accommodation arranged, including a deposit and the hostel or housing rules.",
+      "Travel booked with a margin, and a plan for your first few days in a new place.",
+      "Laptop, internet access, and a basic wardrobe for classes, events and interviews.",
+      "Health insurance, a basic medical check and prescriptions, if needed.",
+      "A bank account that works for fee payments, and a first-month budget."
+    ],
+    "relocation_title": "If you are moving to a new city",
+    "relocation": [
+      "Arrange temporary accommodation for the first week if permanent housing is not confirmed.",
+      "Find out about local transport, food, medical care and emergency contacts before you arrive.",
+      "Make contact with seniors or alumni in the city. They are the fastest source of practical advice."
+    ],
+    "loan_title": "If you are financing with a loan",
+    "loan": [
+      "Confirm the disbursement schedule so that fee deadlines are never at risk.",
+      "Keep all sanction letters and repayment terms in one folder.",
+      "Set a monthly budget now. Early overspending is the most common cause of later stress."
+    ],
+    "wellbeing": "**Wellbeing.** Establish a sleep and exercise routine before the term begins. The first term is intense, and routines are harder to build in the middle of it than before it.",
+    "reading_title": "Reading that pays off",
+    "reading": [
+      "Thinking, Fast and Slow (Daniel Kahneman): how decisions are really made.",
+      "Good Strategy, Bad Strategy (Richard Rumelt): what strategy is and is not.",
+      "Financial Intelligence (Karen Berman and Joe Knight): finance for non-finance people.",
+      "Influence (Robert Cialdini): the psychology of persuasion."
+    ]
+  },
+  "CH8": {
+    "intro": "The first day and the first month matter more than they seem. Habits, friendships and reputations form quickly. This chapter helps you start well.",
+    "day1_title": "Day one",
+    "day1": [
+      "Arrive early, with documents in order, and introduce yourself to people around you.",
+      "Listen closely at orientation: policies, grading, attendance and deadlines are explained once.",
+      "Note the names of staff, faculty and student leaders. You will need them more than you expect.",
+      "Say little about yourself that you cannot back up. First impressions travel."
+    ],
+    "month_title": "The first month",
+    "month": [
+      [
+        "Academics",
+        "Do the reading before class. Use the first assessments to calibrate how much time each course needs."
+      ],
+      [
+        "Study group",
+        "Choose people with complementary strengths and the same standards, not only friends."
+      ],
+      [
+        "Networking",
+        "Ask seniors and alumni specific questions. Specific requests get responses, general ones do not."
+      ],
+      [
+        "Clubs",
+        "Pick two to three clubs and take a visible role in one. Depth beats breadth."
+      ],
+      [
+        "Career",
+        "Start a short running document of experiences, wins and learning. It becomes the raw material for every future interview."
+      ],
+      [
+        "Wellbeing",
+        "Protect sleep, exercise and a weekly time with people from outside the batch."
+      ]
+    ],
+    "mistakes_title": "Common first-month mistakes",
+    "mistakes": [
+      "Joining too many clubs and committees, and doing each badly.",
+      "Comparing your pace with the loudest people in the room.",
+      "Treating grades as irrelevant, or as everything.",
+      "Neglecting sleep and health in the first six weeks.",
+      "Waiting to be noticed instead of asking for opportunities."
+    ],
+    "closing": "The MBA is a two-year investment of money, energy and time. Most of its value comes from the choices you make in the first weeks and the standards you set for yourself. Begin as you mean to continue."
+  },
+  "GLOSSARY": [
+    [
+      "Percentile",
+      "The percentage of candidates in an exam who scored at or below you."
+    ],
+    [
+      "Sectional cut-off",
+      "A minimum score required in each section, in addition to the overall score."
+    ],
+    [
+      "WAT",
+      "Written ability test, a short essay written under time pressure."
+    ],
+    [
+      "GD",
+      "Group discussion, in which a panel observes how candidates discuss a topic."
+    ],
+    [
+      "PI",
+      "Personal interview, in which a panel assesses your profile, goals and fit."
+    ],
+    [
+      "Convert",
+      "A candidate who receives an offer after an interview call, and the school's conversion list."
+    ],
+    [
+      "Waitlist",
+      "A ranked list of candidates who may receive an offer if seats open up."
+    ],
+    [
+      "Opportunity cost",
+      "The income and experience you give up by studying instead of working."
+    ],
+    [
+      "STAR",
+      "A story format: Situation, Task, Action, Result."
+    ]
+  ],
+  "SOURCES_NOTE": "Dates, fees, eligibility, formats and cut-offs change every year. Always confirm them on each exam's official website and each school's admissions page before you act. Where this guide and an official source differ, the official source is right.",
+  "CHAPTERS": {
+    "1": {
+      "title": "After the Exam: Your First Seven Days",
+      "pills": [
+        "what to do after CAT",
+        "answer key range",
+        "document kit",
+        "exam debrief"
+      ]
+    },
+    "2": {
+      "title": "Results: Reading Your Scorecard and Percentile",
+      "pills": [
+        "percentile vs score",
+        "sectional cut-off",
+        "multiple exams",
+        "retake decision"
+      ]
+    },
+    "3": {
+      "title": "Shortlisting: Building Your B-School List",
+      "pills": [
+        "B-school shortlist",
+        "ambitious, target, secure",
+        "placement report",
+        "selection criteria"
+      ]
+    },
+    "4": {
+      "title": "Your Story: Why MBA, Why Now",
+      "pills": [
+        "why MBA",
+        "tell me about yourself",
+        "resume and SOP",
+        "freshers and work-ex"
+      ]
+    },
+    "5": {
+      "title": "WAT, GD and PI: Interview Season",
+      "pills": [
+        "WAT-PI preparation",
+        "GD topics",
+        "PI questions",
+        "mock interviews"
+      ]
+    },
+    "6": {
+      "title": "Choosing Your B-School: Offers and Decisions",
+      "pills": [
+        "choosing between offers",
+        "fees and cost",
+        "waitlist",
+        "plan B"
+      ]
+    },
+    "7": {
+      "title": "Pre-MBA Preparation: Before You Join",
+      "pills": [
+        "before joining MBA",
+        "pre-MBA courses",
+        "joining checklist",
+        "accounting and excel"
+      ]
+    },
+    "8": {
+      "title": "Orientation and Your First Month",
+      "pills": [
+        "MBA first term",
+        "orientation week",
+        "clubs and committees",
+        "summer internship"
+      ]
+    }
+  },
+  "STAGE_IFTHEN": {
+    "awaiting": [
+      [
+        "you want to refresh the answer key again",
+        "write one line in your exam debrief and do thirty minutes of interview practice"
+      ],
+      [
+        "it is evening and tomorrow has no plan",
+        "pick one task from your priorities and put it on your calendar"
+      ],
+      [
+        "a friend quotes a different percentile estimate",
+        "remind yourself that your plan works across the whole range"
+      ]
+    ],
+    "results": [
+      [
+        "your scorecard arrives",
+        "note the sectional percentiles within 24 hours and mark which cut-offs you clear"
+      ],
+      [
+        "a deadline is under two weeks away",
+        "finish that application first and schedule the rest"
+      ],
+      [
+        "you are unsure about a school",
+        "book a 20-minute call with a student or alumnus this week"
+      ]
+    ],
+    "calls": [
+      [
+        "you receive an interview call",
+        "confirm travel and documents the same day and book two mocks before it"
+      ],
+      [
+        "a mock interview goes badly",
+        "write down the hardest question and rework your answer before the next mock"
+      ],
+      [
+        "you feel nervous before the panel",
+        "say 'I am excited' out loud before you walk in"
+      ]
+    ],
+    "offers": [
+      [
+        "you hold more than one offer",
+        "complete the decision matrix before you discuss it with anyone"
+      ],
+      [
+        "a fee deadline is three days away",
+        "confirm the payment and refund terms today"
+      ],
+      [
+        "you decide to decline an offer",
+        "write to the school within a day"
+      ]
+    ],
+    "joining": [
+      [
+        "you get a free hour",
+        "spend it on the weakest foundation on your list"
+      ],
+      [
+        "you catch yourself over-preparing",
+        "switch to a logistics item, then rest"
+      ],
+      [
+        "the first week feels overwhelming",
+        "message one senior with a specific question"
+      ]
+    ],
+    "firstweek": [
+      [
+        "an invitation to a club or event arrives",
+        "accept only if it fits the two commitments you chose"
+      ],
+      [
+        "a class is confusing",
+        "write the question down and ask a senior or faculty within 48 hours"
+      ],
+      [
+        "you are tired by evening",
+        "stop at your set hour; sleep is part of the plan"
+      ]
+    ]
+  },
+  "CHAPTER_IFTHEN": {
+    "1": [
+      [
+        "an exam ends",
+        "write the debrief within three days"
+      ],
+      [
+        "your documents are scattered",
+        "scan them into one folder tonight"
+      ]
+    ],
+    "2": [
+      [
+        "your scorecard arrives",
+        "note sectional percentiles before you read any rankings"
+      ],
+      [
+        "you hold scores from two exams",
+        "lead with the exam that opens the doors you want"
+      ]
+    ],
+    "3": [
+      [
+        "you add a school to the list",
+        "read its selection criteria and recent placement report first"
+      ],
+      [
+        "your list sits in one tier",
+        "add schools until each tier has at least three"
+      ]
+    ],
+    "4": [
+      [
+        "you answer 'Why MBA?'",
+        "give one real example within the first minute"
+      ],
+      [
+        "your story sounds rehearsed",
+        "retell it from memory in different words"
+      ]
+    ],
+    "5": [
+      [
+        "you are asked something you do not know",
+        "say so briefly, then reason aloud"
+      ],
+      [
+        "you freeze in a group discussion",
+        "make one short point that builds on the last speaker"
+      ]
+    ],
+    "6": [
+      [
+        "two offers look equal",
+        "choose the one that scores higher on the criteria you weighted most"
+      ],
+      [
+        "a fee deadline approaches",
+        "check the refund terms before paying"
+      ]
+    ],
+    "7": [
+      [
+        "you have a free hour",
+        "use it on your top foundation topic"
+      ],
+      [
+        "you feel behind",
+        "pick one small item on the checklist and finish it"
+      ]
+    ],
+    "8": [
+      [
+        "you meet someone new on day one",
+        "ask why they chose this programme"
+      ],
+      [
+        "the workload feels heavy",
+        "list the week's top three tasks and do them in order"
+      ]
+    ]
+  },
+  "REFRAME": "**Nervous before an interview? Try saying you are excited.** In experiments at Harvard Business School, people who told themselves 'I am excited' before an anxiety-provoking task, such as public speaking or a maths test, performed better than people who tried to calm down (Brooks, 2014). Nerves and excitement feel similar in the body, so treat the energy as useful. It is a technique, not a guarantee.",
+  "HOW_TO_USE": "Each chapter ends with an If-Then plan. Research on implementation intentions found that deciding in advance when and how you will act, in the form 'If this happens, then I will do that', makes people more likely to follow through (Gollwitzer and Sheeran, 2006, across 94 studies). Tick the checklists as you go. Seeing your progress is motivating, and your journey path shows where you are.",
+  "PROFILE": {
+    "GRAD": {
+      "final": "In final year of graduation",
+      "recent": "Graduated in the last year",
+      "mid": "Graduated 1 to 3 years ago",
+      "older": "Graduated more than 3 years ago"
+    },
+    "ACAD": {
+      "strong": [
+        "Consistently strong",
+        "Your record is an asset. Be ready to say what drove it, and avoid presenting marks as your whole story."
+      ],
+      "steady": [
+        "Steady and solid",
+        "A steady record is common among admitted candidates. Schools weigh it alongside exam score and experience, so strengthen the other parts: projects, leadership and a clear story."
+      ],
+      "mixed": [
+        "Mixed, with dips or lower marks",
+        "Panels often ask about dips. Prepare a short, factual explanation, the lesson, and evidence of improvement since. Do not blame others or over-apologise."
+      ]
+    },
+    "FLAGS": {
+      "backlog": [
+        "Backlogs or an academic dip",
+        "Answer in three beats: what happened, what changed, and proof (later grades, projects). Panels test honesty more than the dip itself."
+      ],
+      "gap": [
+        "Gap year or break",
+        "Account for the time: what you did, what you learned, and how it supports your MBA goal. A gap with a purpose is rarely a problem; vagueness is."
+      ],
+      "pg": [
+        "Postgraduate degree",
+        "Expect: why another degree before an MBA? Have a distinct reason and say what the MBA adds that the degree did not."
+      ],
+      "cert": [
+        "Professional certification (CA, CFA, CS, FRM)",
+        "Link it to your goal. Expect questions on why you are moving beyond the certification, or how the MBA complements it."
+      ],
+      "research": [
+        "Research, internship or project work",
+        "Convert it into STAR stories. A real project with a measurable outcome is strong material, especially for freshers."
+      ],
+      "achieve": [
+        "Awards, sport or leadership roles",
+        "Pick one or two and be ready with specifics. Panels remember what you personally did, not the title."
+      ]
+    },
+    "IND": {
+      "it": [
+        "IT, software or analytics",
+        "Panels often ask why you are leaving a technical path. Frame the MBA as a move towards decisions, customers or business ownership, and cite a project where you saw that gap.",
+        "You have a stable tech career. Why an MBA now?"
+      ],
+      "fin": [
+        "Banking, finance or insurance",
+        "Show depth in one product or process, then a clear reason to move towards strategy, investing or leadership.",
+        "What did your role teach you about risk?"
+      ],
+      "cons": [
+        "Consulting or advisory",
+        "Have two client stories with the problem, your role and the measurable result. Say what an MBA adds to your consulting path.",
+        "Tell me about a recommendation the client rejected."
+      ],
+      "mfg": [
+        "Manufacturing, core engineering or infrastructure",
+        "Lead with scale: cost, quality, safety, throughput or timelines in numbers. Explain why you want the business side now.",
+        "How did you improve a process, and by how much?"
+      ],
+      "startup": [
+        "Startup, entrepreneurship or family business",
+        "Be specific about what you owned and what resulted. Explain why you want structure, a network and a wider toolkit now.",
+        "What did you learn from what did not work?"
+      ],
+      "govt": [
+        "Government, PSU or defence",
+        "Explain the move to the private sector or to broader leadership with concrete motivation, and show comfort with metrics.",
+        "Why leave a secure path for an MBA?"
+      ],
+      "other": [
+        "Another sector",
+        "Choose the two most transferable things you did and show their results with numbers.",
+        "What is the most important thing you delivered in your role?"
+      ]
+    },
+    "ROLE": {
+      "tech": [
+        "Technical or engineering role",
+        "Quantify scale (users, systems, cost saved, time cut) and show where you worked with business teams."
+      ],
+      "ops": [
+        "Operations or delivery role",
+        "Use numbers on turnaround, quality, cost and escalations. Show how you handled something that went wrong."
+      ],
+      "sales": [
+        "Sales or business development",
+        "Prepare revenue, targets and one lost deal with the lesson. Show how you read customers, not only how you close."
+      ],
+      "analyst": [
+        "Analyst or research role",
+        "Show a decision your analysis changed. Be ready to explain method simply, as if to a non-expert."
+      ],
+      "mgr": [
+        "People or team manager",
+        "Prepare one story each on motivating, correcting and developing a team member, with outcomes."
+      ],
+      "other": [
+        "Another type of role",
+        "Describe what you owned, who you worked with and what improved because of you."
+      ]
+    },
+    "LEAD": {
+      "none": "No formal leadership yet",
+      "informal": "Guided juniors or interns informally",
+      "small": "Led a team of two to five",
+      "large": "Led a team of six or more"
+    },
+    "LEADTXT": {
+      "none": "Leadership is not only titles. Find two moments where you took initiative, influenced a decision or helped a peer succeed, and prepare them as STAR stories.",
+      "informal": "Informal leadership counts when it is specific. Prepare one story about guiding a junior and what changed for them or the project.",
+      "small": "Prepare one story about a conflict in your team and how you resolved it, one on a missed deadline, and one on developing a person.",
+      "large": "Expect questions on managing people: hiring, performance, conflict and difficult conversations. Prepare candid examples, including one mistake."
+    },
+    "EMPL": {
+      "employed": "Currently employed",
+      "notice": "Serving notice or about to leave",
+      "notworking": "Not working at the moment"
+    },
+    "EMPLTXT": {
+      "employed": "Check how your employer and your programme timeline fit, including notice period and any bond or no-objection requirement.",
+      "notice": "Confirm your relieving date against your joining date and keep your relieving letter and experience certificates ready.",
+      "notworking": "Be ready to explain the break in one honest sentence and show what you did during it: learning, projects, preparation."
+    },
+    "SWITCH": {
+      "same": "Stay in my current function or sector and move up",
+      "change": "Switch function or sector",
+      "unsure": "I am not sure yet"
+    },
+    "SWITCHTXT": {
+      "same": "Show the next level you cannot reach without an MBA: a bigger scope, a wider toolkit or a stronger network. Be specific about the role you want.",
+      "change": "Prepare a bridge story: the skills that transfer, the steps you have already taken (courses, projects, conversations) and why now. Panels ask this directly.",
+      "unsure": "Choose one primary goal before interviews. An answer built on exploring sounds weaker than one built on a plan, even if the plan can change."
+    }
+  }
+}

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900">
+ <defs>
+  <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#164047"/><stop offset="1" stop-color="#75b8ac"/></linearGradient>
+  <filter id="paper"><feTurbulence baseFrequency=".52" numOctaves="3" stitchTiles="stitch"/></filter>
+ </defs>
+ <rect width="1600" height="900" fill="url(#sky)"/>
+ <circle cx="1020" cy="360" r="180" fill="#ffb872"/>
+ <path d="M0 480 Q320 380 810 580 T1600 450V900H0" fill="#164047" opacity=".55"/>
+ <g fill="none" stroke="#ffcf97" stroke-width="5"><circle cx="1020" cy="360" r="55"/><circle cx="1020" cy="360" r="110"/><circle cx="1020" cy="360" r="165"/><circle cx="1020" cy="360" r="220"/><circle cx="1020" cy="360" r="275"/><circle cx="1020" cy="360" r="330"/><circle cx="1020" cy="360" r="385"/><circle cx="1020" cy="360" r="440"/><circle cx="1020" cy="360" r="495"/><circle cx="1020" cy="360" r="550"/><circle cx="1020" cy="360" r="605"/></g><path d="M0 800L1020 360 0 850" fill="#ffd593"/>
+ <path d="M0 730 Q270 590 790 760 T1600 620V900H0" fill="#164047" opacity=".82"/>
+ <rect width="1600" height="900" filter="url(#paper)" opacity=".25"/>
+</svg>

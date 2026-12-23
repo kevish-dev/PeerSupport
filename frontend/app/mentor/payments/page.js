@@ -273,7 +273,7 @@ export default function MentorPaymentsPage() {
             event.preventDefault();
             if (!payoutDisabled && !requestingPayout && payoutAmount) void handleRequestPayout();
           }}>
-            <div className="flex items-center border border-[var(--rule)] overflow-hidden flex-1 min-w-[min(100%,12rem)] max-w-sm">
+            <div className="flex items-center rounded-lg border border-[var(--field-border)] overflow-hidden flex-1 min-w-[min(100%,12rem)] max-w-sm">
               <span className="px-4 py-3 bg-[var(--tint)] text-[var(--muted)] font-bold text-sm border-r border-[var(--rule)]">
                 ₹
               </span>
@@ -434,7 +434,7 @@ export default function MentorPaymentsPage() {
                         className="flex flex-col sm:flex-row sm:justify-between border border-[var(--rule)] p-5 gap-4"
                       >
                         <div className="flex gap-4 relative">
-                          <div className="flex h-12 w-12 shrink-0 items-center justify-center border border-[var(--rule)] bg-[var(--gold-tint)] text-[#715018]">
+                          <div className="flex h-12 w-12 shrink-0 items-center justify-center border border-[var(--rule)] bg-[var(--plum-tint)] text-[var(--ink)]">
                             <ArrowDownLeft size={20} strokeWidth={2.5} />
                           </div>
                           <div className="flex flex-col justify-center">

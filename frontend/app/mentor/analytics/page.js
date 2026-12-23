@@ -145,7 +145,7 @@ function HorizontalBar({ name, value, maxValue, color, format = "currency" }) {
       <span className="text-xs font-bold text-[var(--muted)] w-32 truncate shrink-0">
         {name}
       </span>
-      <div className="flex-1 h-3 bg-[var(--tint)] rounded-full overflow-hidden">
+      <div className="flex-1 h-3 bg-[var(--progress-track)] rounded-full overflow-hidden">
         <div
           className="h-full rounded-full motion-safe:transition-colors duration-700"
           style={{ width: `${Math.max(pct, 2)}%`, backgroundColor: color }}
@@ -354,7 +354,7 @@ export default function MentorAnalyticsPage() {
                         </td>
                         <td className="py-3">
                           <div className="flex items-center gap-3 justify-end">
-                            <div className="w-24 h-2 bg-[var(--tint)] rounded-full overflow-hidden">
+                            <div className="w-24 h-2 bg-[var(--progress-track)] rounded-full overflow-hidden">
                               <div
                                 className="h-full rounded-full motion-safe:transition-colors duration-700"
                                 style={{
@@ -405,7 +405,7 @@ export default function MentorAnalyticsPage() {
               subtitle="After platform fee"
             />
             <div className="flex flex-col items-start gap-2 p-4 border border-[var(--rule)] bg-[var(--surface)]">
-              <div className="flex items-center justify-center w-9 h-9 bg-[var(--gold-tint)]">
+              <div className="flex items-center justify-center w-9 h-9 rounded-lg bg-[var(--tint)]">
                 <TrendingUp size={18} className="text-[#715018]" strokeWidth={2.5} />
               </div>
               <div>
@@ -442,7 +442,7 @@ export default function MentorAnalyticsPage() {
               label="Avg Per Session"
             />
             <div className="flex flex-col items-start gap-2 p-4 border border-[var(--rule)] bg-[var(--surface)]">
-              <div className="flex items-center justify-center w-9 h-9 bg-[var(--tint)]">
+              <div className="flex items-center justify-center w-9 h-9 rounded-lg bg-[var(--tint)]">
                 <Sparkles size={18} className="text-[var(--accent)]" strokeWidth={2.5} />
               </div>
               <div>
@@ -527,9 +527,9 @@ export default function MentorAnalyticsPage() {
                     <span className="text-sm font-bold text-[var(--muted)] w-6 text-right">
                       {s.star}★
                     </span>
-                    <div className="flex-1 h-3.5 bg-[var(--tint)] rounded-full overflow-hidden">
+                    <div className="flex-1 h-3.5 bg-[var(--progress-track)] rounded-full overflow-hidden">
                       <div
-                        className="h-full rounded-full motion-safe:transition-colors duration-700 bg-[var(--soft)]"
+                        className="h-full rounded-full motion-safe:transition-colors duration-700 bg-[var(--plum)]"
                         style={{ width: `${Math.max(s.percentage, 1)}%` }}
                       />
                     </div>
@@ -627,7 +627,7 @@ export default function MentorAnalyticsPage() {
               </h3>
               <div className="flex items-center gap-4">
                 <div className="flex-1">
-                  <div className="h-4 bg-[var(--tint)] rounded-full overflow-hidden">
+                  <div className="h-4 bg-[var(--progress-track)] rounded-full overflow-hidden">
                     <div
                       className="h-full rounded-full bg-[#22C55E] motion-safe:transition-colors duration-700"
                       style={{
@@ -696,7 +696,7 @@ export default function MentorAnalyticsPage() {
                   {utilisationMetrics.slotUtilisationRate}%
                 </span>
               </div>
-              <div className="h-4 bg-[var(--tint)] rounded-full overflow-hidden">
+              <div className="h-4 bg-[var(--progress-track)] rounded-full overflow-hidden">
                 <div
                   className="h-full rounded-full bg-[var(--ink)] motion-safe:transition-colors duration-700"
                   style={{
@@ -719,9 +719,9 @@ export default function MentorAnalyticsPage() {
                   {utilisationMetrics.cancellationRate}%
                 </span>
               </div>
-              <div className="h-4 bg-[var(--tint)] rounded-full overflow-hidden">
+              <div className="h-4 bg-[var(--progress-track)] rounded-full overflow-hidden">
                 <div
-                  className="h-full rounded-full bg-[var(--soft)] motion-safe:transition-colors duration-700"
+                  className="h-full rounded-full bg-[var(--plum)] motion-safe:transition-colors duration-700"
                   style={{
                     width: `${Math.max(utilisationMetrics.cancellationRate, 2)}%`,
                   }}
@@ -762,7 +762,7 @@ export default function MentorAnalyticsPage() {
                   {utilisationMetrics.freeCancellationsUsed} / {utilisationMetrics.freeCancellationsTotal} Used
                 </span>
               </div>
-              <div className="h-3 bg-[var(--tint)] rounded-full overflow-hidden">
+              <div className="h-3 bg-[var(--progress-track)] rounded-full overflow-hidden">
                 <div
                   className="h-full rounded-full motion-safe:transition-colors duration-700"
                   style={{

@@ -85,7 +85,7 @@ export default function BookingDialog({ booking, open, onChanged, onRestoreFocus
           onCloseAutoFocus={(event) => { event.preventDefault(); onRestoreFocus(); }}
           onEscapeKeyDown={preventDismiss}
           onInteractOutside={preventDismiss}
-          className={`pointer-events-auto flex max-h-[calc(100dvh-0.75rem)] w-full max-w-4xl flex-col overflow-hidden rounded-t-2xl border bg-white text-zinc-950 shadow-2xl outline-none dark:bg-zinc-900 dark:text-zinc-100 sm:max-h-[calc(100dvh-2.5rem)] sm:rounded-2xl ${border} ${styles.panel}`}
+          className={`pointer-events-auto flex max-h-[calc(100dvh-0.75rem)] w-full max-w-4xl flex-col overflow-hidden rounded-t-2xl border bg-white text-zinc-950 shadow-lg outline-none dark:bg-zinc-900 dark:text-zinc-100 sm:max-h-[calc(100dvh-2.5rem)] sm:rounded-2xl ${border} ${styles.panel}`}
         >
           <header className={`flex shrink-0 items-start gap-2 border-b px-4 py-4 sm:px-6 ${border}`}>
             <div className="min-w-0 flex-1">
@@ -102,12 +102,12 @@ export default function BookingDialog({ booking, open, onChanged, onRestoreFocus
               <X size={17} aria-hidden="true" />
             </Dialog.Close>
           </header>
-          <div role="tablist" aria-label="Booking tabs" ref={tabList} className={`flex shrink-0 gap-4 border-b px-4 sm:px-6 ${border}`}>
+          <div role="tablist" aria-label="Booking tabs" ref={tabList} className={`flex shrink-0 flex-wrap gap-2 border-b px-4 pb-2 sm:px-6 ${border}`}>
             {tabs.map((value) => (
               <button
                 key={value} type="button" role="tab" id={`${id}-${value}-tab`} aria-controls={`${id}-${value}`}
                 aria-selected={tab === value} tabIndex={tab === value ? 0 : -1} disabled={busy && tab !== value}
-                className={`min-h-11 border-b-2 px-1.5 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-indigo-500 ${tab === value ? "border-indigo-600 text-indigo-700 dark:border-indigo-400 dark:text-indigo-300" : `border-transparent ${muted}`}`}
+                className={`min-h-11 rounded-lg px-2.5 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-indigo-500 ${tab === value ? "bg-[var(--plum)] text-white dark:bg-[var(--plum-dark-mode)]" : `hover:bg-zinc-100 dark:hover:bg-zinc-800 ${muted}`}`}
                 onClick={() => chooseTab(value)}
                 onKeyDown={(event) => {
                   if (busy || !["ArrowRight", "ArrowLeft", "Home", "End"].includes(event.key)) return;

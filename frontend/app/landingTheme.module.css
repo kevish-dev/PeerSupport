@@ -13,11 +13,11 @@
 }
 
 .theme {
-  --ink: #3D1F46;
+  --ink: var(--plum);
   --accent: #87518B;
   --soft: #C9A66B;
-  --paper: #FAF5F0;
-  --rule: color-mix(in srgb, var(--soft) 65%, var(--paper));
+  --paper: var(--canvas);
+  --rule: #e9e1e1;
   --nav-height: 4.35rem;
   --content-width: 90rem;
   --gutter: max(clamp(1rem, 3vw, 3rem), calc((100% - var(--content-width)) / 2));
@@ -36,6 +36,7 @@
 }
 
 .brandMark {
+  border-radius: var(--control-radius);
   display: grid;
   place-items: center;
   width: 2.25rem;

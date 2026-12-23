@@ -193,7 +193,7 @@ export default function AdminCommandPalette({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-xl rounded-3xl admin-bg-card admin-border-base border shadow-2xl overflow-hidden admin-text-base flex flex-col max-h-[75vh]"
+        className="w-full max-w-xl rounded-2xl admin-bg-card admin-border-base border shadow-lg overflow-hidden admin-text-base flex flex-col max-h-[75vh]"
         onClick={(e) => e.stopPropagation()}
         onKeyDown={handleKeyDown}
       >
@@ -236,9 +236,9 @@ export default function AdminCommandPalette({
                     onClose();
                   }}
                   onMouseEnter={() => setSelectedIndex(index)}
-                  className={`flex items-center justify-between p-3 rounded-2xl cursor-pointer transition-all duration-150 ${
+                  className={`flex items-center justify-between p-3 rounded-xl cursor-pointer transition-all duration-150 ${
                     isSelected
-                      ? "bg-indigo-500/15 border border-indigo-500/30 text-indigo-500 dark:text-indigo-400"
+                      ? "bg-[var(--admin-accent)] border border-transparent text-white"
                       : "border border-transparent hover:admin-bg-inner admin-text-base"
                   }`}
                 >
@@ -246,17 +246,17 @@ export default function AdminCommandPalette({
                     <div
                       className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition-colors ${
                         isSelected
-                          ? "bg-indigo-500 text-white"
+                          ? "bg-white/10 text-white"
                           : "admin-bg-inner admin-text-muted"
                       }`}
                     >
                       <Icon className="w-4 h-4" />
                     </div>
                     <div className="min-w-0">
-                      <p className={`text-sm font-semibold truncate ${isSelected ? "text-indigo-600 dark:text-indigo-300" : "admin-text-base"}`}>
+                      <p className={`text-sm font-semibold truncate ${isSelected ? "text-white" : "admin-text-base"}`}>
                         {item.title}
                       </p>
-                      <p className="text-xs admin-text-muted truncate mt-0.5">
+                      <p className={`text-xs truncate mt-0.5 ${isSelected ? "text-white/85" : "admin-text-muted"}`}>
                         {item.subtitle}
                       </p>
                     </div>
@@ -268,7 +268,7 @@ export default function AdminCommandPalette({
                         {item.shortcut}
                       </kbd>
                     )}
-                    {isSelected && <ArrowRight className="w-4 h-4 text-indigo-500 shrink-0" />}
+                    {isSelected && <ArrowRight className="w-4 h-4 text-white shrink-0" />}
                   </div>
                 </div>
               );

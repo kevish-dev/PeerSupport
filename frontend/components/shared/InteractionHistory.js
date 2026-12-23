@@ -88,7 +88,7 @@ export default function InteractionHistory({ counterpartId }) {
                 </button>
               </Bubble>
             ) : (
-              <p className="bg-[var(--tint)] px-3 py-2 text-[11px] text-[var(--muted)]">
+              <p className="rounded-lg bg-[var(--tint)] px-3 py-2 text-[11px] text-[var(--muted)]">
                 No mentor feedback for this session.
               </p>
             )}
@@ -126,7 +126,7 @@ function Bubble({ side, author, children }) {
       <div
         className={cx(
           "max-w-[88%] min-w-0 border border-[var(--rule)] px-3.5 py-3",
-          isLeft ? "bg-[var(--tint)] text-[var(--ink)]" : "bg-[var(--gold-tint)] text-[var(--ink)]"
+          isLeft ? "bg-[var(--tint)] text-[var(--ink)]" : "bg-[var(--plum-tint)] text-[var(--ink)]"
         )}
       >
         <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-[var(--muted)]">

@@ -538,11 +538,11 @@ export default function AvailabilityCalendar() {
                   past
                     ? "opacity-35 cursor-not-allowed"
                     : "hover:bg-[var(--tint)] cursor-pointer"
-                } ${hasSlots ? "bg-[var(--tint)]" : ""} ${
-                  today ? "bg-[var(--gold-tint)]" : ""
+                } ${
+                  today ? "bg-[var(--plum-tint)]" : hasSlots ? "bg-[var(--tint)]" : ""
                 } ${
                   dragOverDate === dateStr && dragSourceDate !== dateStr
-                    ? "bg-[var(--tint)]! ring-2 ring-inset ring-[var(--accent)]"
+                    ? styles.calendarDropTarget
                     : ""
                 } ${
                   dragSourceDate === dateStr ? "opacity-50 scale-95" : ""
@@ -552,7 +552,7 @@ export default function AvailabilityCalendar() {
                 <span
                   className={`text-sm font-bold ${
                     today
-                      ? "size-5 sm:size-7 flex items-center justify-center bg-[var(--soft)] text-[var(--ink)]"
+                      ? "size-5 sm:size-7 flex items-center justify-center rounded-md bg-[var(--accent)] text-white"
                       : recurring
                       ? "text-[var(--accent)] font-black"
                       : hasSlots
@@ -595,7 +595,7 @@ export default function AvailabilityCalendar() {
         {/* Legend */}
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-3 py-3 border-t border-[var(--rule)] sm:px-5">
           <div className="flex items-center gap-2">
-            <span className="h-3 w-3 rounded-full bg-[var(--soft)] border border-[var(--rule)]" />
+            <span className="h-3 w-3 rounded-full bg-[var(--accent)] border border-[var(--rule)]" />
             <span className="text-xs font-semibold text-[var(--muted)]">Today</span>
           </div>
           <div className="flex items-center gap-2">
