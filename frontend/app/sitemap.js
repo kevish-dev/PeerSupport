@@ -35,7 +35,7 @@ export default async function sitemap() {
     listPublicEntries("/content/posts", "posts"),
   ]);
   const entries = [
-    ...blogs.map(blog => sitemapEntry(resourcePath(blog.slug), blog.publishedAt)),
+    ...blogs.filter(blog => !blog.canonicalSlug).map(blog => sitemapEntry(resourcePath(blog.slug), blog.publishedAt)),
     ...PUBLIC_ROUTES.map((path) => sitemapEntry(path, editorialDates.get(path))),
     ...mentors.filter((mentor) => mentor.id).map((mentor) => sitemapEntry(mentorProfilePath(mentor.id), mentor.updatedAt)),
     ...articles.filter((article) => article.slug && article.status === "PUBLISHED"

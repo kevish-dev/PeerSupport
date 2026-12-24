@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, Clock } from "lucide-react";
-import { blogs, bookmarkKey } from "../../lib/blogs";
+import { blogs, bookmarkKey, featuredBlogs } from "../../lib/blogs";
 import { resourcePath } from "../../lib/seo";
 import { contentApi, resolveUploadUrl } from "../../lib/api";
 import { formatDate } from "../../components/ui/kit";
@@ -21,8 +21,9 @@ export default function ResourceDirectory({ initialPosts, initialTags }) {
   const [saved, setSaved] = useState([]);
   const tags = [...new Set([...blogs.flatMap(post => post.tags), ...remoteTags])];
   const query = search.trim().toLowerCase();
+  const catalogue = query || activeTag || savedOnly ? blogs : featuredBlogs;
   const posts = [
-    ...blogs.filter(post => (!activeTag || post.tags.includes(activeTag)) &&
+    ...catalogue.filter(post => (!activeTag || post.tags.includes(activeTag)) &&
       [post.title, post.excerpt, ...post.tags].join(" ").toLowerCase().includes(query)),
     ...remote.filter(post => !blogs.some(blog => blog.slug === post.slug)),
   ].filter(post => !savedOnly || saved.includes(post.slug));

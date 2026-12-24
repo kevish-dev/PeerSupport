@@ -145,3 +145,23 @@
 }
 .story :global(.callout) strong { display: block; margin-bottom: .5rem; font-size: 1.18rem; }
 .story :global(.cta) { display: inline-block; margin: .75rem 1rem 0 0; font-weight: 600; }
+
+.story :is(:global(.framework), :global(.compare)) {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+}
+.story :global(.compare-card) {
+  padding: 1.25rem;
+  background: white;
+  border-top: 3px solid var(--soft);
+  border-radius: var(--inset-radius);
+  font: 1rem/1.6 system-ui, sans-serif;
+}
+.story :global(.compare-card.good) { background: var(--plum-tint); border-color: var(--accent); }
+.story :global(.compare-card) h3 { font-size: 1.2rem; }
+.story :global(.compare-card) p + p { margin-top: .8rem; }
+.story :global(.profile-image) { display: block; margin: 1.5rem auto 0; max-width: 36rem; cursor: zoom-in; }
+.story :global(.profile-image) img { width: 100%; height: auto; }
+.hero img[src$="after-cat-2.webp"] { object-position: 79% center; }
+.hero img[src$="gap-years.webp"] { object-position: 30% center; }

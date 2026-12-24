@@ -4,6 +4,7 @@ import { ArrowDown, ArrowRight } from "lucide-react";
 import PublicShell from "../../../components/public/PublicShell";
 import { blogs } from "../../../lib/blogs";
 import IimShortlisting from "./IimShortlisting";
+import InterviewProfile from "./InterviewProfile";
 import AfterCat from "./AfterCat";
 import Companion from "./Companions";
 import BlogActions from "./BlogActions";
@@ -15,6 +16,12 @@ import workspace from "../../../components/shared/Workspace.module.css";
 import styles from "./Blog.module.css";
 
 export const dynamic = "force-dynamic";
+
+const journalReaders = new Map([
+  ["after-cat", AfterCat],
+  ["shortlisting-business-schools", IimShortlisting],
+  ["gap-years-academics-work-experience", InterviewProfile],
+]);
 
 async function fetchPost(slug) {
   const blog = blogs.find(item => item.slug === slug);
@@ -28,7 +35,7 @@ export async function generateMetadata({ params }) {
   if (!post) notFound();
 
   return pageMetadata({
-    path: resourcePath(post.slug),
+    path: resourcePath(post.canonicalSlug || post.slug),
     type: "article",
     title: post.title,
     description: summarize(post.excerpt || post.content),
@@ -42,7 +49,8 @@ export default async function BlogPage({ params }) {
   const post = await fetchPost(params.slug);
   if (!post) notFound();
 
-  const path = resourcePath(post.slug);
+  const path = resourcePath(post.canonicalSlug || post.slug);
+  const JournalReader = journalReaders.get(post.canonicalSlug || post.slug);
   const cover = post.artwork || resolveUploadUrl(post.coverImageUrl) || blogs[0].artwork;
   const next = blogs[(blogs.findIndex(item => item.slug === post.slug) + 1) % blogs.length];
   const articleJsonLd = {
@@ -77,8 +85,7 @@ export default async function BlogPage({ params }) {
         <div id="story" className={styles.story}>
           {post.excerpt && <p className={styles.deck}>{post.excerpt}</p>}
           {post.caption && <p className="caption-small">{post.caption}</p>}
-          {post.slug === "after-cat" ? <AfterCat /> :
-            post.slug === "shortlisting-business-schools" ? <IimShortlisting /> :
+          {JournalReader ? <JournalReader /> :
             post.artwork ? <Companion slug={post.slug} /> :
             post.content.split(/\n{2,}/).filter(block => block.trim()).map((block, i) => (
               <p key={i} className="whitespace-pre-wrap">{block.trim()}</p>
