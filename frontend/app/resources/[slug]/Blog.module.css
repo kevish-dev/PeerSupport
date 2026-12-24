@@ -36,8 +36,8 @@
 .hero a:hover { text-decoration: underline; }
 .hero > a { position: absolute; bottom: 5.5rem; padding: .5rem; }
 .story {
-  width: min(89%, 41rem);
-  margin: auto;
+  max-width: 53rem;
+  margin-inline: var(--gutter);
   padding: clamp(3rem,7vw,7rem) 0 6rem;
   color: #332638;
   font: 400 clamp(1.125rem,1.5vw,1.33rem)/1.75 Georgia,serif;
@@ -48,9 +48,7 @@
   line-height: 1.42;
   font-style: italic;
   color: var(--accent);
-  padding-bottom: 1.4em;
-  border-bottom: 1px solid var(--soft);
-  margin-bottom: 1.6em;
+  margin-bottom: 1em;
 }
 .story h2 { margin-top: 2em; color: var(--ink); font: bold 1.75em/1.15 Georgia,serif; letter-spacing: -.025em; text-wrap: balance; }
 .story :global(.standfirst)::first-letter { float:left; font-size: 3.9em; line-height: .85; padding: .09em .1em 0 0; color: var(--accent); }
@@ -61,63 +59,82 @@
 .story :is(:global(.note),:global(.visual),:global(.sources),:global(.endnote)), .next {
   font: 400 1rem/1.6 system-ui,sans-serif;
 }
-.story :global(.note) { border-left: 3px solid var(--soft); padding: 1.3rem; background: #efe5ec; }
+.story :global(.note) { border-left: 3px solid var(--accent); padding: 1.3rem; background: #efe5ec; }
 .story :global(.visual) {
-  width: min(92vw,54rem);
-  margin: 3rem 0 3rem 50%;
-  transform: translateX(-50%);
-  background: white;
-  border-radius: var(--panel-radius);
-  padding: clamp(1rem,3vw,2.6rem);
-  box-shadow: 0 12px 40px #3d1f460b;
+  margin: 2.5rem 0;
+  text-align: left;
+  overflow-wrap: anywhere;
 }
 .story :is(:global(.tag),:global(.eyebrow),:global(.num)) { font-size: .75rem; letter-spacing: .1em; text-transform: uppercase; color: var(--accent); font-weight: 700; margin-bottom: .6rem; }
 .story h3 { color: var(--ink); font-size: 1.45rem; font-weight: 700; line-height: 1.2; margin-bottom: .8rem; }
 .story :global(.journey-grid) { display: grid; grid-template-columns: repeat(3,1fr); gap: .65rem; padding: 0; list-style: none; margin-top: 1.4rem; }
-.story :global(.journey-card) { background: var(--paper); border-top: 3px solid var(--soft); padding: 1rem; margin: 0; }
+.story :global(.journey-card) { background: white; border-top: 2px solid var(--accent); padding: 1rem; margin: 0; }
 .story :global(.journey-card) span { display: block; font-size: .9rem; margin-top: .45rem; }
 .story :global(.panel) { overflow-x: auto; }
 .story svg { width: 100%; min-width: 570px; }
-.story table { font-size: .94rem; margin-top: 1rem; text-align: left; }
-.story tr:nth-child(odd) { background: var(--paper); }
+.story table { width: 100%; font-size: .94rem; margin-top: 1rem; text-align: left; }
+.story tr:nth-child(odd) { background: white; }
 .story th { background: var(--ink); color: white; }
 .story :is(th,td) { padding: .7em; vertical-align: top; }
 .story :is(:global(.caption-small),:global(.endnote)) { font-size: .86rem; color: #655568; margin-top: 1rem; }
-.next { margin-top: 4rem; border-top: 1px solid var(--soft); padding-top: 2rem; }
+.next { margin-top: 4rem; border-top: 1px solid var(--rule); padding-top: 2rem; }
 .next svg { display:inline; width:auto; min-width:0; }
 .next strong { display: block; font: bold 1.7rem/1.25 Georgia,serif; margin: .45rem 0 2rem; }
 .actions {
-  position: fixed; left: 2vw; bottom: max(1rem,env(safe-area-inset-bottom)); z-index: 30;
-  background: var(--ink); color: white; display:flex;
-  border: 1px solid #ffffff50; box-shadow: 0 4px 20px #24122d30; border-radius: var(--control-radius);
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  padding: 0 var(--gutter) max(.5rem, env(safe-area-inset-bottom));
+  color: var(--ink);
+  pointer-events: none;
 }
-.actions button { display:flex; align-items:center; gap:.5rem; padding:.8rem 1rem; font-size:.9rem; font-weight:600; }
-.actions button + button { border-left: 1px solid #ffffff50; }
-.actions button:hover, .actions button[aria-pressed=true] { color:#f3d496; }
-.actions span:not(:empty) { position:absolute; bottom:110%; width:max-content; background:var(--ink); padding:.55rem .9rem; font-size:.84rem; }
-@media(max-width: 1120px) {
-  .actions { left:50%; transform:translateX(-50%); }
-  .actions span { left:50%; transform:translateX(-50%); }
-  .blog { padding-bottom: 2rem; }
+.actions::before {
+  content: "";
+  position: absolute;
+  inset: -2rem 0 0;
+  z-index: -1;
+  background: linear-gradient(transparent, var(--paper) 45%);
 }
+.actions button {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: .45rem;
+  min-height: 2.75rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: .95rem;
+  font-weight: 600;
+}
+.actions button:hover, .actions button[aria-pressed=true] { color: var(--accent); }
+.actions span { order: 1; font-size: .82rem; line-height: 1.2; }
+.actions span:empty { display: none; }
+:global(main):has(.blog) + footer { padding-bottom: calc(4rem + env(safe-area-inset-bottom)); }
 @media(max-width: 680px) {
   .story :global(.journey-grid) { grid-template-columns: 1fr; }
   .story h2 { font-size: 1.55em; }
   .hero p { font-size: .76rem; letter-spacing: 0; }
 }
 
-/* Leave the bottom corner clear while the first-visit privacy prompt is open. */
-@media (max-width: 62rem) {
+/* Keep the actions clear of the mobile consent prompt and navigation. */
+@media (max-width: 40rem) {
+  .actions { gap: 1rem; }
   :global(body:has(aside[aria-label="Cookie preferences"])) .actions {
-    top: calc(var(--nav-height) + .55rem);
-    bottom: auto;
+    position: sticky;
+    top: 0;
+    margin-top: var(--nav-height);
+    margin-bottom: -3rem;
+    padding-block: .125rem;
   }
-  :global(body:has(aside[aria-label="Cookie preferences"])) .actions span {
-    top: 110%;
-    bottom: auto;
-  }
-  :global(body:has(aside[aria-label="Cookie preferences"])) .hero > a {
-    visibility: hidden;
+  :global(body:has(aside[aria-label="Cookie preferences"])) .actions::before {
+    inset: 0 0 -1rem;
+    background: linear-gradient(var(--paper) 70%, transparent);
   }
 }
 
@@ -128,7 +145,7 @@
   margin-top: 1.4rem;
 }
 .story :is(:global(.factor), :global(.policy)) {
-  background: var(--paper);
+  background: white;
   padding: 1.1rem;
   border-radius: var(--inset-radius);
 }
@@ -161,7 +178,7 @@
 .story :global(.compare-card.good) { background: var(--plum-tint); border-color: var(--accent); }
 .story :global(.compare-card) h3 { font-size: 1.2rem; }
 .story :global(.compare-card) p + p { margin-top: .8rem; }
-.story :global(.profile-image) { display: block; margin: 1.5rem auto 0; max-width: 36rem; cursor: zoom-in; }
+.story :global(.profile-image) { display: block; margin: 1.5rem 0 0; max-width: 36rem; cursor: zoom-in; }
 .story :global(.profile-image) img { width: 100%; height: auto; }
 .hero img[src$="after-cat-2.webp"] { object-position: 79% center; }
 .hero img[src$="gap-years.webp"] { object-position: 30% center; }

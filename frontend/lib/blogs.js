@@ -5,7 +5,6 @@ const afterCat = {
   tags: ["Admissions"],
   readingMinutes: "8–9",
   journal: "The Post-CAT Journal · CAT 2026–27",
-  caption: "An open passage is not a promise of an easy road. It is an invitation to take the next step with intention. Illustration for Peer Support.",
   artwork: "/blogs/after-cat.jpg",
 };
 

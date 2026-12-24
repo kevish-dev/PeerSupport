@@ -7,8 +7,6 @@ export default function AfterCat() {
 <p>This waiting period can feel like a pause. It is better understood as a change of work. CAT tested how you performed in a timed examination. The admission process that follows asks institutions to understand a wider picture: your academic history, your choices, what you have learnt and the direction in which you hope to take your career.</p>
 <p>The useful response is neither to celebrate an estimated percentile nor to prepare for a disappointment that has not happened. It is to become ready for several plausible outcomes.</p>
 
-<div className="note"><div className="eyebrow">The result situation · 23 December 2026</div><p>CAT 2026 was conducted on 29 November. Published admission information indicates that results are tentatively expected in the first week of January 2027. Media predictions of an earlier date are not confirmation. Follow the <a href="https://iimcat.ac.in/" target="_blank" rel="noopener">official CAT website</a> for the announcement.</p></div>
-
 <h2 id="interval">The interval is not empty</h2>
 <p>It is tempting to spend this period refreshing result updates or turning every coaching estimate into a prediction about your future. But a raw-score estimate is not an official scaled score, and a percentile is not an admission offer. Slot-wise normalisation, the final evaluation process and each institute's selection policy matter.</p>
 <p>Constant prediction can create the feeling of action while leaving the important work untouched. You cannot accelerate the result by refreshing a page. You can prepare the material that will help you respond when it arrives.</p>

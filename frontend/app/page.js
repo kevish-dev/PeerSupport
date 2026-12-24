@@ -6,7 +6,7 @@ import CollegeStrip from "../components/home/CollegeStrip";
 import HeadingReveal from "../components/home/HeadingReveal";
 import HomeFooter from "../components/home/HomeFooter";
 import JourneyCards from "../components/home/JourneyCards";
-import OurServices from "../components/home/OurServices";
+import PreparationHub from "../components/home/PreparationHub";
 import MentorShowcase from "../components/home/MentorShowcase";
 import TestimonialStories from "../components/home/TestimonialStories";
 import { JsonLd, organizationJsonLd, pageMetadata, SITE_DESCRIPTION, websiteJsonLd } from "../lib/seo";
@@ -73,7 +73,7 @@ export default function HomePage() {
 
         <JourneyCards />
 
-        <OurServices />
+        <PreparationHub />
 
         <MentorShowcase />
 

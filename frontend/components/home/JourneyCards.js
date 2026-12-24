@@ -10,32 +10,32 @@ const cards = [
   {
     title: "Explore",
     icon: Compass,
-    question: "Should I pursue an MBA? Which schools should I consider?",
-    answer: "Mentors help you shortlist B-schools and plan your CAT preparation.",
+    service: "1:1 Mentorship",
+    question: "Should I pursue an MBA, and where?",
   },
   {
     title: "Prepare",
     icon: ListChecks,
-    question: "How should I build my profile and approach entrance exams?",
-    answer: "Get a personalized preparation plan for CAT and other MBA entrance exams, with practical tips from mentors.",
+    service: "Exam Strategy",
+    question: "How do I improve my percentile?",
   },
   {
     title: "Apply",
     icon: NotebookPen,
-    question: "How can I improve my resume, essays, and applications?",
-    answer: "Get a mentor’s review of your resume and statement of purpose (SOP).",
+    service: "SoP & Resume Review",
+    question: "Does my profile tell the right story?",
   },
   {
-    title: "Decide",
+    title: "Convert",
     icon: MessageSquare,
-    question: "How should I approach interviews and selection rounds?",
-    answer: "Practise in a mock interview with a mentor and get feedback on your answers.",
+    service: "Mock Interviews",
+    question: "Am I ready to face the panel?",
   },
   {
-    title: "Experience",
+    title: "Choose",
     icon: GraduationCap,
-    question: "What’s B-school life like?",
-    answer: "Hear about classes, clubs, and campus life firsthand, and learn how mentors decided which B-school to attend.",
+    service: "B-School Selection",
+    question: "Which B-school is right for me?",
   },
 ];
 
@@ -151,11 +151,14 @@ export default function JourneyCards() {
   return (
     <section id="how-it-works" ref={section} className={styles.journey} aria-labelledby="journey-heading" data-replay-public-copy="">
       <div ref={stage} className={styles.stage}>
-        <h2 id="journey-heading"><HeadingReveal>Aspirant MBA Journey</HeadingReveal></h2>
+        <header className={styles.intro}>
+          <h2 id="journey-heading"><HeadingReveal>Aspirant MBA Journey</HeadingReveal></h2>
+          <p>Journey from <strong>“First thought”</strong> to <strong>“Final convert”</strong></p>
+        </header>
 
         <div className={styles.desktop}>
           <div className={styles.panels}>
-            {cards.map(({ title, icon: Icon, question, answer }, index) => (
+            {cards.map(({ title, icon: Icon, question, service }, index) => (
               <motion.article id={`journey-step-${index}`} className={styles.callout} key={title} style={stepPositions[index]}
                 data-active={active === index ? "" : undefined} aria-hidden={active !== index}
                 initial={false}
@@ -166,7 +169,7 @@ export default function JourneyCards() {
                   <div className={styles.panelCopy}>
                     <h3>{title}</h3>
                     <p className={styles.question}>{question}</p>
-                    <p>{answer}</p>
+                    <p>{service}</p>
                   </div>
                 </div>
               </motion.article>
@@ -202,7 +205,7 @@ export default function JourneyCards() {
         </div>
 
         <ol className={styles.mobileSteps} aria-label="MBA journey steps">
-          {cards.map(({ title, question, answer }, index) => (
+          {cards.map(({ title, question, service }, index) => (
             <li key={title}>
               <button type="button" aria-expanded={active === index} aria-controls={`journey-mobile-${index}`}
                 onClick={() => selectStep(index)}>
@@ -214,7 +217,7 @@ export default function JourneyCards() {
                 <div>
                   <div className={styles.mobilePanel}>
                     <p className={styles.question}>{question}</p>
-                    <p>{answer}</p>
+                    <p>{service}</p>
                   </div>
                 </div>
               </div>

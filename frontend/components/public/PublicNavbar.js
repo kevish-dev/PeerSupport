@@ -11,7 +11,7 @@ import styles from "./PublicNavbar.module.css";
 
 const navigation = [
   { label: "Find Your Mentor", href: "/find-mentors", relatedPath: "/mentors" },
-  { label: "Our Services", href: "/#services" },
+  { label: "Our Services", href: "/about" },
   { label: "Preparation Hub", href: "/resources", relatedPath: "/student-stories" },
   { label: "Notice Board", href: "/notice-board" },
 ];
