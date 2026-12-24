@@ -114,7 +114,7 @@ export default function ResourceDirectory({ initialPosts, initialTags }) {
           ? "Use Save on a blog to keep it in this browser."
           : loadError ? "No matching local blogs. Other blogs couldn’t load." : "No blogs match those filters."}</p>
       ) : (
-        <ul className={styles.grid}>
+        <ul className={styles.grid} data-motion-grid="">
           {posts.map((post) => (
             <li key={post.id} className={`${workspace.panel} ${styles.resourceCard}`}>
               <Link href={resourcePath(post.slug)} className="group flex h-full flex-col">

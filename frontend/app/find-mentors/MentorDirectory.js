@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, BookOpen, CalendarDays, ChevronDown, Clock, Filter, Search, Star, X } from "lucide-react";
+import PublicMain from "../../components/public/PublicMain";
 import { publicMentorApi, resolveUploadUrl } from "../../lib/api";
 import { SPECIALIZATIONS } from "./specializations";
 import { mentorProfilePath } from "../../lib/seo";
@@ -170,7 +171,7 @@ export default function MentorDirectory({ initialResults, initialSearch, initial
   };
 
   return (
-    <main className={`${brand.theme} ${styles.page}`}>
+    <PublicMain className={`${brand.theme} ${styles.page}`}>
       <section className={styles.hero} aria-labelledby="directory-heading">
         <div className={styles.intro} data-replay-public-copy="">
           <h1 id="directory-heading">Find your MBA mentor</h1>
@@ -272,7 +273,7 @@ export default function MentorDirectory({ initialResults, initialSearch, initial
               {[0, 1, 2, 3].map((item) => <div key={item} className={styles.placeholder} />)}
             </div>
           ) : mentors.length ? (
-            <div className={styles.grid}>
+            <div className={styles.grid} data-motion-grid="">
               {mentors.map((mentor) => <MentorCard key={mentor.id} mentor={mentor} />)}
             </div>
           ) : (
@@ -291,6 +292,6 @@ export default function MentorDirectory({ initialResults, initialSearch, initial
           )}
         </section>
       </div>
-    </main>
+    </PublicMain>
   );
 }

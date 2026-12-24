@@ -18,7 +18,7 @@ export default async function NoticeBoardPage() {
   return (
     <PublicShell title={title} description={description}>
       {posts.length > 0 ? (
-        <ul className={styles.cards} aria-label="News">
+        <ul className={styles.cards} aria-label="News" data-motion-grid="">
           {posts.map(({ id, slug, title: postTitle, excerpt }) => (
             <li key={id} className={`${workspace.panel} ${workspace.panelPadding}`}>
               <h2>

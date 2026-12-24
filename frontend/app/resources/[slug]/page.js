@@ -72,7 +72,7 @@ export default async function BlogPage({ params }) {
       <BlogActions key={post.slug} slug={post.slug} title={post.title} />
       <article className={styles.blog}>
         <header className={styles.hero}>
-          <img src={cover} alt="" fetchPriority="high" />
+          <img data-motion-cover="" src={cover} alt="" fetchPriority="high" />
           <div>
             <Link href="/resources#resource-library">Blogs</Link>　/　{post.journal || post.tags?.[0] || "MBA"}
             <h1>{post.title}</h1>

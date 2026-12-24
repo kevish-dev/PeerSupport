@@ -1,5 +1,6 @@
 .hero {
   position: relative;
+  overflow: clip;
   isolation: isolate;
   display: grid;
   place-items: center;

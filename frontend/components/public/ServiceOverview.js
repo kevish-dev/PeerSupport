@@ -48,7 +48,7 @@ export default async function ServiceOverview({ path, title, description, topic,
           <h2 data-replay-public-copy="" className="text-xl font-bold text-[var(--ink)]">Session prices and duration</h2>
           <p className="mt-3 leading-7 text-[var(--ink)]">Mentors set their own rates and session lengths. Check their profile for the current price and choose a slot before paying.</p>
           {offers.length > 0 ? (
-            <ul className={`${styles.cards} mt-4`}>
+            <ul className={`${styles.cards} mt-4`} data-motion-grid="">
               {offers.map((offer) => (
                 <li key={offer.id} className={`${workspace.panel} ${workspace.panelPadding} ${workspace.stack}`}>
                   <Link href={`${mentorProfilePath(offer.mentorProfile.id)}#sessions`} className="font-semibold text-[var(--accent)] hover:underline">

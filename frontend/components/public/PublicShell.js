@@ -1,4 +1,5 @@
 import Link from "next/link";
+import PublicMain from "./PublicMain";
 import PublicNavbar from "./PublicNavbar";
 import brand from "../../app/landingTheme.module.css";
 import workspace from "../shared/Workspace.module.css";
@@ -19,7 +20,7 @@ export default function PublicShell({ children, title, description, wide = false
   return (
     <div className={`${brand.theme} ${workspace.palette} ${styles.shell}`}>
       {immersive ? <div className="absolute inset-x-0 top-0 z-40"><PublicNavbar /></div> : <PublicNavbar />}
-      <main>
+      <PublicMain>
         {(title || description) && (
           <header data-replay-public-copy="" className={styles.intro}>
             <div className={measure}>
@@ -29,7 +30,7 @@ export default function PublicShell({ children, title, description, wide = false
           </header>
         )}
         {immersive ? children : <div className={measure}>{children}</div>}
-      </main>
+      </PublicMain>
 
       <footer data-replay-public-copy="" className={styles.footer}>
         <div className={workspace.page}>

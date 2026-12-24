@@ -44,7 +44,7 @@ export default async function EditorialCollection({ collection, search }) {
         </form>
       )}
       {search && !posts.length && <p className="text-[var(--ink)]">No interview experiences match this search.</p>}
-      <ul className={styles.cards}>
+      <ul className={styles.cards} data-motion-grid="">
         {posts.map((post) => (
           <li key={post.id} className={`${workspace.panel} ${workspace.panelPadding}`}>
             <h2><Link href={resourcePath(post.slug)} className="font-semibold text-[var(--accent)] hover:underline">{post.title}</Link></h2>

@@ -36,12 +36,12 @@ export default function HomePage() {
         <section id="about" aria-labelledby="home-heading" className={styles.hero}>
           <div className={styles.copy} data-replay-public-copy="">
             <h1 id="home-heading">
-              <span><HeadingReveal immediate>Make Informed MBA Decisions</HeadingReveal></span>{" "}
-              <span className={styles.headingSubtitle}>Through First-hand B-School Experience</span>
+              <span><HeadingReveal immediate>Turn your call into a convert.</HeadingReveal></span>{" "}
+              <span className={styles.headingSubtitle}>1:1 mentorship from students who&apos;ve been there</span>
             </h1>
             <div className={styles.intro}>
               <p className={styles.description}>
-                Get guidance on MBA entrance exam preparation, mock analysis, and interviews from mentors who know the process.
+                From choosing the right college to facing the interview panel, get personal guidance and honest feedback at every step.
               </p>
             </div>
           </div>

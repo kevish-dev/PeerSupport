@@ -28,7 +28,7 @@ export default async function ResourcesPage() {
       <ResourceDirectory initialPosts={posts?.posts} initialTags={tags?.tags} />
       <section data-replay-public-copy="" aria-labelledby="featured-guides" className="mt-10">
         <h2 id="featured-guides" className="text-xl font-bold text-[var(--ink)]">Preparation guides</h2>
-        <ul className={`${styles.cards} mt-4`}>
+        <ul className={`${styles.cards} mt-4`} data-motion-grid="">
           {[...Object.values(editorialGuides), ...publishedCollections].map(({ path, title, description }) => (
             <li key={path} className={`${workspace.panel} ${workspace.panelPadding}`}>
               <h3 className="font-bold text-[var(--ink)]">
