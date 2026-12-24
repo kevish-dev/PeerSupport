@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import useAuthStore from "../../store/useAuthStore";
 import { authApi } from "../../lib/api";
+import { resourcePath } from "../../lib/seo";
 import { ArrowRight, ArrowUpRight, Eye, EyeOff, GraduationCap, LockKeyhole, Mail, MessagesSquare, UserRound } from "lucide-react";
 import HeadingReveal from "../home/HeadingReveal";
 import AuthPortraitWall from "./AuthPortraitWall";
@@ -30,9 +31,10 @@ const googleAuthErrors = {
   server_error: "Google sign-in is temporarily unavailable. Please try again.",
 };
 
-const getPostAuthRoute = (user, fallbackRoute) => {
+const getPostAuthRoute = (user, fallbackRoute, blog) => {
   if (!user) return fallbackRoute;
   if (!isStaff(user.role) && !user.onboardingCompleted) return "/onboarding";
+  if (blog && /^[a-z0-9-]+$/i.test(blog)) return resourcePath(blog);
   if (user.role === "MENTOR") return "/mentor/dashboard";
   if (user.role === "MENTEE") return "/mentee/dashboard";
   if (isStaff(user.role)) return staffHome(user.role);
@@ -82,6 +84,7 @@ export default function AuthPanel({ initialMode = "login", initialRole = "MENTEE
   const requestedMode = searchParams ? searchParams.get("mode") : initialMode;
   const mode = requestedMode === "register" ? "register" : "login";
   const authError = searchParams?.get("error");
+  const blog = searchParams?.get("blog");
 
   useEffect(() => {
     if (!authError) return;
@@ -124,9 +127,9 @@ export default function AuthPanel({ initialMode = "login", initialRole = "MENTEE
 
   useEffect(() => {
     if (guestOnly && hasCheckedSession && user) {
-      router.replace(getPostAuthRoute(user, redirectTo));
+      router.replace(getPostAuthRoute(user, redirectTo, blog));
     }
-  }, [guestOnly, hasCheckedSession, user, redirectTo, router]);
+  }, [guestOnly, hasCheckedSession, user, redirectTo, blog, router]);
 
   const onChange = (event) => {
     const { name, value } = event.target;
@@ -158,7 +161,7 @@ export default function AuthPanel({ initialMode = "login", initialRole = "MENTEE
       }
       setForm(defaultForm);
       const signedInUser = result?.data?.user;
-      router.replace(getPostAuthRoute(signedInUser, redirectTo));
+      router.replace(getPostAuthRoute(signedInUser, redirectTo, blog));
     } catch (_error) {
       // Handled by store.
     } finally {

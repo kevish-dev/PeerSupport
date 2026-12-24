@@ -1,17 +1,46 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Bookmark, Share2 } from "lucide-react";
 import { bookmarkKey } from "../../../lib/blogs";
+import useAuthStore from "../../../store/useAuthStore";
 import styles from "./Blog.module.css";
 
 export default function BlogActions({ slug, title }) {
-  const key = bookmarkKey(slug);
-  const [saved, setSaved] = useState(false);
+  const router = useRouter();
+  const userId = useAuthStore(state => state.user?.id);
+  const fetchCurrentUser = useAuthStore(state => state.fetchCurrentUser);
+  const key = userId ? bookmarkKey(userId, slug) : null;
+  const [savedKey, setSavedKey] = useState(null);
+  const [checking, setChecking] = useState(false);
+  const saved = !!key && savedKey === key;
   const [message, setMessage] = useState("");
+  const [overCover, setOverCover] = useState(true);
+  const actions = useRef(null);
+
+  useEffect(() => {
+    const controls = actions.current;
+    const cover = controls.parentElement.querySelector(`.${styles.hero}`);
+    if (!cover) return;
+    // The buttons sit at the top while the mobile cookie prompt is open.
+    function updateContrast() {
+      const { top, height } = controls.getBoundingClientRect();
+      setOverCover(cover.getBoundingClientRect().bottom > top + height / 2);
+    }
+    updateContrast();
+    window.addEventListener("scroll", updateContrast, { passive: true });
+    window.addEventListener("resize", updateContrast);
+    return () => {
+      window.removeEventListener("scroll", updateContrast);
+      window.removeEventListener("resize", updateContrast);
+    };
+  }, []);
+
   useEffect(() => {
     function sync() {
-      try { setSaved(!!localStorage.getItem(key)); } catch { setSaved(false); }
+      try { setSavedKey(key && localStorage.getItem(key) ? key : null); }
+      catch { setSavedKey(null); }
     }
     sync();
     window.addEventListener("storage", sync);
@@ -24,11 +53,30 @@ export default function BlogActions({ slug, title }) {
     return () => clearTimeout(timeout);
   }, [message]);
 
-  function toggle() {
+  async function toggle() {
+    if (checking) return;
+    const signIn = () => router.push(`/auth?mode=login&blog=${encodeURIComponent(slug)}`);
+    if (!userId && useAuthStore.getState().hasCheckedSession) {
+      signIn();
+      return;
+    }
+    setChecking(true);
+    // Recheck before writing in case the session expired or changed in another tab.
+    const current = await fetchCurrentUser();
+    setChecking(false);
+    if (!current?.id) {
+      signIn();
+      return;
+    }
+    if (userId && userId !== current.id) {
+      setMessage("Your account changed. Please try again.");
+      return;
+    }
+    const currentKey = bookmarkKey(current.id, slug);
     try {
-      if (saved) localStorage.removeItem(key);
-      else localStorage.setItem(key, "1");
-      setSaved(!saved);
+      if (saved) localStorage.removeItem(currentKey);
+      else localStorage.setItem(currentKey, "1");
+      setSavedKey(saved ? null : currentKey);
       setMessage(saved ? "Removed from saved blogs" : "Saved in this browser");
     } catch { setMessage("Allow browser storage to save blogs"); }
   }
@@ -45,11 +93,11 @@ export default function BlogActions({ slug, title }) {
     } catch { window.prompt("Copy blog link", url); }
   }
 
-  return <div className={styles.actions}>
-    <span role="status">{message}</span>
-    <button type="button" onClick={toggle} aria-pressed={saved}>
+  return <div ref={actions} className={styles.actions} data-over-cover={overCover}>
+    <span role="status" className="sr-only">{message}</span>
+    <button type="button" onClick={toggle} disabled={checking} aria-pressed={saved}>
       <Bookmark size={17} fill={saved ? "currentColor" : "none"}/>{saved ? "Saved" : "Save"}
     </button>
-    <button type="button" onClick={share}><Share2 size={17}/>Share</button>
+    <button type="button" onClick={share}><Share2 size={17}/>{message === "Link copied" ? "Copied" : "Share"}</button>
   </div>;
 }

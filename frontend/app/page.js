@@ -4,7 +4,7 @@ import { ArrowRight, ArrowUpRight } from "lucide-react";
 import PublicNavbar from "../components/public/PublicNavbar";
 import CollegeStrip from "../components/home/CollegeStrip";
 import HeadingReveal from "../components/home/HeadingReveal";
-import HomeFooter from "../components/home/HomeFooter";
+import HomeFooter, { mentorSignup } from "../components/home/HomeFooter";
 import JourneyCards from "../components/home/JourneyCards";
 import PreparationHub from "../components/home/PreparationHub";
 import MentorShowcase from "../components/home/MentorShowcase";
@@ -20,8 +20,6 @@ export const metadata = pageMetadata({
 });
 
 export const dynamic = "force-dynamic";
-
-const mentorSignup = "/auth?mode=register&role=MENTOR";
 
 export default function HomePage() {
   return (
@@ -84,7 +82,7 @@ export default function HomePage() {
         </Suspense>
       </main>
 
-      <HomeFooter mentorSignup={mentorSignup} />
+      <HomeFooter />
     </div>
   );
 }

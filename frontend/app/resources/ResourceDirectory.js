@@ -1,39 +1,33 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
-import { ArrowUpRight, Clock } from "lucide-react";
-import { blogs, bookmarkKey, featuredBlogs } from "../../lib/blogs";
-import { resourcePath } from "../../lib/seo";
-import { contentApi, resolveUploadUrl } from "../../lib/api";
-import { formatDate } from "../../components/ui/kit";
-import { OnboardingField as Field } from "../../components/onboarding/OnboardingFlow";
+import { useEffect, useState } from "react";
+import { Search } from "lucide-react";
+import BlogCard from "./BlogCard";
+import { blogs, bookmarkKey } from "../../lib/blogs";
+import { contentApi } from "../../lib/api";
+import useAuthStore from "../../store/useAuthStore";
 import workspace from "../../components/shared/Workspace.module.css";
 import styles from "./Directory.module.css";
 
-export default function ResourceDirectory({ initialPosts, initialTags }) {
-  const [remote, setPosts] = useState(initialPosts || []);
-  const [remoteTags, setTags] = useState(initialTags || []);
-  const [activeTag, setActiveTag] = useState("");
+export default function ResourceDirectory({ initialPosts }) {
+  const userId = useAuthStore(state => state.user?.id);
+  const [saved, setSaved] = useState(new Set());
   const [search, setSearch] = useState("");
-  const [loading, setLoading] = useState(!initialPosts);
-  const [savedOnly, setSavedOnly] = useState(false);
-  const [saved, setSaved] = useState([]);
-  const tags = [...new Set([...blogs.flatMap(post => post.tags), ...remoteTags])];
+  const [result, setResult] = useState(null);
   const query = search.trim().toLowerCase();
-  const catalogue = query || activeTag || savedOnly ? blogs : featuredBlogs;
+  const remote = !query && initialPosts ? initialPosts : result?.query === query ? result.posts : null;
   const posts = [
-    ...catalogue.filter(post => (!activeTag || post.tags.includes(activeTag)) &&
-      [post.title, post.excerpt, ...post.tags].join(" ").toLowerCase().includes(query)),
-    ...remote.filter(post => !blogs.some(blog => blog.slug === post.slug)),
-  ].filter(post => !savedOnly || saved.includes(post.slug));
+    ...blogs.filter(post => [post.title, post.excerpt].join(" ").toLowerCase().includes(query)),
+    ...(remote || []).filter(post => !blogs.some(blog => blog.slug === post.slug)),
+  ].sort((a, b) => new Date(b.publishedAt || 0) - new Date(a.publishedAt || 0));
 
   useEffect(() => {
+    if (!userId) return;
     function refresh() {
       try {
-        const prefix = bookmarkKey("");
-        setSaved(Object.keys(localStorage).filter(key => key.startsWith(prefix)).map(key => key.slice(prefix.length)));
-      } catch { setSaved([]); }
+        const prefix = bookmarkKey(userId, "");
+        setSaved(new Set(Object.keys(localStorage).filter(key => key.startsWith(prefix))));
+      } catch { setSaved(new Set()); }
     }
     refresh();
     window.addEventListener("storage", refresh);
@@ -42,97 +36,41 @@ export default function ResourceDirectory({ initialPosts, initialTags }) {
       window.removeEventListener("storage", refresh);
       window.removeEventListener("pageshow", refresh);
     };
-  }, []);
-
-  const [loadError, setLoadError] = useState(false);
+  }, [userId]);
 
   useEffect(() => {
-    if (initialTags) return;
-    contentApi
-      .listTags()
-      .then((res) => setTags(res.data?.tags || []))
-      .catch(() => setTags([]));
-  }, [initialTags]);
-
-  const load = useCallback(async (signal) => {
-    setPosts([]);
-    setLoading(true);
-    try {
-      const res = await contentApi.listPosts({
-        tag: activeTag || undefined,
-        search: search.trim() || undefined,
-        limit: 24,
-      }, { signal });
-      if (!signal.aborted) {
-        setPosts(res.data?.posts || []);
-        setLoadError(false);
-      }
-    } catch {
-      if (!signal.aborted) setLoadError(true);
-    } finally {
-      if (!signal.aborted) setLoading(false);
-    }
-  }, [activeTag, search]);
-
-  useEffect(() => {
-    if (initialPosts && !activeTag && !search.trim()) {
-      setPosts(initialPosts);
-      setLoading(false);
-      setLoadError(false);
-      return;
-    }
+    if (initialPosts && !query) return;
     const controller = new AbortController();
-    const timer = setTimeout(() => load(controller.signal), 300);
+    const { signal } = controller;
+    const timer = setTimeout(async () => {
+      try {
+        const res = await contentApi.listPosts({ search: query || undefined, limit: 24 }, { signal });
+        if (!signal.aborted) setResult({ query, posts: res.data?.posts || [] });
+      } catch {
+        if (!signal.aborted) setResult({ query, posts: [], error: true });
+      }
+    }, 300);
     return () => {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [load, initialPosts, activeTag, search]);
+  }, [initialPosts, query]);
 
   return (
-    <section className={workspace.stack} aria-labelledby="resource-library">
-      <div className="flex items-center justify-between gap-3">
-        <h1 className={workspace.title} id="resource-library">Blogs</h1>
-        <button type="button" className={savedOnly ? workspace.primary : workspace.secondary}
-          aria-pressed={savedOnly} onClick={() => setSavedOnly(!savedOnly)}>Saved blogs</button>
+    <section id="resource-library" className={workspace.stack} aria-labelledby="blogs-heading">
+      <h1 className="sr-only" id="blogs-heading">Blogs</h1>
+      <div className={styles.search}>
+        <Search size={20} aria-hidden="true" />
+        <input type="search" aria-label="Search blogs" placeholder="Search blogs"
+          value={search} onChange={event => setSearch(event.target.value)} />
       </div>
-      <div className={styles.filters}>
-        <Field label="Search blogs" type="search" value={search} onChange={(event) => setSearch(event.target.value)}
-          placeholder="Search by topic, school, or interview question" />
-        {tags.length > 0 && (
-          <div className={workspace.switcher} role="group" aria-label="Blog topics">
-            <button type="button" aria-pressed={!activeTag} onClick={() => setActiveTag("")}>All topics</button>
-            {tags.map((tag) => (
-              <button type="button" key={tag} aria-pressed={activeTag === tag} onClick={() => setActiveTag(tag)}>{tag}</button>
-            ))}
-          </div>
-        )}
-      </div>
-
       {!posts.length ? (
-        <p role="status">{loading ? "Finding blogs…" : savedOnly && !saved.length
-          ? "Use Save on a blog to keep it in this browser."
-          : loadError ? "No matching local blogs. Other blogs couldn’t load." : "No blogs match those filters."}</p>
+        <p role="status">{!remote ? "Finding blogs…" : result?.error
+          ? "No matching local blogs. Other blogs couldn’t load." : "No blogs match your search."}</p>
       ) : (
         <ul className={styles.grid} data-motion-grid="">
-          {posts.map((post) => (
-            <li key={post.id} className={`${workspace.panel} ${styles.resourceCard}`}>
-              <Link href={resourcePath(post.slug)} className="group flex h-full flex-col">
-                {(post.artwork || post.coverImageUrl) && <img src={post.artwork || resolveUploadUrl(post.coverImageUrl)} loading="lazy" decoding="async" alt="" />}
-                <div className={styles.copy}>
-                  <div className={styles.meta}>
-                    {post.tags?.[0] && <strong>{post.tags[0]}</strong>}
-                    {!!post.readingMinutes && <span className="inline-flex items-center gap-1">
-                      <Clock size={13} aria-hidden="true" /> {post.readingMinutes} min read
-                    </span>}
-                    {post.publishedAt && <time dateTime={post.publishedAt}>{formatDate(post.publishedAt)}</time>}
-                  </div>
-                  <h3 className="flex items-start justify-between gap-2 font-bold">
-                    <span>{post.title}</span><ArrowUpRight size={18} aria-hidden="true" className="shrink-0 text-[var(--accent)]" />
-                  </h3>
-                </div>
-              </Link>
-            </li>
+          {posts.map(post => (
+            <BlogCard key={post.slug} post={post} saved={userId && saved.has(bookmarkKey(userId, post.slug))} />
           ))}
         </ul>
       )}

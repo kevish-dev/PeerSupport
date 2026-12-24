@@ -1,4 +1,5 @@
 import Link from "next/link";
+import brand from "../../app/landingTheme.module.css";
 import SiteWordmark from "../public/SiteWordmark";
 import { SUPPORT_MAILTO } from "../../lib/seo";
 import styles from "./HomeFooter.module.css";
@@ -10,9 +11,11 @@ const policies = [
   { href: "/cookie-policy#replay-preference", label: "Cookies" },
 ];
 
-export default function HomeFooter({ mentorSignup }) {
+export const mentorSignup = "/auth?mode=register&role=MENTOR";
+
+export default function HomeFooter() {
   return (
-    <footer id="footer" className={styles.footer} data-replay-public-copy="">
+    <footer id="footer" className={`${brand.theme} ${styles.footer}`} data-replay-public-copy="">
       <div className={styles.content}>
         <div className={styles.brand}>
           <SiteWordmark />

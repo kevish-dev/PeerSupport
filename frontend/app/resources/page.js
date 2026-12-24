@@ -15,9 +15,8 @@ export const metadata = pageMetadata({
 });
 
 export default async function ResourcesPage() {
-  const [posts, tags, ...collectionData] = await Promise.all([
+  const [posts, ...collectionData] = await Promise.all([
     readPublicIndex("/content/posts?limit=24"),
-    readPublicIndex("/content/posts/tags"),
     ...Object.values(editorialCollections).map(({ tag }) =>
       readPublicIndex(`/content/posts?${new URLSearchParams({ tag, limit: "1" })}`)),
   ]);
@@ -25,7 +24,7 @@ export default async function ResourcesPage() {
     .filter((_collection, index) => collectionData[index]?.posts?.length > 0);
   return (
     <PublicShell wide>
-      <ResourceDirectory initialPosts={posts?.posts} initialTags={tags?.tags} />
+      <ResourceDirectory initialPosts={posts?.posts} />
       <section data-replay-public-copy="" aria-labelledby="featured-guides" className="mt-10">
         <h2 id="featured-guides" className="text-xl font-bold text-[var(--ink)]">Preparation guides</h2>
         <ul className={`${styles.cards} mt-4`} data-motion-grid="">

@@ -10,10 +10,6 @@
 .narrow { max-width: 61rem; }
 .intro { border-bottom: 1px solid var(--rule); background: var(--tint); }
 .intro p { max-width: 59ch; margin-top: 0.65rem; color: var(--muted); line-height: 1.65; }
-.footer { border-top: 1px solid var(--rule); }
-.footer > div { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.9rem 1.5rem; padding-block: 1.2rem; font-size: 0.85rem; }
-.footer nav { display: flex; flex-wrap: wrap; gap: 0.55rem 1rem; }
-.footer a:hover { color: var(--accent); text-decoration: underline; }
 .shell :is(a, button, input, select, textarea, summary):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 .profileLead {

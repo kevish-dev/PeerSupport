@@ -1,3 +1,4 @@
+import HomeFooter from "../../components/home/HomeFooter";
 import { pageMetadata } from "../../lib/seo";
 import PublicNavbar from "../../components/public/PublicNavbar";
 
@@ -8,5 +9,5 @@ export const metadata = pageMetadata({
 });
 
 export default function FindMentorsLayout({ children }) {
-  return <><PublicNavbar />{children}</>;
+  return <><PublicNavbar />{children}<HomeFooter /></>;
 }

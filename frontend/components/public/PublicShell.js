@@ -1,18 +1,9 @@
-import Link from "next/link";
+import HomeFooter from "../home/HomeFooter";
 import PublicMain from "./PublicMain";
 import PublicNavbar from "./PublicNavbar";
 import brand from "../../app/landingTheme.module.css";
 import workspace from "../shared/Workspace.module.css";
 import styles from "./Public.module.css";
-
-const FOOTER_LINKS = [
-  { href: "/find-mentors", label: "Find Mentors" },
-  { href: "/cat-mentorship", label: "CAT Mentorship" },
-  { href: "/mba-mock-interviews", label: "Mock Interviews" },
-  { href: "/resources", label: "Resources" },
-  { href: "/faq", label: "Help" },
-  { href: "/about", label: "About" },
-];
 
 export default function PublicShell({ children, title, description, wide = false, immersive = false }) {
   const measure = wide ? workspace.page : `${workspace.page} ${styles.narrow}`;
@@ -32,14 +23,7 @@ export default function PublicShell({ children, title, description, wide = false
         {immersive ? children : <div className={measure}>{children}</div>}
       </PublicMain>
 
-      <footer data-replay-public-copy="" className={styles.footer}>
-        <div className={workspace.page}>
-          <span>© {new Date().getFullYear()} PeerSupport. All rights reserved.</span>
-          <nav aria-label="Footer">
-            {FOOTER_LINKS.map(({ href, label }) => <Link key={href} href={href}>{label}</Link>)}
-          </nav>
-        </div>
-      </footer>
+      <HomeFooter />
     </div>
   );
 }

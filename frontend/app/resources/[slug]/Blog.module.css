@@ -37,7 +37,6 @@
 .hero a:hover { text-decoration: underline; }
 .hero > a { position: absolute; bottom: 5.5rem; padding: .5rem; }
 .story {
-  max-width: 53rem;
   margin-inline: var(--gutter);
   padding: clamp(3rem,7vw,7rem) 0 6rem;
   color: #332638;
@@ -55,9 +54,9 @@
 .story :global(.standfirst)::first-letter { float:left; font-size: 3.9em; line-height: .85; padding: .09em .1em 0 0; color: var(--accent); }
 .story :is(ul,ol) { list-style: revert; padding-left: 1.2em; }
 .story li + li { margin-top: .7rem; }
-.story a:not(.next a) { color: var(--accent); text-decoration: underline; text-underline-offset: .17em; }
+.story a { color: var(--accent); text-decoration: underline; text-underline-offset: .17em; }
 .story blockquote, .story :global(.pull) { margin-block: 2em; font: italic 1.5em/1.35 Georgia,serif; text-align: center; color: var(--accent); }
-.story :is(:global(.note),:global(.visual),:global(.sources),:global(.endnote)), .next {
+.story :is(:global(.note),:global(.visual),:global(.sources),:global(.endnote)) {
   font: 400 1rem/1.6 system-ui,sans-serif;
 }
 .story :global(.note) { border-left: 3px solid var(--accent); padding: 1.3rem; background: #efe5ec; }
@@ -78,27 +77,53 @@
 .story th { background: var(--ink); color: white; }
 .story :is(th,td) { padding: .7em; vertical-align: top; }
 .story :is(:global(.caption-small),:global(.endnote)) { font-size: .86rem; color: #655568; margin-top: 1rem; }
-.next { margin-top: 4rem; border-top: 1px solid var(--rule); padding-top: 2rem; }
-.next svg { display:inline; width:auto; min-width:0; }
-.next strong { display: block; font: bold 1.7rem/1.25 Georgia,serif; margin: .45rem 0 2rem; }
+.recommendations {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: 1rem;
+  margin-inline: var(--gutter);
+  padding-block: var(--section-gap);
+  border-top: 1px solid var(--rule);
+}
+.recommendations h2 {
+  font: 900 clamp(1.25rem, 2.2vw, 2rem)/1.2 var(--display);
+  letter-spacing: -.025em;
+}
+.recommendations > a { justify-self: start; }
+@media (min-width: 40rem) {
+  .recommendations { grid-template-columns: minmax(0, 1fr) auto; }
+  .recommendations > a { grid-area: 1 / 2; }
+}
+.strip {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(min(82%, 17rem), 1fr);
+  gap: clamp(1rem, 1.5vw, 1.5rem);
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: .4rem;
+  padding: .4rem;
+  margin: -.4rem;
+  scrollbar-width: thin;
+  scrollbar-color: var(--accent) transparent;
+}
+.strip > li { scroll-snap-align: start; }
+.strip > li:last-child { scroll-snap-align: end; }
+.strip:has(a:focus-visible) { scroll-snap-type: none; }
+.strip a:focus-visible { outline-offset: -3px; }
 .actions {
   position: fixed;
-  inset-inline: 0;
-  bottom: 0;
+  inset-inline-start: var(--gutter);
+  bottom: max(.5rem, env(safe-area-inset-bottom));
   z-index: 30;
-  display: flex;
+  display: inline-flex;
+  width: max-content;
   align-items: center;
   gap: 1.5rem;
-  padding: 0 var(--gutter) max(.5rem, env(safe-area-inset-bottom));
   color: var(--ink);
   pointer-events: none;
-}
-.actions::before {
-  content: "";
-  position: absolute;
-  inset: -2rem 0 0;
-  z-index: -1;
-  background: linear-gradient(transparent, var(--paper) 45%);
 }
 .actions button {
   pointer-events: auto;
@@ -114,9 +139,28 @@
   font-weight: 600;
 }
 .actions button:hover, .actions button[aria-pressed=true] { color: var(--accent); }
-.actions span { order: 1; font-size: .82rem; line-height: 1.2; }
-.actions span:empty { display: none; }
+.actions[data-over-cover="true"] button {
+  color: white;
+  filter: drop-shadow(0 1px 2px #210f25b3);
+}
+.actions[data-over-cover="true"] button:hover { text-decoration: underline; }
 :global(main):has(.blog) + footer { padding-bottom: calc(4rem + env(safe-area-inset-bottom)); }
+
+@media screen and (min-width: 60rem) {
+  .story, .actions {
+    --story-width: 60%;
+    --story-edge: min(var(--gutter), 3rem);
+  }
+  .story {
+    width: var(--story-width);
+    margin-inline: auto var(--story-edge);
+  }
+  .actions {
+    inset-inline-start: auto;
+    inset-inline-end: calc(var(--story-width) + var(--story-edge) + 2rem);
+  }
+}
+
 @media(max-width: 680px) {
   .story :global(.journey-grid) { grid-template-columns: 1fr; }
   .story h2 { font-size: 1.55em; }
@@ -128,14 +172,11 @@
   .actions { gap: 1rem; }
   :global(body:has(aside[aria-label="Cookie preferences"])) .actions {
     position: sticky;
+    display: flex;
+    inset-inline-start: auto;
+    bottom: auto;
     top: 0;
-    margin-top: var(--nav-height);
-    margin-bottom: -3rem;
-    padding-block: .125rem;
-  }
-  :global(body:has(aside[aria-label="Cookie preferences"])) .actions::before {
-    inset: 0 0 -1rem;
-    background: linear-gradient(var(--paper) 70%, transparent);
+    margin: var(--nav-height) var(--gutter) -2.75rem;
   }
 }
 
