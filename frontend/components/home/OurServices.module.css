@@ -1,0 +1,107 @@
+.section {
+  padding: var(--section-space) var(--gutter);
+  color: var(--ink);
+  background: var(--paper);
+}
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .5rem 1rem;
+  margin-bottom: var(--section-gap);
+}
+
+.header h2 {
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: clamp(1.65rem, 3.6vw, 3.75rem);
+  line-height: 1.14;
+  letter-spacing: -.018em;
+}
+
+.header a {
+  display: inline-flex;
+  gap: .4rem;
+  align-items: center;
+  min-height: 2.75rem;
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.list {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 2rem clamp(1rem, 1.6vw, 1.5rem);
+  list-style: none;
+}
+
+.list li, .service {
+  display: grid;
+  grid-row: span 3;
+  grid-template-rows: subgrid;
+  row-gap: .7rem;
+}
+
+.art {
+  display: grid;
+  place-items: center;
+  margin-bottom: .6rem;
+  border-radius: var(--panel-radius);
+  background: var(--plum-tint);
+}
+
+.art[data-tone="honey"] { background: #f5e9d4; }
+.art[data-tone="rose"] { background: #f4e2df; }
+.art svg { width: 100%; height: auto; max-height: 14rem; }
+
+.service h3 {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: .75rem;
+  font-size: clamp(1.1rem, 1.43vw, 1.35rem);
+  line-height: 1.24;
+  font-weight: 700;
+  letter-spacing: -.02em;
+  text-wrap: balance;
+}
+
+.service h3 svg { flex: none; margin-top: .1em; color: var(--accent); }
+.service p { font-size: 1rem; line-height: 1.55; text-wrap: pretty; }
+.service:is(:hover, :focus-visible) h3 { color: var(--accent); }
+
+@media (max-width: 64rem) {
+  .list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 36rem) {
+  .list { grid-template-columns: minmax(0, 1fr); }
+  .art svg { max-height: 11rem; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .detail, .service h3 svg, .header a svg {
+    transition: transform 420ms cubic-bezier(.2,.8,.2,1);
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+
+  .service:is(:hover, :focus-visible) .detail { transform: translateY(-7px) rotate(5deg); }
+  .service:is(:hover, :focus-visible) h3 svg,
+  .header a:is(:hover, :focus-visible) svg { transform: translate(3px,-3px); }
+
+  @supports (animation-timeline: view()) {
+    .list li {
+      animation: arrive linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 50%;
+    }
+
+    @keyframes arrive {
+      from { opacity: .25; transform: translateY(1.6rem); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  }
+}

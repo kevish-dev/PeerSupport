@@ -20,7 +20,7 @@ export default function HomeFooter({ mentorSignup }) {
           <p>One-to-one guidance for CAT preparation, MBA admissions, and choosing a B-school.</p>
         </div>
 
-        <nav id="services" className={styles.directory} aria-label="Footer navigation">
+        <nav className={styles.directory} aria-label="Footer navigation">
           <div>
             <h2>Mentorship</h2>
             <ul>

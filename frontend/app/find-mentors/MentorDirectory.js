@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, BookOpen, CalendarDays, ChevronDown, Clock, Filter, Search, Star, X } from "lucide-react";
 import { publicMentorApi, resolveUploadUrl } from "../../lib/api";
+import { SPECIALIZATIONS } from "./specializations";
 import { mentorProfilePath } from "../../lib/seo";
 import brand from "../landingTheme.module.css";
 import styles from "./MentorDirectory.module.css";
@@ -13,13 +14,6 @@ function formatNextAvailable(dateStr) {
   const d = new Date(`${dateStr}T00:00:00`);
   return `Next available: ${d.toLocaleDateString("en-IN", { month: "short", day: "numeric" })}`;
 }
-
-const SPECIALIZATIONS = [
-  "All Specializations", "Interview Preparation", "Resume Review",
-  "Career Guidance", "Case Study Practice", "GD/WAT Preparation",
-  "College Selection", "Application Strategy", "Mock Interviews",
-  "Essay Writing", "Networking Tips",
-];
 
 const COLLEGES = [
   "All Colleges", "IIM Ahmedabad", "IIM Bangalore", "IIM Calcutta",
