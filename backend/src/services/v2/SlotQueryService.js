@@ -13,6 +13,7 @@
  */
 
 import { prisma } from '../../config/database.js';
+import { activeRefundStatuses } from '../cashfree/refunds.js';
 import { CASHFREE_CHECKOUT_MINUTES } from '../../config/cashfree.js';
 import { slotsQuerySchema, mentorIdParamSchema } from '../../validators/v2.validator.js';
 import { generateSlots } from '../../utils/slotGenerator.js';
@@ -34,9 +35,18 @@ class SlotQueryService {
    * @param {Object} query - { serviceId, date }
    * @returns {Promise<{ slots: Array<{ startTime: string, endTime: string }>, service: Object }>}
    */
-  async getSlots(mentorProfileId, query) {
+  async getSlots(mentorProfileId, query, userId) {
     const { id: validMentorId } = mentorIdParamSchema.parse({ id: mentorProfileId });
-    const { serviceId, date } = slotsQuerySchema.parse(query);
+    const { serviceId, date, rescheduleBookingId } = slotsQuerySchema.parse(query);
+    if (rescheduleBookingId) {
+      const booking = await this.getReschedulableBooking(userId, rescheduleBookingId);
+      if (booking.mentorProfileId !== validMentorId || booking.mentorServiceId !== serviceId) {
+        throw createServiceError(400, 'Choose a slot for the mentor and service on this booking');
+      }
+      return this.findAvailableSlots(validMentorId, this.rescheduleService(booking), date, {
+        excludeBookingId: booking.id, reschedule: true,
+      });
+    }
 
     // 1. Verify the mentor profile exists
     const mentorProfile = await prisma.mentorProfile.findUnique({
@@ -64,13 +74,43 @@ class SlotQueryService {
     return this.findAvailableSlots(validMentorId, mentorService, date);
   }
 
-  async findAvailableSlots(mentorProfileId, mentorService, date, { excludeBookingId } = {}) {
+  async getReschedulableBooking(userId, bookingId, db = prisma) {
+    const booking = await db.booking.findUnique({
+      where: { id: bookingId },
+      include: {
+        mentee: { select: { name: true, email: true } },
+        mentorProfile: { select: { userId: true, user: { select: { name: true, email: true } } } },
+        mentorService: true,
+        sharedDocuments: { select: { documentId: true } },
+        payment: { include: { refunds: { where: { status: { in: activeRefundStatuses } }, select: { status: true } } } },
+      },
+    });
+    if (!booking) throw createServiceError(404, 'Booking not found');
+    if (booking.menteeId !== userId && booking.mentorProfile.userId !== userId) {
+      throw createServiceError(403, 'Not authorized to reschedule this booking');
+    }
+    if (booking.status !== 'CONFIRMED' || booking.startTime <= new Date()) {
+      throw createServiceError(409, 'Only confirmed sessions that have not started can be rescheduled');
+    }
+    if (booking.payment?.refunds.length || booking.payment?.disputed || booking.payment?.needsRefundReview ||
+        booking.payment?.paymentStatus === 'REFUNDED' ||
+        (booking.payment && !['SUCCESS', 'PARTIALLY_REFUNDED'].includes(booking.payment.paymentStatus))) {
+      throw createServiceError(409, 'Resolve the payment or refund before rescheduling this session');
+    }
+    return booking;
+  }
+
+  rescheduleService(booking) {
+    return { ...booking.mentorService, durationMinutes: (+booking.endTime - +booking.startTime) / 60000 };
+  }
+
+  async findAvailableSlots(mentorProfileId, mentorService, date, { excludeBookingId, db = prisma, reschedule = false } = {}) {
     const requestedDate = new Date(date + 'T00:00:00.000Z');
 
     // 4. Find matching availability windows.
     //    A date-specific window overrides the weekly schedule for that date, so
     //    the recurring fallback only applies when the date has no override at all.
-    const dateOverrides = await prisma.availabilityWindow.findMany({
+    const dateOverrides = await db.availabilityWindow.findMany({
       where: { mentorProfileId, specificDate: requestedDate },
       orderBy: { startTime: 'asc' },
       include: { windowServices: { select: { mentorServiceId: true } } },
@@ -80,10 +120,11 @@ class SlotQueryService {
     if (dateOverrides.length > 0) {
       windows = dateOverrides;
     } else {
-      windows = await prisma.availabilityWindow.findMany({
+      windows = await db.availabilityWindow.findMany({
         where: {
           mentorProfileId,
           dayOfWeek: getDayOfWeekFromDate(requestedDate),
+          specificDate: null,
         },
         orderBy: { startTime: 'asc' },
         include: { windowServices: { select: { mentorServiceId: true } } },
@@ -108,7 +149,7 @@ class SlotQueryService {
     const dateStart = istToUtc(`${date}T00:00:00`);
     const dateEnd = new Date(dateStart.getTime() + 24 * 60 * 60 * 1000);
 
-    const existingBookings = await prisma.booking.findMany({
+    const existingBookings = await db.booking.findMany({
       where: {
         mentorProfileId,
         status: { in: ACTIVE_STATUSES },
@@ -144,7 +185,7 @@ class SlotQueryService {
         {
           bufferMinutes: mentorService.bufferMinutes,
           now,
-          minLeadMinutes: CASHFREE_CHECKOUT_MINUTES,
+          minLeadMinutes: reschedule ? 0 : CASHFREE_CHECKOUT_MINUTES,
         }
       );
 
@@ -155,7 +196,8 @@ class SlotQueryService {
     allSlots.sort((a, b) => a.startTime - b.startTime);
 
     // 8. Convert to IST for output
-    const slotsIST = allSlots.map((s) => ({
+    const uniqueSlots = new Map(allSlots.map((slot) => [+slot.startTime, slot]));
+    const slotsIST = [...uniqueSlots.values()].filter((slot) => slot.startTime > now).map((s) => ({
       startTime: utcToIst(s.startTime),
       endTime: utcToIst(s.endTime),
     }));

@@ -16,7 +16,8 @@ import {
 } from '../../validators/v2.validator.js';
 import { checkConflictWithLock } from '../../utils/conflictGuard.js';
 import { istToUtc, utcToIst, utcToIstDateString } from '../../utils/timezoneUtils.js';
-import { emitSlotUpdate } from '../../config/socket.js';
+import { getCalendarRevision, notifyBookingSlot } from '../bookingCalendar.js';
+import { financialTransaction } from '../cashfree/ledger.js';
 import { beginCashfreeCheckout } from '../cashfree/checkout.js';
 import cancellationService from '../CancellationService.js';
 import emailService from '../EmailService.js';
@@ -28,26 +29,6 @@ const createServiceError = (statusCode, message) => {
   error.statusCode = statusCode;
   return error;
 };
-
-async function getCalendarRevision(tx, booking) {
-  if (!booking.parentBookingId) return { inviteBookingId: booking.id, sequence: 1 };
-
-  const history = await tx.$queryRaw`
-    WITH RECURSIVE history AS (
-      SELECT id, "parentBookingId", "createdAt", 0 AS depth
-      FROM "Booking" WHERE id = ${booking.id}
-      UNION ALL
-      SELECT parent.id, parent."parentBookingId", parent."createdAt", history.depth + 1
-      FROM "Booking" parent JOIN history ON parent.id = history."parentBookingId"
-    )
-    SELECT id, "createdAt", depth FROM history ORDER BY depth
-  `;
-  // Legacy unpaid bookings could move before payment. Their first invite used
-  // the booking ID that was active when payment was confirmed.
-  const paidAt = booking.payment?.paidAt;
-  const original = (paidAt && history.find(({ createdAt }) => createdAt <= paidAt)) || history.at(-1);
-  return { inviteBookingId: original.id, sequence: original.depth + 1 };
-}
 
 const bookingInclude = {
   mentee: {
@@ -85,8 +66,8 @@ function mapBooking(b) {
       ? {
           id: b.mentorService.id,
           serviceName: b.mentorService.title,
-          price: b.mentorService.price,
-          durationMinutes: b.mentorService.durationMinutes,
+          price: b.payment?.amount ?? b.mentorService.price,
+          durationMinutes: (+b.endTime - +b.startTime) / 60000,
         }
       : null,
     mentee: b.mentee
@@ -167,8 +148,8 @@ class BookingServiceV2 {
 
     const checkout = await beginCashfreeCheckout({
       ...data, menteeId, startTime: startTimeUtc, endTime: endTimeUtc,
-    }, mentorService.price, data.checkoutRequestId, () => this.assertSlotAvailable({
-      mentorProfileId: data.mentorProfileId, mentorService, startTimeUtc, endTimeUtc,
+    }, mentorService.price, data.checkoutRequestId, (db) => this.assertSlotAvailable({
+      mentorProfileId: data.mentorProfileId, mentorService, startTimeUtc, endTimeUtc, db,
     }));
     const booking = await prisma.booking.findUnique({ where: { id: checkout.bookingId }, include: bookingInclude });
     return { ...checkout, booking: mapBooking(booking) };
@@ -201,90 +182,29 @@ class BookingServiceV2 {
     const newEndUtc = istToUtc(endTime);
 
     // Validate future time
+    if (!Number.isFinite(+newStartUtc) || !Number.isFinite(+newEndUtc)) {
+      throw createServiceError(400, 'Choose a valid start and end time');
+    }
     if (newStartUtc <= new Date()) {
       throw createServiceError(400, 'Cannot reschedule to a past time');
     }
 
-    // Verify user is authorized (mentee or mentor)
-    const existing = await prisma.booking.findUnique({
-      where: { id: validId },
-      include: {
-        mentee: { select: { name: true, email: true } },
-        mentorProfile: { select: { userId: true, user: { select: { name: true, email: true } } } },
-        mentorService: {
-          select: {
-            id: true,
-            title: true,
-            durationMinutes: true,
-            bufferMinutes: true,
-            price: true,
-          },
-        },
-        sharedDocuments: { select: { documentId: true } },
-        payment: true,
-      },
-    });
-
-    if (!existing) throw createServiceError(404, 'Booking not found');
-
-    const isMentee = existing.menteeId === userId;
-    const isMentor = existing.mentorProfile.userId === userId;
-    if (!isMentee && !isMentor) {
-      throw createServiceError(403, 'Not authorized to reschedule this booking');
-    }
-
-    if (existing.payment?.provider === 'CASHFREE' && existing.status === 'PAYMENT_PENDING') {
-      throw createServiceError(409, 'Complete or cancel the pending checkout before rescheduling');
-    }
-
-    // Only CONFIRMED and PAYMENT_PENDING can be rescheduled
-    if (!['PAYMENT_PENDING', 'CONFIRMED'].includes(existing.status)) {
-      throw createServiceError(400, `Cannot reschedule a booking with status: ${existing.status}`);
-    }
-
-    if (!existing.mentorService) {
-      throw createServiceError(404, 'Mentor service not found for this booking');
-    }
-
-    const expectedDuration = existing.mentorService.durationMinutes * 60 * 1000;
-    const actualDuration = newEndUtc.getTime() - newStartUtc.getTime();
-    if (actualDuration !== expectedDuration) {
-      throw createServiceError(
-        400,
-        `Slot duration must be ${existing.mentorService.durationMinutes} minutes for this service`
-      );
-    }
-
-    await this.assertSlotAvailable({
-      mentorProfileId: existing.mentorProfileId,
-      mentorService: existing.mentorService,
-      startTimeUtc: newStartUtc,
-      endTimeUtc: newEndUtc,
-      excludeBookingId: validId,
-    });
-
-    // Create child booking + mark original as rescheduled (atomic, with conflict guard)
-    const childBooking = await prisma.$transaction(async (tx) => {
-      // 0. SELECT FOR UPDATE conflict guard — prevents race-condition double-bookings
-      const conflicts = await checkConflictWithLock(
-        tx,
-        existing.mentorProfileId,
-        newStartUtc,
-        newEndUtc,
-        validId // exclude original booking
-      );
-
-      if (conflicts.length > 0) {
-        const err = new Error('New time slot conflicts with an existing booking');
-        err.statusCode = 409;
-        err.conflicts = conflicts.map((c) => ({
-          bookingId: c.id,
-          startTime: c.startTime,
-          endTime: c.endTime,
-          status: c.status,
-        }));
-        throw err;
+    const { existing, child } = await financialTransaction(async (tx) => {
+      const existing = await slotQueryService.getReschedulableBooking(userId, validId, tx);
+      if (+existing.startTime === +newStartUtc && +existing.endTime === +newEndUtc) {
+        throw createServiceError(400, 'Choose a different time for this session');
       }
+      if (+newEndUtc - +newStartUtc !== +existing.endTime - +existing.startTime) {
+        throw createServiceError(400, 'The new slot must match the original session duration');
+      }
+      const conflicts = await checkConflictWithLock(tx, existing.mentorProfileId, newStartUtc, newEndUtc, validId);
+      if (conflicts.length) throw createServiceError(409, 'The new time slot was just taken. Choose another time.');
+      await this.assertSlotAvailable({
+        mentorProfileId: existing.mentorProfileId,
+        mentorService: slotQueryService.rescheduleService(existing),
+        startTimeUtc: newStartUtc, endTimeUtc: newEndUtc, excludeBookingId: validId,
+        db: tx, reschedule: true,
+      });
 
       // 1. Mark original as RESCHEDULE_ACCEPTED
       const updated = await tx.booking.updateMany({
@@ -301,7 +221,7 @@ class BookingServiceV2 {
           mentorServiceId: existing.mentorServiceId,
           startTime: newStartUtc,
           endTime: newEndUtc,
-          status: existing.status, // Keep same status (CONFIRMED or PAYMENT_PENDING)
+          status: 'CONFIRMED',
           paymentId: existing.paymentId,
           purposeOfCall: existing.purposeOfCall,
           notes: existing.notes,
@@ -321,9 +241,10 @@ class BookingServiceV2 {
       // 3. Transfer payment reference to child if it exists
       if (existing.payment) {
         await tx.payment.update({
-          where: { id: existing.payment.id },
+          where: { id: existing.payment.id, bookingId: existing.id },
           data: { bookingId: child.id },
         });
+
       }
 
       const meetingLink = `/meeting/${child.id}`;
@@ -332,57 +253,45 @@ class BookingServiceV2 {
         data: { meetingLink },
       });
 
-      if (child.status === 'CONFIRMED') {
-        const calendarRevision = await getCalendarRevision(tx, existing);
-        await emailService.sendBookingRescheduledEmails({
-          ...calendarRevision,
-          bookingId: child.id,
-          mentee: { ...existing.mentee, email: child.menteeEmail || existing.mentee?.email },
-          mentor: existing.mentorProfile.user,
-          serviceName: existing.mentorService.title,
-          previousStartTime: existing.startTime,
-          startTime: child.startTime,
-          endTime: child.endTime,
-          meetingLink,
-        }, tx);
-      }
+      const calendarRevision = await getCalendarRevision(tx, existing);
+      await emailService.sendBookingRescheduledEmails({
+        ...calendarRevision,
+        bookingId: child.id,
+        mentee: { ...existing.mentee, email: child.menteeEmail || existing.mentee?.email },
+        mentor: existing.mentorProfile.user,
+        serviceName: existing.mentorService.title,
+        previousStartTime: existing.startTime,
+        startTime: child.startTime,
+        endTime: child.endTime,
+        meetingLink,
+      }, tx);
 
-      return child;
-    }, { isolationLevel: 'Serializable' }).catch((error) => {
-      if (error.code === 'P2034' || error.meta?.code === '40001') {
-        throw createServiceError(409, 'The slot or booking changed. Refresh and choose an available time.');
-      }
-      throw error;
+      return { existing, child };
     });
 
-    // Emit slot updates
-    emitSlotUpdate(existing.mentorProfileId, {
-      startTime: utcToIst(existing.startTime),
-      endTime: utcToIst(existing.endTime),
-      serviceId: existing.mentorServiceId,
-      action: 'released',
-    });
-
-    emitSlotUpdate(existing.mentorProfileId, {
-      startTime: utcToIst(newStartUtc),
-      endTime: utcToIst(newEndUtc),
-      serviceId: existing.mentorServiceId,
-      action: 'taken',
-    });
+    notifyBookingSlot(existing, 'released');
+    notifyBookingSlot(child, 'taken');
 
     // Fetch full child booking
     const fullBooking = await prisma.booking.findUnique({
-      where: { id: childBooking.id },
+      where: { id: child.id },
       include: bookingInclude,
     });
 
     return mapBooking(fullBooking);
   }
 
-  async assertSlotAvailable({ mentorProfileId, mentorService, startTimeUtc, endTimeUtc, excludeBookingId = null }) {
+  async assertSlotAvailable({ mentorProfileId, mentorService, startTimeUtc, endTimeUtc, excludeBookingId = null, db = prisma, reschedule = false }) {
+    if (!reschedule) {
+      const stillOffered = await db.mentorService.count({
+        where: { id: mentorService.id, mentorProfileId, isActive: true, price: mentorService.price,
+          durationMinutes: mentorService.durationMinutes, bufferMinutes: mentorService.bufferMinutes },
+      });
+      if (!stillOffered) throw createServiceError(409, 'The mentor updated this service. Refresh and try again.');
+    }
     const date = utcToIstDateString(startTimeUtc);
     const { slots, message } = await slotQueryService.findAvailableSlots(
-      mentorProfileId, mentorService, date, { excludeBookingId },
+      mentorProfileId, mentorService, date, { excludeBookingId, db, reschedule },
     );
     const match = slots.some((slot) =>
       Date.parse(slot.startTime) === +startTimeUtc && Date.parse(slot.endTime) === +endTimeUtc,

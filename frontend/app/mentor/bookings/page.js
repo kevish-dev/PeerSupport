@@ -28,6 +28,8 @@ import styles from "../../../components/shared/Workspace.module.css";
 
 /* ── helpers (matching AvailabilityCalendar) ─────────────────────── */
 
+const bookingDate = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" });
+
 function formatLocalDate(date) {
   const y = date.getFullYear();
   const m = String(date.getMonth() + 1).padStart(2, "0");
@@ -227,7 +229,7 @@ function DaySessionCard({ session, onViewDetails, onWriteFeedback }) {
    ═══════════════════════════════════════════════════════════════════ */
 
 export default function MentorSessionsPage() {
-  const now = new Date();
+  const now = new Date(bookingDate.format(new Date()) + "T12:00:00");
   const [calYear, setCalYear] = useState(now.getFullYear());
   const [calMonth, setCalMonth] = useState(now.getMonth());
   const [selectedDate, setSelectedDate] = useState(formatLocalDate(now));
@@ -331,7 +333,8 @@ export default function MentorSessionsPage() {
   const sessionCountByDate = useMemo(() => {
     const map = {};
     for (const s of calendarSessions) {
-      const d = formatLocalDate(new Date(s.startTime));
+      if (["REFUND_INITIATED", "REFUND_COMPLETED"].includes(s.status)) continue;
+      const d = bookingDate.format(new Date(s.startTime));
       map[d] = (map[d] || 0) + 1;
     }
     return map;
@@ -340,7 +343,7 @@ export default function MentorSessionsPage() {
   // Sessions for selected date
   const sessionsForSelectedDate = useMemo(() => {
     return calendarSessions.filter((s) => {
-      const sDate = formatLocalDate(new Date(s.startTime));
+      const sDate = bookingDate.format(new Date(s.startTime));
       return sDate === selectedDate;
     });
   }, [calendarSessions, selectedDate]);

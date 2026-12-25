@@ -2,7 +2,6 @@ import { beginCashfreeCheckout } from './cashfree/checkout.js';
 import { latestPublicRefund } from './cashfree/refunds.js';
 import cancellationService from './CancellationService.js';
 import bookingServiceV2 from './v2/BookingService.js';
-import { assertCheckoutAvailable } from './MaintenanceService.js';
 import { prisma } from '../config/database.js';
 import {
   createBookingSchema,
@@ -11,10 +10,8 @@ import {
   bookingIdParamSchema,
   mentorIdParamSchema,
 } from '../validators/booking.validator.js';
-import { generateSlots } from '../utils/slotGenerator.js';
-import { istToUtc, utcToIst } from '../utils/timezoneUtils.js';
-import emailService from './EmailService.js';
-import { ACTIVE_STATUSES } from '../utils/bookingStateMachine.js';
+import slotQueryService from './v2/SlotQueryService.js';
+import { utcToIst } from '../utils/timezoneUtils.js';
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -101,74 +98,15 @@ class BookingService {
     const { mentorId: validMentorId } = mentorIdParamSchema.parse({ mentorId });
     const { serviceType: serviceSlug, date } = availableSlotsQuerySchema.parse(query);
 
-    const requestedDate = new Date(date + 'T00:00:00.000Z');
-
-    // Must be a future date (or today)
-    if (requestedDate < new Date(new Date().toISOString().split('T')[0] + 'T00:00:00.000Z')) {
-      throw createServiceError(400, 'Cannot book slots in the past');
-    }
-
-    // Find the mentor service for this slug
-    const mentorService = await prisma.mentorService.findFirst({
-      where: {
-        mentorProfileId: validMentorId,
-        service: { slug: serviceSlug },
-        isActive: true,
-      },
-          });
-
-    if (!mentorService) {
-      throw createServiceError(404, 'This mentor does not offer this service');
-    }
-
-    // Get availability windows for this date
-    const windows = await prisma.availabilityWindow.findMany({
-      where: {
-        mentorProfileId: validMentorId,
-        specificDate: requestedDate,
-        windowServices: {
-          some: { mentorServiceId: mentorService.id },
-        },
-      },
+    const services = await prisma.mentorService.findMany({
+      where: { mentorProfileId: validMentorId, isActive: true },
     });
-
-    if (windows.length === 0) {
-      return { slots: [], message: 'Mentor is not available on this date' };
-    }
-
-    // Get existing bookings that could conflict
-    const bookings = await prisma.booking.findMany({
-      where: {
-        mentorProfileId: validMentorId,
-        status: { in: ACTIVE_STATUSES },
-        startTime: { gte: requestedDate },
-        endTime: { lte: new Date(requestedDate.getTime() + 24 * 60 * 60 * 1000) },
-      },
-      select: { startTime: true, endTime: true },
-    });
-
-    // Generate slots using the on-demand generator
-    const slots = generateSlots(windows, bookings, mentorService.durationMinutes, {
-      bufferMinutes: mentorService.bufferMinutes || 0,
-      leadTimeMinutes: 15,
-      referenceDate: requestedDate,
-    });
-
-    return {
-      slots: slots.map((s) => ({
-        startTime: s.start.toISOString(),
-        endTime: s.end.toISOString(),
-        isAvailable: true,
-      })),
-      service: {
-        id: mentorService.id,
-        serviceName: mentorService.service?.name,
-        serviceSlug: mentorService.service?.slug,
-        price: mentorService.price,
-        durationMinutes: mentorService.durationMinutes,
-      },
-      date,
-    };
+    const mentorService = services.find(({ id, title }) =>
+      id === serviceSlug || title?.toLowerCase().replace(/\s+/g, '-') === serviceSlug,
+    );
+    if (!mentorService) throw createServiceError(404, 'This mentor does not offer this service');
+    const result = await slotQueryService.getSlots(validMentorId, { serviceId: mentorService.id, date });
+    return { ...result, slots: result.slots.map((slot) => ({ ...slot, isAvailable: true })) };
   }
 
   /**
@@ -217,8 +155,8 @@ class BookingService {
 
     const checkout = await beginCashfreeCheckout({
       ...data, menteeId, startTime: startTimeUtc, endTime: endTimeUtc,
-    }, service.price, data.checkoutRequestId, () => bookingServiceV2.assertSlotAvailable({
-      mentorProfileId: data.mentorProfileId, mentorService: service, startTimeUtc, endTimeUtc,
+    }, service.price, data.checkoutRequestId, (db) => bookingServiceV2.assertSlotAvailable({
+      mentorProfileId: data.mentorProfileId, mentorService: service, startTimeUtc, endTimeUtc, db,
     }));
     const booking = await prisma.booking.findUnique({ where: { id: checkout.bookingId }, include: bookingInclude });
     return { ...checkout, booking: mapBooking(booking) };
@@ -232,77 +170,8 @@ class BookingService {
     const { bookingId: validId } = bookingIdParamSchema.parse({ bookingId });
     const { cancelledReason } = cancelBookingSchema.parse(payload);
 
-    const booking = await prisma.booking.findUnique({
-      where: { id: validId },
-      select: {
-        id: true,
-        menteeId: true,
-        mentorProfileId: true,
-        status: true,
-        payment: { select: { provider: true } },
-        mentorProfile: { select: { userId: true } },
-      },
-    });
-
-    if (!booking) throw createServiceError(404, 'Booking not found');
-
-    if (booking.payment?.provider === 'CASHFREE') {
-      await cancellationService.cancelBooking(userId, validId, { reason: cancelledReason });
-      const updated = await prisma.booking.findUnique({ where: { id: validId }, include: bookingInclude });
-      return mapBooking(updated);
-    }
-
-    // Only the mentee or mentor can cancel
-    const isMentee = booking.menteeId === userId;
-    const isMentor = booking.mentorProfile.userId === userId;
-    if (!isMentee && !isMentor) {
-      throw createServiceError(403, 'You are not authorized to cancel this booking');
-    }
-
-    if (!['PAYMENT_PENDING', 'CONFIRMED'].includes(booking.status)) {
-      throw createServiceError(400, `Cannot cancel a booking with status: ${booking.status}`);
-    }
-
-    const cancelStatus = isMentee ? 'CANCELLED_BY_MENTEE' : 'CANCELLED_BY_MENTOR';
-
-    const updated = await prisma.booking.update({
-      where: { id: validId },
-      data: {
-        status: cancelStatus,
-        cancelledReason,
-        cancelledBy: userId,
-      },
-      include: {
-        ...bookingInclude,
-        mentorProfile: {
-          include: {
-            user: { select: { name: true, email: true, profilePicture: true } },
-          },
-        },
-        mentorService: {
-          select: { title: true, durationMinutes: true, price: true },
-        },
-      },
-    });
-
-    // Fire-and-forget: send cancellation emails to both parties
-    const menteeEmail = updated.menteeEmail || updated.mentee?.email;
-    const mentorEmail = updated.mentorProfile?.user?.email;
-    if (menteeEmail || mentorEmail) {
-      emailService.sendBookingCancelledEmails({
-        menteeEmail,
-        menteeName: updated.mentee?.name || 'Mentee',
-        mentorEmail,
-        mentorName: updated.mentorProfile?.user?.name || 'Mentor',
-        serviceName: updated.mentorService?.title || 'Mentoring Session',
-        startTime: updated.startTime,
-        endTime: updated.endTime,
-        cancelledReason,
-        cancelledByRole: isMentee ? 'mentee' : 'mentor',
-        bookingId: updated.id,
-      });
-    }
-
+    await cancellationService.cancelBooking(userId, validId, { reason: cancelledReason });
+    const updated = await prisma.booking.findUnique({ where: { id: validId }, include: bookingInclude });
     return mapBooking(updated);
   }
 
@@ -352,7 +221,7 @@ class BookingService {
       },
     };
 
-    const [upcomingRaw, pastRaw] = await Promise.all([
+    const [upcomingRaw, pastRaw] = await prisma.$transaction([
       // Upcoming: confirmed + future, ascending
       prisma.booking.findMany({
         where: {
@@ -378,7 +247,7 @@ class BookingService {
         select: sessionSelect,
         orderBy: { startTime: 'desc' },
       }),
-    ]);
+    ], { isolationLevel: 'RepeatableRead' });
 
     const mapSession = (b) => ({
       id: b.id,
@@ -388,8 +257,8 @@ class BookingService {
       mentorProfileId: b.mentorProfile?.id || null,
       mentorServiceId: b.mentorService?.id || null,
       serviceType: b.mentorService?.title || 'Session',
-      durationMinutes: b.mentorService?.durationMinutes || 60,
-      price: b.mentorService?.price || 0,
+      durationMinutes: (+b.endTime - +b.startTime) / 60000,
+      price: b.payment?.amount ?? b.mentorService?.price ?? 0,
       startTime: b.startTime,
       endTime: b.endTime,
       meetingLink: b.meetingLink,

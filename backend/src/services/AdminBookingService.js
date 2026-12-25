@@ -1,5 +1,4 @@
-import { queueRefund, startRefundSubmission } from './cashfree/refunds.js';
-import { financialTransaction } from './cashfree/ledger.js';
+import cancellationService from './CancellationService.js';
 /**
  * Admin Booking Service
  *
@@ -13,7 +12,7 @@ import { financialTransaction } from './cashfree/ledger.js';
 import { prisma } from '../config/database.js';
 import { razorpayInstance } from '../config/razorpay.js';
 import { cashfreeMode, requireCashfree, toMinor } from '../config/cashfree.js';
-import { calculateMentorEarning } from '../utils/financialCalculator.js';
+import { canTransition } from '../utils/bookingStateMachine.js';
 import walletService from '../services/WalletService.js';
 import emailService from './EmailService.js';
 
@@ -22,7 +21,6 @@ const overrideStatuses = [
   'NO_SHOW_MENTOR', 'NO_SHOW_MENTEE', 'REFUND_INITIATED', 'REFUND_COMPLETED',
 ];
 const attendanceStatuses = ['COMPLETED', 'NO_SHOW_MENTOR', 'NO_SHOW_MENTEE'];
-const terminalStatuses = ['COMPLETED', 'CANCELLED_BY_MENTOR', 'CANCELLED_BY_MENTEE', 'REFUND_COMPLETED'];
 const activeRefundStatuses = ['REQUESTED', 'PENDING'];
 const capturedStatuses = ['SUCCESS', 'PARTIALLY_REFUNDED', 'REFUNDED'];
 
@@ -45,7 +43,7 @@ function refundPolicy(payment, remainingMinor, refundProcessing) {
     } catch (error) {
       return error.message;
     }
-  } else if (payment.paymentStatus !== 'SUCCESS' || !razorpayInstance || !payment.razorpayPaymentId) {
+  } else if (!razorpayInstance || !payment.razorpayPaymentId) {
     return 'This legacy payment is unavailable for another refund here.';
   }
   return null;
@@ -190,13 +188,17 @@ class AdminBookingService {
       throw createServiceError(400, `Invalid target status: ${status}`);
     }
 
+    if (['CANCELLED_BY_MENTOR', 'CANCELLED_BY_MENTEE'].includes(status)) {
+      throw createServiceError(409, 'Use the cancellation action to apply the booking refund');
+    }
+    if (['REFUND_INITIATED', 'REFUND_COMPLETED'].includes(status) ||
+        (status === 'CONFIRMED' && booking.payment)) {
+      throw createServiceError(409, 'This status requires payment provider verification');
+    }
+    if (!['PAYMENT_PENDING', 'CONFIRMED', 'IN_PROGRESS'].includes(booking.status)) {
+      throw createServiceError(409, 'This booking can no longer be changed');
+    }
     if (booking.payment?.provider === 'CASHFREE') {
-      if (['CANCELLED_BY_MENTOR', 'CANCELLED_BY_MENTEE'].includes(status)) {
-        throw createServiceError(409, 'Use the cancellation action to apply the booking refund');
-      }
-      if (['CONFIRMED', 'REFUND_INITIATED', 'REFUND_COMPLETED'].includes(status)) {
-        throw createServiceError(409, 'Cashfree sets this status after provider verification');
-      }
       if (!canSetCashfreeAttendanceStatus(booking)) {
         throw createServiceError(409, 'Only verified bookings that have ended can be marked complete or as a no-show');
       }
@@ -233,143 +235,11 @@ class AdminBookingService {
    * Admin-initiated cancellation with full refund processing.
    */
   async adminCancel(bookingId, { reason } = {}) {
-    const booking = await prisma.booking.findUnique({
-      where: { id: bookingId },
-      include: {
-        payment: true,
-        mentorProfile: { select: { id: true } },
-      },
-    });
-
-    if (!booking) throw createServiceError(404, 'Booking not found');
-
-    if (terminalStatuses.includes(booking.status)) {
-      throw createServiceError(400, `Cannot cancel booking with status: ${booking.status}`);
-    }
-
-    if (booking.payment?.provider === 'CASHFREE') {
-      const refund = await financialTransaction(async (tx) => {
-        const current = await tx.booking.findUnique({ where: { id: bookingId }, include: { payment: true } });
-        if (!current || terminalStatuses.includes(current.status) || current.status === 'REFUND_INITIATED') {
-          throw createServiceError(409, 'Booking status changed. Refresh and try again.');
-        }
-        const cancelledReason = reason ? `[Admin] ${reason}` : '[Admin] Cancelled by administrator';
-        await tx.booking.update({
-          where: { id: bookingId },
-          data: { status: 'CANCELLED_BY_MENTEE', cancelledReason, cancelledBy: 'ADMIN' },
-        });
-        if (current.payment.providerPaymentId && current.payment.paymentStatus !== 'REFUNDED') {
-          return queueRefund(tx, { ...current.payment, booking: current }, {
-            key: 'admin-cancel:' + bookingId, reason: cancelledReason, cancelBooking: true,
-          });
-        }
-        return null;
-      });
-      startRefundSubmission(refund?.id);
-      return {
-        bookingId, message: 'Booking cancelled by admin', refundInitiated: Boolean(refund), refundStatus: refund?.status,
-      };
-    }
-
-    // Transaction: cancel booking + process refund
-    await prisma.$transaction(async (tx) => {
-      // 1. Cancel booking
-      await tx.booking.update({
-        where: { id: bookingId },
-        data: {
-          status: 'CANCELLED_BY_MENTEE', // Using mentee cancel for admin-initiated
-          cancelledReason: reason ? `[Admin] ${reason}` : '[Admin] Cancelled by administrator',
-          cancelledBy: 'ADMIN',
-        },
-      });
-
-      // 2. If payment was successful, initiate refund
-      if (booking.payment?.paymentStatus === 'SUCCESS') {
-        await tx.payment.update({
-          where: { id: booking.payment.id },
-          data: {
-            paymentStatus: 'REFUNDED',
-            refundedAmount: booking.payment.amount,
-            refundReason: reason || 'Admin-initiated cancellation',
-          },
-        });
-
-        await tx.booking.update({
-          where: { id: bookingId },
-          data: { status: 'REFUND_INITIATED' },
-        });
-
-        // 3. Reverse mentor wallet credit if applicable
-        const wallet = await tx.mentorWallet.findUnique({
-          where: { mentorProfileId: booking.mentorProfileId },
-        });
-
-        if (wallet) {
-          const mentorAmount = booking.payment.mentorAmount || calculateMentorEarning(booking.payment.amount);
-          const fromPending = Math.min(wallet.pendingBalance, mentorAmount);
-          const fromAvailable = mentorAmount - fromPending;
-
-          const updateData = {};
-          if (fromPending > 0) updateData.pendingBalance = { decrement: fromPending };
-          if (fromAvailable > 0) updateData.availableBalance = { decrement: fromAvailable };
-
-          if (fromPending > 0 || fromAvailable > 0) {
-            await tx.mentorWallet.update({
-              where: { id: wallet.id },
-              data: updateData,
-            });
-
-            await tx.walletTransaction.create({
-              data: {
-                walletId: wallet.id,
-                bookingId,
-                type: 'REFUND_DEBIT',
-                amount: -mentorAmount,
-                description: 'Earnings reversed — admin cancellation',
-                balanceBefore: wallet.availableBalance,
-                balanceAfter: wallet.availableBalance - fromAvailable,
-              },
-            });
-          }
-        }
-      }
-    });
-
-    // Fire-and-forget: Razorpay refund
-    if (booking.payment?.razorpayPaymentId && booking.payment?.paymentStatus === 'SUCCESS') {
-      this._processRazorpayRefund(booking.payment, booking.payment.amount, bookingId);
-    }
-
+    const result = await cancellationService.cancelByAdmin(bookingId, reason);
     return {
-      bookingId,
-      message: 'Booking cancelled by admin',
-      refundInitiated: booking.payment?.paymentStatus === 'SUCCESS',
+      ...result, message: 'Booking cancelled by admin',
+      refundInitiated: result.refund.eligible, refundStatus: result.refund.status,
     };
-  }
-
-  /**
-   * Process Razorpay refund (fire-and-forget).
-   */
-  async _processRazorpayRefund(payment, refundAmount, bookingId) {
-    try {
-      const refund = await razorpayInstance.payments.refund(payment.razorpayPaymentId, {
-        amount: refundAmount * 100,
-        notes: { bookingId, reason: 'Admin cancellation' },
-      });
-
-      await prisma.$transaction([
-        prisma.payment.update({
-          where: { id: payment.id },
-          data: { razorpayRefundId: refund.id },
-        }),
-        prisma.booking.update({
-          where: { id: bookingId },
-          data: { status: 'REFUND_COMPLETED' },
-        }),
-      ]);
-    } catch (err) {
-      console.error('[AdminBookingService] Razorpay refund failed:', err.message);
-    }
   }
 
   _mapBooking(b) {
@@ -389,7 +259,7 @@ class AdminBookingService {
         ? { id: b.mentorProfile.id, name: b.mentorProfile.user?.name, email: b.mentorProfile.user?.email, profilePicture: b.mentorProfile.user?.profilePicture }
         : null,
       service: b.mentorService
-        ? { title: b.mentorService.title, price: b.mentorService.price, duration: b.mentorService.durationMinutes }
+        ? { title: b.mentorService.title, price: payment?.amount ?? b.mentorService.price, duration: (+b.endTime - +b.startTime) / 60000 }
         : null,
       payment: payment
         ? {
@@ -424,10 +294,12 @@ class AdminBookingService {
     const refundProcessing = Boolean(summary.payment?.refundProcessing);
     const refundBlockedReason = refundPolicy(payment, remainingMinor, refundProcessing);
     const cashfree = payment?.provider === 'CASHFREE';
-    const cancelRefundMinor = cashfree ? remainingMinor : payment?.paymentStatus === 'SUCCESS' ? paidMinor : 0;
-    const cancelBlockedReason = terminalStatuses.includes(b.status) || b.status === 'REFUND_INITIATED'
+    const cancelRefundMinor = remainingMinor;
+    const canCancel = b.status === 'IN_PROGRESS' || canTransition(b.status, 'CANCELLED_BY_MENTEE');
+    const cancelBlockedReason = !canCancel && b.cancelledBy !== 'ADMIN'
       ? 'This booking can no longer be cancelled.'
-      : cashfree && cancelRefundMinor > 0 ? refundBlockedReason : null;
+      : refundProcessing ? 'A refund is already in progress.'
+      : payment?.disputed && remainingMinor > 0 ? refundBlockedReason : null;
     return {
       ...summary,
       notes: b.notes,
@@ -458,8 +330,9 @@ class AdminBookingService {
         paidMinor, refundedMinor, remainingMinor,
       } : null,
       actions: {
-        statusOptions: (cashfree ? (canSetCashfreeAttendanceStatus(b) ? attendanceStatuses : []) : overrideStatuses)
-          .filter((status) => status !== b.status),
+        statusOptions: cashfree ? (canSetCashfreeAttendanceStatus(b) ? attendanceStatuses : [])
+          : ['PAYMENT_PENDING', 'CONFIRMED', 'IN_PROGRESS'].includes(b.status)
+            ? [...attendanceStatuses, ...(!payment ? ['CONFIRMED'] : [])].filter((status) => status !== b.status) : [],
         cancel: { blockedReason: cancelBlockedReason, refundMinor: cancelRefundMinor },
         refund: { blockedReason: refundBlockedReason, maxMinor: refundBlockedReason ? 0 : remainingMinor },
       },

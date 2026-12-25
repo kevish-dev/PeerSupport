@@ -85,7 +85,7 @@ export default function BookingActions({ booking, blocked, onBusy, onCompleted, 
           requestId: refundRequest.current.id,
         });
         refundRequest.current = null;
-        message = payment.provider === "CASHFREE" ? data?.message || "Refund requested." : "Legacy refund request recorded.";
+        message = data?.message || "Refund requested.";
       }
       leaveAction();
       await onCompleted(message);
@@ -130,7 +130,7 @@ export default function BookingActions({ booking, blocked, onBusy, onCompleted, 
             : mode === "refund"
               ? `Request ${money(chosenMinor)} back to the mentee’s original payment method.`
               : refundOutcome}</p>
-          {mode === "refund" && booking.status === "CONFIRMED" && payment.provider === "CASHFREE" && chosenMinor === refund.maxMinor && (
+          {mode === "refund" && ["CONFIRMED", "RESCHEDULE_REQUESTED", "IN_PROGRESS"].includes(booking.status) && chosenMinor === refund.maxMinor && (
             <p className={muted}>Refunding the full remaining balance will cancel this session.</p>
           )}
           {note.trim() && <p className={`whitespace-pre-wrap break-words ${muted}`}>{note.trim()}</p>}

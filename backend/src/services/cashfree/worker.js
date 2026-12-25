@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { razorpayInstance } from '../../config/razorpay.js';
 import { prisma } from '../../config/database.js';
 import { cashfreeEnabled, cashfreeMode, verifyCashfreeWebhook } from '../../config/cashfree.js';
 import { getMaintenanceStatus } from '../MaintenanceService.js';
@@ -85,7 +86,7 @@ export async function runCashfreeWorker() {
       }
     }));
 
-    const [orders, refunds, payouts] = await Promise.all([
+    const [orders, refunds, payouts, legacyRefunds] = await Promise.all([
       !process.env.CASHFREE_PG_CLIENT_ID ? [] : prisma.payment.findMany({
         where: {
           provider: 'CASHFREE', providerMode: mode, providerPaymentId: null, providerOrderId: { not: null },
@@ -114,6 +115,10 @@ export async function runCashfreeWorker() {
         },
         orderBy: [{ providerCheckedAt: { sort: 'asc', nulls: 'first' } }, { requestedAt: 'asc' }], take: 15,
       }),
+      !razorpayInstance ? [] : prisma.paymentRefund.findMany({
+        where: { payment: { provider: 'RAZORPAY' }, status: { in: ['REQUESTED', 'PENDING'] }, nextCheckAt: { lte: now } },
+        include: { payment: true }, orderBy: { nextCheckAt: 'asc' }, take: 15,
+      }),
     ]);
 
     await Promise.all([
@@ -122,8 +127,9 @@ export async function runCashfreeWorker() {
           where: { id: payment.id, providerCheckedAt: payment.providerCheckedAt },
           data: { providerCheckedAt: now },
         });
-        if (claim.count) await reconcileOrder(payment);
+        if (claim.count) await reconcileOrder(payment, undefined, { allowTermination: !maintenance && cashfreeEnabled('pg') });
       })),
+      ...legacyRefunds.map((refund) => probe('refund', refund.id, () => processQueuedRefund(refund, !maintenance, now))),
       ...refunds.map((refund) => probe('refund', refund.id, () => processQueuedRefund(refund, canRefund, now))),
       ...payouts.map((payout) => probe('payout', payout.id, () => processCashfreePayout(payout, canPayout, now))),
     ]);

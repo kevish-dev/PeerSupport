@@ -40,16 +40,17 @@ const sessionEmailDetails = (booking) => ({
 
 function bookingCalendarEvent({
   bookingId, inviteBookingId = bookingId, sequence = 0,
-  serviceName, startTime, endTime, meetingLink, recipientName, recipientEmail, counterpartName,
+  serviceName, startTime, endTime, meetingLink, recipientName, recipientEmail, counterpartName, method = 'REQUEST',
 }) {
   const counterpart = counterpartName || 'your session partner';
   const location = meetingLink && new URL(meetingLink, process.env.FRONTEND_URL || 'http://localhost:3000').href;
   return {
-    method: 'REQUEST',
+    method,
     filename: 'peersupport-session.ics',
     content: generateSessionIcs({
       uid: `booking-${inviteBookingId}@peersupport`,
       sequence,
+      method,
       startTime,
       endTime,
       title: `${serviceName || 'Mentoring Session'} with ${counterpart}`,
@@ -196,50 +197,19 @@ class EmailService {
    * Send cancellation emails to both mentor and mentee.
    */
   async sendBookingCancelledEmails({
-    menteeEmail,
-    menteeName,
-    mentorEmail,
-    mentorName,
-    serviceName,
-    startTime,
-    endTime,
-    cancelledReason,
-    cancelledByRole,
-    bookingId,
-  }) {
-    // Email to mentee
-    const menteeTemplate = bookingCancelledEmail({
-      recipientName: menteeName,
-      recipientRole: 'MENTEE',
-      cancelledByRole,
-      mentorName,
-      menteeName,
-      serviceName,
-      startTime,
-      endTime,
-      cancelledReason,
-      bookingId,
-    });
-
-    // Email to mentor
-    const mentorTemplate = bookingCancelledEmail({
-      recipientName: mentorName,
-      recipientRole: 'MENTOR',
-      cancelledByRole,
-      mentorName,
-      menteeName,
-      serviceName,
-      startTime,
-      endTime,
-      cancelledReason,
-      bookingId,
-    });
-
-    // Send both in parallel (fire-and-forget)
-    return this._send('BOOKING_CANCELLED', [
-      [menteeEmail, menteeTemplate],
-      [mentorEmail, mentorTemplate],
-    ]);
+    menteeEmail, menteeName, mentorEmail, mentorName, hasInvite, ...session
+  }, db) {
+    const participants = [
+      { email: menteeEmail, name: menteeName, counterpartName: mentorName, role: 'MENTEE' },
+      { email: mentorEmail, name: mentorName, counterpartName: menteeName, role: 'MENTOR' },
+    ];
+    return this._send('BOOKING_CANCELLED', participants.map(({ email, name, counterpartName, role }) => {
+      const details = { ...session, recipientName: name, recipientEmail: email, recipientRole: role, counterpartName };
+      return [email, {
+        ...bookingCancelledEmail({ ...details, mentorName, menteeName }),
+        ...(hasInvite && { icalEvent: bookingCalendarEvent({ ...details, method: 'CANCEL' }) }),
+      }];
+    }), db, { dedupeKey: session.bookingId });
   }
 
   // ─── Session Completed ──────────────────────────────────────────────────

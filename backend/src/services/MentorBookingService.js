@@ -1,3 +1,4 @@
+import { istToUtc, utcToIstDateString } from '../utils/timezoneUtils.js';
 import { cashfreeMode } from "../config/cashfree.js";
 import { prisma } from "../config/database.js";
 import { ACTIVE_STATUSES, CANCELLED_STATUSES } from "../utils/bookingStateMachine.js";
@@ -62,8 +63,8 @@ const mapBooking = (b) => ({
     b.mentorService?.label ||
     b.mentorService?.serviceName ||
     "Mentoring Session",
-  price: b.payment?.amount || b.mentorService?.price || 0,
-  durationMinutes: b.mentorService?.durationMinutes || 60,
+  price: b.payment?.amount ?? b.mentorService?.price ?? 0,
+  durationMinutes: (+b.endTime - +b.startTime) / 60000,
 });
 
 const bookingInclude = {
@@ -286,12 +287,14 @@ class MentorBookingService {
       throw createServiceError(404, "Mentor profile not found");
 
     const now = new Date();
-    const targetMonth = month ? parseInt(month, 10) - 1 : now.getMonth();
-    const targetYear = year ? parseInt(year, 10) : now.getFullYear();
+    const [istYear, istMonth] = utcToIstDateString(now).split('-').map(Number);
+    const targetMonth = month ? parseInt(month, 10) - 1 : istMonth - 1;
+    const targetYear = year ? parseInt(year, 10) : istYear;
 
-    // Date range for the calendar month
-    const monthStart = new Date(targetYear, targetMonth, 1);
-    const monthEnd = new Date(targetYear, targetMonth + 1, 0, 23, 59, 59, 999);
+    // The calendar groups sessions by the same IST dates as the slot picker.
+    const monthBoundary = (offset) => istToUtc(new Date(Date.UTC(targetYear, targetMonth + offset, 1)).toISOString().slice(0, 10) + 'T00:00:00');
+    const monthStart = monthBoundary(0);
+    const monthEnd = monthBoundary(1);
 
     const sessionInclude = {
       feedback: { select: { id: true } },
@@ -302,7 +305,7 @@ class MentorBookingService {
         select: { id: true, title: true, description: true, price: true, durationMinutes: true },
       },
       payment: {
-        select: { amount: true, refunds: latestPublicRefund },
+        select: { amount: true, paymentStatus: true, needsRefundReview: true, disputed: true, refunds: latestPublicRefund },
       },
     };
 
@@ -312,7 +315,7 @@ class MentorBookingService {
         where: {
           mentorProfileId,
           status: { notIn: [...CANCELLED_STATUSES, "RESCHEDULE_ACCEPTED"] },
-          startTime: { gte: monthStart, lte: monthEnd },
+          startTime: { gte: monthStart, lt: monthEnd },
         },
         include: sessionInclude,
         orderBy: { startTime: "asc" },
@@ -350,9 +353,10 @@ class MentorBookingService {
           }
         : null,
       serviceName: b.mentorService?.title || "Mentoring Session",
-      durationMinutes: b.mentorService?.durationMinutes || 60,
-      price: b.payment?.amount || b.mentorService?.price || 0,
+      durationMinutes: (+b.endTime - +b.startTime) / 60000,
+      price: b.payment?.amount ?? b.mentorService?.price ?? 0,
       latestRefund: b.payment?.refunds[0] ?? null,
+      paymentUnderReview: Boolean(b.payment?.needsRefundReview || b.payment?.disputed || b.payment?.paymentStatus === 'REFUNDED'),
       feedbackSubmitted: Boolean(b.feedback),
       menteeEmail: b.menteeEmail || b.mentee?.email,
       menteePhone: b.menteePhone,
@@ -361,7 +365,7 @@ class MentorBookingService {
     // Build a set of dates (YYYY-MM-DD) that have sessions for the calendar dots
     const datesWithSessions = [
       ...new Set(
-        calendarSessions.map((b) => b.startTime.toISOString().split("T")[0])
+        calendarSessions.filter((b) => !["REFUND_INITIATED", "REFUND_COMPLETED"].includes(b.status)).map((b) => utcToIstDateString(b.startTime))
       ),
     ];
 

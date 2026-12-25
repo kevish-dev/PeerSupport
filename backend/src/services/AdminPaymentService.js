@@ -9,9 +9,8 @@ import { requestRefund } from './cashfree/refunds.js';
  */
 
 import { prisma } from '../config/database.js';
-import { cashfreeEnabled } from '../config/cashfree.js';
 import { razorpayInstance } from '../config/razorpay.js';
-import { calculateMentorEarning } from '../utils/financialCalculator.js';
+import { cashfreeEnabled } from '../config/cashfree.js';
 import { Prisma } from '@prisma/client';
 import { dashboardWindow } from './AdminDashboardService.js';
 
@@ -86,7 +85,8 @@ class AdminPaymentService {
         { needsRefundReview: true },
         { refunds: { some: { providerStatus: 'DETAILS_MISMATCH' } } },
         { refunds: { some: { status: 'REQUESTED', providerStatus: { startsWith: 'SUBMISSION_ERROR:' } } } },
-        ...(!refundSubmissionEnabled ? [{ refunds: { some: { status: 'REQUESTED' } } }] : []),
+        ...(!refundSubmissionEnabled ? [{ provider: 'CASHFREE', refunds: { some: { status: 'REQUESTED' } } }] : []),
+        ...(!razorpayInstance ? [{ provider: 'RAZORPAY', refunds: { some: { status: 'REQUESTED' } } }] : []),
         { refunds: { some: { status: { in: ['REQUESTED', 'PENDING'] }, createdAt: { lt: reviewCutoff } } } },
       ];
     }
@@ -152,7 +152,7 @@ class AdminPaymentService {
           acceptedSpeed: p.refunds[0].acceptedSpeed,
           processedSpeed: p.refunds[0].processedSpeed,
           providerStatus: p.refunds[0].providerStatus, recovery: p.refunds[0].recoveryMinor / 100,
-          submissionDisabled: p.refunds[0].status === 'REQUESTED' && !refundSubmissionEnabled,
+          submissionDisabled: p.refunds[0].status === 'REQUESTED' && !(p.provider === 'CASHFREE' ? refundSubmissionEnabled : razorpayInstance),
           overdue: ['REQUESTED', 'PENDING'].includes(p.refunds[0].status) && Date.now() - +p.refunds[0].createdAt > 24 * 3600000,
         } : null,
         paidAt: p.paidAt,
@@ -271,103 +271,7 @@ class AdminPaymentService {
    * Admin-initiated refund.
    */
   async adminRefund(paymentId, { amount, reason, requestId } = {}) {
-    const payment = await prisma.payment.findUnique({
-      where: { id: paymentId },
-      include: {
-        booking: {
-          select: { id: true, mentorProfileId: true },
-        },
-      },
-    });
-
-    if (!payment) throw createServiceError(404, 'Payment not found');
-
-    if (payment.provider === 'CASHFREE') return requestRefund(paymentId, { amount, reason, requestId });
-    if (!razorpayInstance) throw createServiceError(503, 'Razorpay is unavailable for this legacy payment');
-
-    if (payment.paymentStatus !== 'SUCCESS') {
-      throw createServiceError(400, `Cannot refund payment with status: ${payment.paymentStatus}`);
-    }
-
-    const refundAmount = amount || payment.amount;
-
-    if (refundAmount > payment.amount) {
-      throw createServiceError(400, 'Refund amount exceeds payment amount');
-    }
-
-    const isFullRefund = refundAmount === payment.amount;
-
-    // Update payment + reverse wallet in transaction
-    await prisma.$transaction(async (tx) => {
-      await tx.payment.update({
-        where: { id: paymentId },
-        data: {
-          paymentStatus: isFullRefund ? 'REFUNDED' : 'PARTIALLY_REFUNDED',
-          refundedAmount: refundAmount,
-          refundReason: reason || 'Admin-initiated refund',
-        },
-      });
-
-      if (isFullRefund) {
-        await tx.booking.update({
-          where: { id: payment.bookingId },
-          data: { status: 'REFUND_INITIATED' },
-        });
-      }
-
-      // Reverse mentor wallet credit
-      const wallet = await tx.mentorWallet.findUnique({
-        where: { mentorProfileId: payment.booking.mentorProfileId },
-      });
-
-      if (wallet) {
-        const mentorAmount = payment.mentorAmount || calculateMentorEarning(refundAmount);
-        const fromPending = Math.min(wallet.pendingBalance, mentorAmount);
-        const fromAvailable = mentorAmount - fromPending;
-
-        const updateData = {};
-        if (fromPending > 0) updateData.pendingBalance = { decrement: fromPending };
-        if (fromAvailable > 0) updateData.availableBalance = { decrement: fromAvailable };
-
-        if (fromPending > 0 || fromAvailable > 0) {
-          await tx.mentorWallet.update({ where: { id: wallet.id }, data: updateData });
-          await tx.walletTransaction.create({
-            data: {
-              walletId: wallet.id,
-              bookingId: payment.bookingId,
-              type: 'REFUND_DEBIT',
-              amount: -mentorAmount,
-              description: `Admin refund — ${reason || 'No reason'}`,
-              balanceBefore: wallet.availableBalance,
-              balanceAfter: wallet.availableBalance - fromAvailable,
-            },
-          });
-        }
-      }
-    });
-
-    // Fire-and-forget: Razorpay refund
-    if (payment.razorpayPaymentId) {
-      try {
-        const refund = await razorpayInstance.payments.refund(payment.razorpayPaymentId, {
-          amount: refundAmount * 100,
-          notes: { bookingId: payment.bookingId, reason: reason || 'Admin refund' },
-        });
-        await prisma.payment.update({
-          where: { id: paymentId },
-          data: { razorpayRefundId: refund.id },
-        });
-      } catch (err) {
-        console.error('[AdminPaymentService] Razorpay refund failed:', err.message);
-      }
-    }
-
-    return {
-      paymentId,
-      refundAmount,
-      isFullRefund,
-      message: `Refund of ₹${refundAmount} processed`,
-    };
+    return requestRefund(paymentId, { amount, reason, requestId });
   }
 }
 

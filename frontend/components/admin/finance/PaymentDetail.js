@@ -15,7 +15,7 @@ function fallbackRefund(payment, normalized) {
   if (payment.disputed) return "Resolve the payment dispute before requesting a refund.";
   if (isRefundActive(payment.latestRefund)) return "A refund is already in progress.";
   if (!normalized.remainingMinor) return "There is no remaining captured balance to refund.";
-  if (payment.paymentStatus === "SUCCESS" || (payment.provider === "CASHFREE" && payment.paymentStatus === "PARTIALLY_REFUNDED")) return null;
+  if (["SUCCESS", "PARTIALLY_REFUNDED"].includes(payment.paymentStatus)) return null;
   return "This payment is unavailable for another refund here.";
 }
 

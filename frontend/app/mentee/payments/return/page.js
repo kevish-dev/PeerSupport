@@ -5,6 +5,7 @@ import { reportJourneyAction } from "../../../../components/observability/journe
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { paymentApi } from "../../../../lib/api";
+import { isRefundActive, refundStatusLabel } from "../../../../lib/refundStatus";
 import { openCashfreeCheckout } from "../../../../lib/cashfreeCheckout";
 import { useMaintenanceStore } from "../../../../store/useMaintenanceStore";
 
@@ -38,7 +39,7 @@ export default function PaymentReturnPage() {
         setStatus(data);
         setError("");
         const pending = data.paymentStatus === "PENDING" && data.bookingStatus === "PAYMENT_PENDING";
-        if (pending && Date.now() < deadline) {
+        if ((pending || isRefundActive({ status: data.refundStatus })) && Date.now() < deadline) {
           timer = setTimeout(poll, 3000);
           return;
         }
@@ -78,14 +79,15 @@ export default function PaymentReturnPage() {
   }
 
   const pending = status?.paymentStatus === "PENDING" && status.bookingStatus === "PAYMENT_PENDING";
-  const confirmed = status?.bookingStatus === "CONFIRMED" && status.paymentStatus === "SUCCESS";
-  const title = confirmed ? "Booking confirmed"
+  const confirmed = status?.bookingStatus === "CONFIRMED" && ["SUCCESS", "PARTIALLY_REFUNDED"].includes(status.paymentStatus);
+  const refundLabel = ["REFUND_INITIATED", "REFUND_COMPLETED"].includes(status?.bookingStatus) && refundStatusLabel(status?.refundStatus);
+  const title = refundLabel || (confirmed ? "Booking confirmed"
     : status?.needsRefundReview ? "Payment under review"
     : pending || (!status && checking) ? "Checking your payment"
-    : "Checkout status";
-  const description = confirmed ? "Your session is ready in My Sessions."
+    : "Checkout status");
+  const description = refundLabel ? "See My Sessions for the latest refund details." : confirmed ? "Your session is ready in My Sessions."
     : status?.needsRefundReview ? "This payment needs review. Use the booking reference when contacting support."
-    : pending || checking ? "Cashfree is confirming the payment. You can leave this page and check My Sessions later."
+    : pending ? "Cashfree is confirming the payment. You can leave this page and check My Sessions later."
     : status ? "This checkout has ended. See My Sessions for the latest booking status." : "";
 
   return (
@@ -100,7 +102,7 @@ export default function PaymentReturnPage() {
         </div>
         <div className={styles.actions}>
           <Link href="/mentee/sessions" className={styles.primary}>My Sessions</Link>
-          {(pending || (!status && error)) && !checking && (
+          {(pending || isRefundActive({ status: status?.refundStatus }) || (!status && error)) && !checking && (
             <button type="button" className={styles.secondary} onClick={() => { setChecking(true); setCheck((count) => count + 1); }}>Check again</button>
           )}
           {pending && !maintenance && new Date(status.expiresAt) > new Date() && (

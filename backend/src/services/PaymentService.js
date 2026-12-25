@@ -2,6 +2,8 @@ import { prisma } from '../config/database.js';
 import { razorpayInstance } from '../config/razorpay.js';
 import { emitSlotUpdate } from '../config/socket.js';
 import { utcToIst } from '../utils/timezoneUtils.js';
+import { financialTransaction } from './cashfree/ledger.js';
+import { queueRefund, startRefundSubmission } from './cashfree/refunds.js';
 import emailService from './EmailService.js';
 import { calculatePlatformFee, calculateMentorEarning } from '../utils/financialCalculator.js';
 import crypto from 'crypto';
@@ -48,6 +50,9 @@ class PaymentService {
       throw createServiceError(403, 'Unauthorized');
     }
 
+    if (payment.needsRefundReview || payment.lateCharge) {
+      throw createServiceError(409, 'Check My Sessions for the refund status of this payment');
+    }
     if (payment.paymentStatus === 'SUCCESS') {
       return { message: 'Payment already verified', bookingId: payment.booking.id };
     }
@@ -107,7 +112,7 @@ class PaymentService {
     const platformFee = calculatePlatformFee(amount);
     const mentorAmount = calculateMentorEarning(amount);
 
-    const settlePayment = () => prisma.$transaction(async (tx) => {
+    const { updatedPayment, newlyConfirmed, refundId } = await financialTransaction(async (tx) => {
       // A cancelled/expired slot must never be revived by a delayed callback.
       const claimedBooking = await tx.booking.updateMany({
         where: { id: payment.booking.id, status: 'PAYMENT_PENDING', startTime: { gt: new Date() } },
@@ -118,18 +123,25 @@ class PaymentService {
         if (['SUCCESS', 'REFUNDED', 'PARTIALLY_REFUNDED'].includes(current?.paymentStatus)) {
           return { updatedPayment: current, newlyConfirmed: false };
         }
-        if (current?.needsRefundReview) return { updatedPayment: current, newlyConfirmed: false };
+        if (current?.razorpayPaymentId) return { updatedPayment: current, newlyConfirmed: false };
         if (!captureConfirmed) return { updatedPayment: null, newlyConfirmed: false };
+        if (current.bookingId !== payment.booking.id) {
+          throw createServiceError(409, 'Booking changed during payment verification');
+        }
+        const booking = await tx.booking.findUniqueOrThrow({ where: { id: current.bookingId } });
         await tx.booking.updateMany({
-          where: { id: payment.booking.id, status: 'PAYMENT_PENDING' },
+          where: { id: booking.id, status: 'PAYMENT_PENDING' },
           data: { status: 'CANCELLED_BY_MENTEE' },
         });
         const reviewed = await tx.payment.update({
           where: { id: payment.id },
           data: { razorpayPaymentId: providerPaymentId, razorpaySignature: signature,
-            paymentStatus: 'FAILED', needsRefundReview: true, paidAt: current?.paidAt ?? new Date() },
+            paymentStatus: 'SUCCESS', lateCharge: true, needsRefundReview: true, paidAt: current?.paidAt ?? new Date() },
         });
-        return { updatedPayment: reviewed, newlyConfirmed: false };
+        const refund = current.disputed ? null : await queueRefund(tx, { ...reviewed, booking }, {
+          key: 'late-charge:' + current.id, reason: 'Payment received for an unavailable booking', cancelBooking: true,
+        });
+        return { updatedPayment: reviewed, newlyConfirmed: false, refundId: refund?.id };
       }
 
       const claimedPayment = await tx.payment.updateMany({
@@ -140,6 +152,7 @@ class PaymentService {
           paymentStatus: 'SUCCESS',
           platformFee,
           mentorAmount,
+          earningPendingMinor: Math.round(mentorAmount * 100),
           paidAt: new Date(),
         },
       });
@@ -168,19 +181,14 @@ class PaymentService {
           balanceAfter: wallet.pendingBalance + mentorAmount,
         },
       });
-      return {
-        updatedPayment: await tx.payment.findUniqueOrThrow({ where: { id: payment.id } }),
-        newlyConfirmed: true,
-      };
-    }, { isolationLevel: 'Serializable' });
-    const { updatedPayment, newlyConfirmed } = await settlePayment().catch((error) => {
-      if (error.code === 'P2034') return settlePayment();
-      throw error;
+      const updatedPayment = await tx.payment.findUniqueOrThrow({ where: { id: payment.id } });
+      await this._sendPaymentSuccessEmails(updatedPayment, payment.booking, tx);
+      return { updatedPayment, newlyConfirmed: true };
     });
+    startRefundSubmission(refundId);
 
     if (!updatedPayment) return { checkCapture: true };
     if (updatedPayment.needsRefundReview) return { needsRefundReview: true };
-    if (newlyConfirmed) void this._sendPaymentSuccessEmails(updatedPayment, payment.booking);
 
     return {
       message: newlyConfirmed ? 'Payment verified successfully' : 'Payment already processed',

@@ -77,7 +77,7 @@ export async function checkConflictWithLock(tx, mentorProfileId, startTime, endT
  * @param {string} [params.specificQuestions]
  * @returns {Promise<Object>} The created booking
  */
-export async function createBookingWithGuard(params) {
+export async function createBookingWithGuard(params, checkSlot) {
   const {
     menteeId,
     mentorProfileId,
@@ -90,7 +90,7 @@ export async function createBookingWithGuard(params) {
     menteeEmail,
     discussionTopic,
     specificQuestions,
-    sharedDocumentIds,
+    sharedDocumentIds = [],
     sharedFeedbackBookingId,
     paymentData,
   } = params;
@@ -110,6 +110,8 @@ export async function createBookingWithGuard(params) {
       }));
       throw err;
     }
+
+    if (checkSlot) await checkSlot(tx);
 
     const documentIds = [...new Set(sharedDocumentIds)];
     if (documentIds.length) {

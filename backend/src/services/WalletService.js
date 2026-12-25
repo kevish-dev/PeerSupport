@@ -161,7 +161,7 @@ class WalletService {
       const booking = await prisma.booking.findUnique({
         where: { id: bookingId },
         include: {
-          payment: { select: { id: true, provider: true, mentorAmount: true, paymentStatus: true } },
+          payment: { select: { id: true, provider: true, mentorAmount: true, paymentStatus: true, needsRefundReview: true, disputed: true } },
           feedback: { select: { id: true } },
         },
       });
@@ -172,7 +172,7 @@ class WalletService {
         if (booking.feedback) await releaseCashfreeEarnings(booking.payment.id);
         return true;
       }
-      if (!booking.feedback || booking.payment?.paymentStatus !== 'SUCCESS') return false;
+      if (!booking.feedback || booking.payment?.paymentStatus !== 'SUCCESS' || booking.payment.needsRefundReview || booking.payment.disputed) return false;
 
       const mentorAmount = booking.payment.mentorAmount;
       if (!mentorAmount || mentorAmount <= 0) return false;
@@ -180,7 +180,7 @@ class WalletService {
       const releaseKey = `earnings-release:${booking.id}`;
       return await financialTransaction(async (tx) => {
         const eligible = await tx.booking.count({
-          where: { id: bookingId, status: 'COMPLETED', feedback: { isNot: null }, payment: { paymentStatus: 'SUCCESS' } },
+          where: { id: bookingId, status: 'COMPLETED', feedback: { isNot: null }, payment: { paymentStatus: 'SUCCESS', needsRefundReview: false, disputed: false, refunds: { none: { status: { in: ['REQUESTED', 'PENDING'] } } } } },
         });
         if (!eligible) return false;
 
@@ -202,6 +202,9 @@ class WalletService {
             pendingBalance: { decrement: mentorAmount },
             availableBalance: { increment: mentorAmount },
           },
+        });
+        await tx.payment.update({
+          where: { bookingId }, data: { earningPendingMinor: 0, earningAvailableMinor: toMinor(mentorAmount) },
         });
         await tx.walletTransaction.create({
           data: {

@@ -10,6 +10,7 @@ const SOCKET_URL = (process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:80
  * Subscribe to a mentor's slot updates and rejoin the room after reconnecting.
  */
 export default function useSocket(mentorProfileId, onSlotUpdate, onConnect) {
+  const rooms = (Array.isArray(mentorProfileId) ? [...new Set(mentorProfileId)].sort() : [mentorProfileId]).filter(Boolean).join(",");
   const handlers = useRef({ onSlotUpdate, onConnect });
   const connected = useRef(false);
 
@@ -18,7 +19,7 @@ export default function useSocket(mentorProfileId, onSlotUpdate, onConnect) {
   }, [onSlotUpdate, onConnect]);
 
   useEffect(() => {
-    if (!mentorProfileId) return;
+    if (!rooms) return;
 
     const socket = io(SOCKET_URL, {
       transports: ["websocket", "polling"],
@@ -27,7 +28,7 @@ export default function useSocket(mentorProfileId, onSlotUpdate, onConnect) {
 
     socket.on("connect", () => {
       connected.current = true;
-      socket.emit("join-mentor-room", mentorProfileId);
+      for (const id of rooms.split(",")) socket.emit("join-mentor-room", id);
       handlers.current.onConnect?.();
     });
 
@@ -42,7 +43,7 @@ export default function useSocket(mentorProfileId, onSlotUpdate, onConnect) {
     return () => {
       socket.disconnect();
     };
-  }, [mentorProfileId]);
+  }, [rooms]);
 
   return { isConnected: connected.current };
 }

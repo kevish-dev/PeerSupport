@@ -24,6 +24,7 @@ import {
 import { menteeBookingApi, resolveUploadUrl, feedbackApi } from "../../../lib/api";
 import { canJoinSession, joinDisabledReason } from "../../../lib/sessionUtils";
 import { isRefundActive, refundProgressLabel, refundStatusLabel } from "../../../lib/refundStatus";
+import useSocket from "../../../lib/useSocket";
 import useRefundStatusRefresh from "../../../hooks/useRefundStatusRefresh";
 import { format } from "date-fns";
 import { toast } from "sonner";
@@ -163,7 +164,8 @@ function SessionCard({ session, isUpcoming, onFeedbackClick, onSessionUpdated })
 
   const canCancel = ['PAYMENT_PENDING', 'CONFIRMED'].includes(session.status);
   const cashfreePending = session.payment?.provider === "CASHFREE" && session.status === "PAYMENT_PENDING";
-  const canReschedule = session.status === "CONFIRMED" || (session.status === "PAYMENT_PENDING" && !cashfreePending);
+  const canReschedule = session.status === "CONFIRMED" && Date.parse(session.startTime) > Date.now() &&
+    !session.payment?.needsRefundReview && !isRefundActive(latestRefund);
   const meetingWindowOpen = canJoinSession(session.startTime, session.endTime);
   const joinLabel = meetingWindowOpen
     ? (session.meetingLink ? "Join Session" : "Meeting link pending")
@@ -178,7 +180,7 @@ function SessionCard({ session, isUpcoming, onFeedbackClick, onSessionUpdated })
       toast.success("Session cancelled successfully");
       const refund = res.data?.refund;
       if (refund?.eligible) {
-        toast.info(`Refund of ₹${refund.amount} (${refund.percentage}%) requested`);
+        toast.info(`Refund of ₹${refund.amount} requested`);
       }
       setShowCancelConfirm(false);
       onSessionUpdated?.();
@@ -347,7 +349,9 @@ function SessionCard({ session, isUpcoming, onFeedbackClick, onSessionUpdated })
                 {showCancelConfirm ? (
                   <div className="border border-red-200 bg-red-50 p-4 space-y-3 ">
                     <p className="text-sm font-bold text-red-700">Are you sure you want to cancel this session?</p>
-                    <p className="text-xs text-red-600">Refund policy: 100% if &gt;24h before, 50% if 12-24h, no refund if &lt;12h</p>
+                    <p className="text-xs text-red-600">{session.status === "PAYMENT_PENDING"
+                      ? "This closes your checkout. If a payment is already on its way, it will be refunded once confirmed."
+                      : "Full refund more than 24 hours before the session, 50% from 12 to 24 hours, and no refund under 12 hours."}</p>
                     <textarea
                       value={cancelReason}
                       onChange={(e) => setCancelReason(e.target.value)}
@@ -462,6 +466,7 @@ export default function MenteeSessionsPage() {
   }, [refreshSessions]);
   useRefundStatusRefresh([...sessionsData.upcoming, ...sessionsData.past]
     .some((session) => isRefundActive(session.payment?.refunds?.[0])), refreshSessions);
+  useSocket(sessionsData.upcoming.map((session) => session.mentorProfileId), refreshSessions, refreshSessions);
 
   const upcoming = view === "upcoming";
   const sessions = sessionsData[view];

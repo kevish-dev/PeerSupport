@@ -15,6 +15,10 @@ import { toast } from "sonner";
 import WorkspaceDialog from "./WorkspaceDialog";
 import styles from "./Workspace.module.css";
 
+const timeZone = "Asia/Kolkata";
+const formatSessionTime = (time) => new Intl.DateTimeFormat("en-IN", { timeZone, hour: "numeric", minute: "2-digit" }).format(new Date(time)) + " IST";
+const formatSessionDate = (time) => new Intl.DateTimeFormat("en-IN", { timeZone, weekday: "short", month: "short", day: "numeric" }).format(new Date(time));
+
 /**
  * Shared Reschedule Modal — used by both mentee and mentor flows.
  *
@@ -37,8 +41,9 @@ export default function RescheduleModal({ session, onClose, onSuccess }) {
   // Generate the next 14 dates for the picker.
   const dateOptions = useMemo(() => {
     const dates = [];
-    const today = new Date();
-    for (let i = 1; i <= 14; i++) {
+    const todayInIndia = new Intl.DateTimeFormat('sv-SE', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+    const today = new Date(todayInIndia + 'T12:00:00');
+    for (let i = 0; i <= 14; i++) {
       dates.push(addDays(today, i));
     }
     return dates;
@@ -68,9 +73,10 @@ export default function RescheduleModal({ session, onClose, onSuccess }) {
         }
         const res = await v2Api.getSlots(mentorId, {
           serviceId,
+          rescheduleBookingId: bookingId,
           date: format(selectedDate, "yyyy-MM-dd"),
         }, { signal });
-        if (!signal.aborted) setSlots(res.data?.slots || []);
+        if (!signal.aborted) setSlots((res.data?.slots || []).filter((slot) => Date.parse(slot.startTime) !== Date.parse(session.startTime)));
       } catch (err) {
         if (!signal.aborted) setError(err.message || "Failed to load available slots");
       } finally {
@@ -80,7 +86,7 @@ export default function RescheduleModal({ session, onClose, onSuccess }) {
 
     void fetchSlots();
     return () => controller.abort();
-  }, [bookingId, selectedDate, sessionMentorId, sessionServiceId]);
+  }, [bookingId, selectedDate, sessionMentorId, sessionServiceId, session.startTime]);
 
   const handleReschedule = async () => {
     if (!selectedSlot || loadingSlots || rescheduling) return;
@@ -104,7 +110,7 @@ export default function RescheduleModal({ session, onClose, onSuccess }) {
   };
 
   return (
-    <WorkspaceDialog title="Reschedule session" description="Choose a new date and time."
+    <WorkspaceDialog title="Reschedule session" description="Choose a new date and time. Your existing payment carries over."
       onClose={onClose} busy={rescheduling}>
       <div className={`${styles.dialogBody} ${styles.stack} min-h-0 overflow-y-auto`}>
           {/* Current session info */}
@@ -115,11 +121,11 @@ export default function RescheduleModal({ session, onClose, onSuccess }) {
             <div className="flex flex-wrap items-center gap-3">
               <div className="flex items-center gap-2 text-sm font-bold text-[var(--ink)]">
                 <CalendarIcon size={14} className="text-[#72521f]" />
-                {format(new Date(session.startTime), "EEE, MMM d, yyyy")}
+                {formatSessionDate(session.startTime)}
               </div>
               <div className="flex items-center gap-2 text-sm font-bold text-[var(--ink)]">
                 <Clock size={14} className="text-[#3B82F6]" />
-                {format(new Date(session.startTime), "h:mm a")}
+                {formatSessionTime(session.startTime)}
               </div>
             </div>
           </div>
@@ -188,12 +194,12 @@ export default function RescheduleModal({ session, onClose, onSuccess }) {
                 </div>
               ) : (
                 <div className={styles.workspaceSummary}>
-                  {slots.map((slot, idx) => {
+                  {slots.map((slot) => {
                     const isSelected =
                       selectedSlot?.startTime === slot.startTime;
                     return (
                       <button
-                        key={idx}
+                        key={slot.startTime}
                         onClick={() => setSelectedSlot(slot)}
                         aria-pressed={isSelected}
                         className={`border border-[var(--rule)] px-3 py-2.5 text-center motion-safe:transition-colors cursor-pointer ${
@@ -203,7 +209,7 @@ export default function RescheduleModal({ session, onClose, onSuccess }) {
                         }`}
                       >
                         <span className="text-sm font-bold">
-                          {format(new Date(slot.startTime), "h:mm a")}
+                          {formatSessionTime(slot.startTime)}
                         </span>
                       </button>
                     );
@@ -227,9 +233,9 @@ export default function RescheduleModal({ session, onClose, onSuccess }) {
               <CheckCircle size={16} className="text-[#214e34] shrink-0" />
               <p className="text-xs font-bold text-[#166534]">
                 New time:{" "}
-                {format(new Date(selectedSlot.startTime), "EEE, MMM d")} at{" "}
-                {format(new Date(selectedSlot.startTime), "h:mm a")} –{" "}
-                {format(new Date(selectedSlot.endTime), "h:mm a")}
+                {formatSessionDate(selectedSlot.startTime)} at{" "}
+                {formatSessionTime(selectedSlot.startTime)} –{" "}
+                {formatSessionTime(selectedSlot.endTime)}
               </p>
             </div>
           )}

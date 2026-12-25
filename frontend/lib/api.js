@@ -346,8 +346,9 @@ export const v2Api = {
 
   // ─── Slot Generation (mentee side) ───────────────────────────────────
   /** Generate available slots for a mentor + service + date */
-  getSlots(mentorProfileId, { serviceId, date }, { signal } = {}) {
+  getSlots(mentorProfileId, { serviceId, date, rescheduleBookingId }, { signal } = {}) {
     const query = new URLSearchParams({ serviceId, date });
+    if (rescheduleBookingId) query.set('rescheduleBookingId', rescheduleBookingId);
     return apiRequest(`/v2/mentors/${mentorProfileId}/slots?${query}`, { signal });
   },
 

@@ -9,7 +9,7 @@ class BookingController {
   getSlots(req, res) {
     return respond(res, {
       message: 'Available slots generated',
-      action: () => slotQueryService.getSlots(req.params.id, req.query),
+      action: () => slotQueryService.getSlots(req.params.id, req.query, req.user.id),
     });
   }
 

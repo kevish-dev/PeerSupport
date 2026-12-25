@@ -1,314 +1,106 @@
-import { queueRefund, startRefundSubmission } from './cashfree/refunds.js';
-import { financialTransaction } from './cashfree/ledger.js';
-/**
- * Cancellation Service
- *
- * Handles booking cancellations for both mentors and mentees.
- * 
- * Refund Policy (from financialCalculator):
- * - > 24h before session: 100% refund
- * - 12-24h before session: 50% refund
- * - < 12h before session: 0% refund
- *
- * Mentor cancellations always trigger 100% refund to mentee,
- * plus penalty tracking and potential wallet debit.
- */
-
-import { prisma } from '../config/database.js';
-import { razorpayInstance } from '../config/razorpay.js';
+import { z } from 'zod';
+import { rupees, serviceError, toMinor } from '../config/cashfree.js';
 import { assertTransition, CANCELLED_STATUSES } from '../utils/bookingStateMachine.js';
-import {
-  calculateMenteeCancellationRefund,
-  calculateMentorCancellationRefund,
-  calculateMentorEarning,
-  RATES,
-} from '../utils/financialCalculator.js';
-import walletService from './WalletService.js';
-import emailService from './EmailService.js';
-import { emitSlotUpdate } from '../config/socket.js';
-import { utcToIst } from '../utils/timezoneUtils.js';
+import { bookingParticipants, notifyBookingSlot, queueCancellationEmail } from './bookingCalendar.js';
+import { financialTransaction } from './cashfree/ledger.js';
+import { activeRefundStatuses, queueRefund, startRefundSubmission } from './cashfree/refunds.js';
 
-const createServiceError = (statusCode, message) => {
-  const error = new Error(message);
-  error.statusCode = statusCode;
-  return error;
-};
+const cancellationReason = z.string().trim().max(500).nullish();
+
+export function getCancellationRefundPercentage(startTime, role, now = new Date()) {
+  if (role !== 'mentee') return 100;
+  const hoursUntil = (+startTime - +now) / 3600000;
+  return hoursUntil > 24 ? 100 : hoursUntil >= 12 ? 50 : 0;
+}
 
 class CancellationService {
-  /**
-   * Cancel a booking (both mentor and mentee supported).
-   *
-   * @param {string} userId - The authenticated user's ID
-   * @param {string} bookingId - The booking to cancel
-   * @param {Object} payload - { reason?: string }
-   * @returns {Object} Cancellation result with refund details
-   */
-  async cancelBooking(userId, bookingId, { reason } = {}) {
-    const booking = await prisma.booking.findUnique({
-      where: { id: bookingId },
-      include: {
-        mentorProfile: {
-          include: { user: { select: { id: true, name: true, email: true } } },
-        },
-        mentee: { select: { id: true, name: true, email: true } },
-        mentorService: { select: { title: true, durationMinutes: true, price: true } },
-        payment: true,
-      },
-    });
+  cancelBooking(userId, bookingId, { reason } = {}) {
+    return this._cancel(bookingId, { userId, reason });
+  }
 
-    if (!booking) throw createServiceError(404, 'Booking not found');
+  cancelByAdmin(bookingId, reason) {
+    return this._cancel(bookingId, { admin: true, reason });
+  }
 
-    const isMentee = booking.menteeId === userId;
-    const isMentor = booking.mentorProfile?.userId === userId;
-
-    if (!isMentee && !isMentor) {
-      throw createServiceError(403, 'Not authorized to cancel this booking');
-    }
-
-    // Determine target status
-    const targetStatus = isMentor ? 'CANCELLED_BY_MENTOR' : 'CANCELLED_BY_MENTEE';
-
-    // Validate transition is allowed
-    assertTransition(booking.status, targetStatus);
-
-    // Calculate refund
-    const refundResult = this._calculateRefund(booking, isMentor);
-
-    if (booking.payment?.provider === 'CASHFREE') {
-      const { refundId, result } = await financialTransaction(async (tx) => {
-        const current = await tx.booking.findUnique({ where: { id: bookingId }, include: { payment: true } });
-        assertTransition(current.status, targetStatus);
-        const hoursUntil = (+current.startTime - Date.now()) / 3600000;
-        const percentage = isMentor || hoursUntil > 24 ? 100 : hoursUntil >= 12 ? 50 : 0;
-        const captured = Boolean(current.payment.providerPaymentId);
-        const amountMinor = captured ? Math.max(0, Math.round(current.payment.amountMinor * percentage / 100) -
-          (current.payment.refundedMinor || 0)) : 0;
-        let request;
-        await tx.booking.update({
-          where: { id: bookingId }, data: { status: targetStatus, cancelledReason: reason || null, cancelledBy: userId },
-        });
-        if (amountMinor > 0) {
-          request = await queueRefund(tx, { ...current.payment, booking: current }, {
-            key: 'cancel:' + bookingId, amountMinor, mentorDebitMinor: current.payment.mentorAmountMinor,
-            reason, cancelBooking: true,
-          });
-        } else if (captured && current.payment.earningPendingMinor > 0) {
-          await tx.payment.update({ where: { id: current.payment.id }, data: { needsRefundReview: true } });
-        }
-        if (isMentor) await this._recordMentorCancellation(tx, booking.mentorProfileId);
-        return {
-          refundId: request?.id,
-          result: {
-            bookingId, status: request ? 'REFUND_INITIATED' : targetStatus,
-            cancelledBy: isMentor ? 'mentor' : 'mentee',
-            refund: {
-              eligible: Boolean(request), status: request?.status, percentage: captured ? percentage : 0,
-              amount: request ? request.amountMinor / 100 : 0, currency: current.payment.currency,
-            },
-          },
-        };
-      });
-      startRefundSubmission(refundId);
-      this._afterCancellation(booking, isMentor, reason);
-      return result;
-    }
-
-    // Execute cancellation in transaction
-    const result = await prisma.$transaction(async (tx) => {
-      // 1. Update booking status
-      const updatedBooking = await tx.booking.update({
+  async _cancel(bookingId, { userId, admin, reason }) {
+    const explanation = cancellationReason.parse(reason) || null;
+    const { booking, role, request, percentage, changed } = await financialTransaction(async (tx) => {
+      const booking = await tx.booking.findUnique({
         where: { id: bookingId },
-        data: {
-          status: targetStatus,
-          cancelledReason: reason || null,
-          cancelledBy: userId,
+        include: {
+          ...bookingParticipants,
+          payment: { include: { refunds: { orderBy: { createdAt: 'desc' }, take: 1 } } },
         },
       });
-
-      // 2. Process refund if payment exists and was successful
-      if (refundResult.refundAmount > 0 && booking.payment?.paymentStatus === 'SUCCESS') {
-        // Update payment status
-        await tx.payment.update({
-          where: { id: booking.payment.id },
-          data: {
-            paymentStatus: refundResult.refundPercentage === 100 ? 'REFUNDED' : 'PARTIALLY_REFUNDED',
-          },
-        });
-
-        // Update booking to refund state
-        await tx.booking.update({
-          where: { id: bookingId },
-          data: { status: 'REFUND_INITIATED' },
-        });
+      if (!booking) throw serviceError(404, 'Booking not found');
+      const role = admin ? 'admin' : booking.mentorProfile.userId === userId ? 'mentor' : 'mentee';
+      if (role === 'mentee' && booking.menteeId !== userId) {
+        throw serviceError(403, 'Not authorized to cancel this booking');
       }
 
-      // 3. Debit mentor wallet if earnings were credited
-      if (booking.payment?.paymentStatus === 'SUCCESS') {
-        const mentorAmount = booking.payment.mentorAmount || calculateMentorEarning(booking.payment.amount);
-        const wallet = await tx.mentorWallet.findUnique({
-          where: { mentorProfileId: booking.mentorProfileId },
-        });
-
-        if (wallet) {
-          // Deduct from pending first, then available
-          const fromPending = Math.min(wallet.pendingBalance, mentorAmount);
-          const fromAvailable = mentorAmount - fromPending;
-
-          const updateData = {};
-          if (fromPending > 0) updateData.pendingBalance = { decrement: fromPending };
-          if (fromAvailable > 0) updateData.availableBalance = { decrement: fromAvailable };
-
-          if (fromPending > 0 || fromAvailable > 0) {
-            await tx.mentorWallet.update({
-              where: { id: wallet.id },
-              data: updateData,
-            });
-
-            await tx.walletTransaction.create({
-              data: {
-                walletId: wallet.id,
-                bookingId,
-                type: 'REFUND_DEBIT',
-                amount: -mentorAmount,
-                description: `Earnings reversed — ${isMentor ? 'mentor' : 'mentee'} cancelled`,
-                balanceBefore: wallet.availableBalance,
-                balanceAfter: wallet.availableBalance - fromAvailable,
-              },
-            });
-          }
-        }
+      const actorId = admin ? 'ADMIN' : userId;
+      const payment = booking.payment;
+      const latestRefund = payment?.refunds[0];
+      const targetStatus = role === 'mentor' ? 'CANCELLED_BY_MENTOR' : 'CANCELLED_BY_MENTEE';
+      if (booking.cancelledBy === actorId &&
+          [...CANCELLED_STATUSES, 'REFUND_INITIATED', 'REFUND_COMPLETED'].includes(booking.status)) {
+        return { booking, role, request: latestRefund, percentage: latestRefund ?
+          getCancellationRefundPercentage(booking.startTime, role, latestRefund.createdAt) : 0, changed: false };
+      }
+      if (!(admin && booking.status === 'IN_PROGRESS')) assertTransition(booking.status, targetStatus);
+      if (activeRefundStatuses.includes(latestRefund?.status)) {
+        throw serviceError(409, 'A refund is already in progress for this booking');
       }
 
-      if (isMentor) await this._recordMentorCancellation(tx, booking.mentorProfileId);
+      const captured = ['SUCCESS', 'PARTIALLY_REFUNDED', 'REFUNDED'].includes(payment?.paymentStatus);
+      const percentage = captured ? getCancellationRefundPercentage(booking.startTime, role) : 0;
+      const paidMinor = payment?.amountMinor ?? toMinor(payment?.amount || 0);
+      const refundedMinor = payment?.refundedMinor ?? toMinor(payment?.refundedAmount ?? (payment?.paymentStatus === 'REFUNDED' ? payment.amount : 0));
+      const amountMinor = Math.max(0, Math.round(paidMinor * percentage / 100) - refundedMinor);
+      let request;
 
-      return updatedBooking;
+      await tx.booking.update({
+        where: { id: bookingId },
+        data: { status: targetStatus, cancelledReason: explanation, cancelledBy: actorId },
+      });
+      if (amountMinor > 0) {
+        request = await queueRefund(tx, { ...payment, booking }, {
+          key: 'cancel:' + bookingId, amountMinor, mentorDebitMinor: payment.mentorAmountMinor ?? toMinor(payment.mentorAmount),
+          reason: explanation, cancelBooking: true,
+        });
+      } else if (captured && (payment.earningPendingMinor > 0 || payment.provider === 'RAZORPAY' && payment.mentorAmount > 0)) {
+        // Existing policy does not specify how to distribute a retained late-cancellation charge.
+        await tx.payment.update({ where: { id: payment.id }, data: { needsRefundReview: true } });
+      } else if (payment?.provider === 'RAZORPAY' && payment.paymentStatus === 'PENDING') {
+        await tx.payment.update({ where: { id: payment.id }, data: { paymentStatus: 'FAILED' } });
+      }
+      if (role === 'mentor') {
+        const lastCancelledAt = new Date();
+        const year = lastCancelledAt.getFullYear();
+        // One counter per mentor. Reset the existing row on the first cancellation of the year.
+        await tx.$executeRaw`
+          INSERT INTO "MentorCancellationStat" (id, "mentorProfileId", year, "cancellationCount", "lastCancelledAt", "updatedAt")
+          VALUES (${bookingId}, ${booking.mentorProfileId}, ${year}, 1, ${lastCancelledAt}, ${lastCancelledAt})
+          ON CONFLICT ("mentorProfileId") DO UPDATE
+          SET year = EXCLUDED.year, "lastCancelledAt" = EXCLUDED."lastCancelledAt", "updatedAt" = EXCLUDED."updatedAt",
+              "cancellationCount" = CASE WHEN "MentorCancellationStat".year = EXCLUDED.year
+                THEN "MentorCancellationStat"."cancellationCount" + 1 ELSE 1 END
+        `;
+      }
+      await queueCancellationEmail(tx, booking, role, explanation);
+
+      return { booking: { ...booking, status: request ? 'REFUND_INITIATED' : targetStatus }, role, request, percentage, changed: true };
     });
 
-    // Fire-and-forget: Razorpay refund
-    if (refundResult.refundAmount > 0 && booking.payment?.razorpayPaymentId) {
-      this._processRazorpayRefund(booking.payment, refundResult.refundAmount, bookingId);
-    }
-
-    this._afterCancellation(booking, isMentor, reason);
-
+    if (changed) notifyBookingSlot(booking, 'released');
+    startRefundSubmission(request?.id);
     return {
-      bookingId: result.id,
-      status: result.status,
-      cancelledBy: isMentor ? 'mentor' : 'mentee',
+      bookingId, status: booking.status, cancelledBy: role,
       refund: {
-        eligible: refundResult.refundAmount > 0,
-        percentage: refundResult.refundPercentage,
-        amount: refundResult.refundAmount,
-        currency: booking.payment?.currency || 'INR',
+        eligible: Boolean(request), status: request?.status, percentage,
+        amount: request ? rupees(request.amountMinor) : 0, currency: booking.payment?.currency || 'INR',
       },
     };
-  }
-
-  async _recordMentorCancellation(tx, mentorProfileId) {
-    const year = new Date().getFullYear();
-    await tx.mentorCancellationStat.upsert({
-      where: { mentorProfileId_year: { mentorProfileId, year } },
-      update: { cancellationCount: { increment: 1 } },
-      create: { mentorProfileId, year, cancellationCount: 1 },
-    });
-  }
-
-  _afterCancellation(booking, isMentor, reason) {
-    // Emit slot release
-    emitSlotUpdate(booking.mentorProfileId, {
-      startTime: utcToIst(booking.startTime),
-      endTime: utcToIst(booking.endTime),
-      serviceId: booking.mentorServiceId,
-      action: 'released',
-    });
-
-    // Fire-and-forget: cancellation emails
-    this._sendCancellationEmails(booking, isMentor, reason);
-
-  }
-
-  /**
-   * Calculate refund based on who cancelled and when.
-   */
-  _calculateRefund(booking, isMentor) {
-    const paymentAmount = booking.payment?.amount || 0;
-
-    if (paymentAmount === 0 || booking.payment?.paymentStatus !== 'SUCCESS') {
-      return { refundPercentage: 0, refundAmount: 0 };
-    }
-
-    // Mentor cancels → always 100% refund to mentee
-    if (isMentor) {
-      const { menteeRefund } = calculateMentorCancellationRefund(paymentAmount);
-      return { refundPercentage: 100, refundAmount: menteeRefund };
-    }
-
-    // Mentee cancels → refund based on time until session
-    const { menteeRefund, mentorShare, platformShare } = calculateMenteeCancellationRefund(
-      paymentAmount,
-      booking.startTime
-    );
-    const refundPercentage = paymentAmount > 0 ? Math.round((menteeRefund / paymentAmount) * 100) : 0;
-
-    return { refundPercentage, refundAmount: menteeRefund, mentorShare, platformShare };
-  }
-
-  /**
-   * Process Razorpay refund (fire-and-forget).
-   */
-  async _processRazorpayRefund(payment, refundAmount, bookingId) {
-    try {
-      const refund = await razorpayInstance.payments.refund(payment.razorpayPaymentId, {
-        amount: refundAmount * 100, // Razorpay uses paise
-        notes: {
-          bookingId,
-          reason: 'Booking cancellation',
-        },
-      });
-
-      // Update payment with refund ID
-      await prisma.payment.update({
-        where: { id: payment.id },
-        data: { razorpayRefundId: refund.id },
-      });
-
-      // Mark booking as refund completed
-      await prisma.booking.update({
-        where: { id: bookingId },
-        data: { status: 'REFUND_COMPLETED' },
-      });
-
-      console.log(`[CancellationService] Razorpay refund processed: ${refund.id} for booking ${bookingId}`);
-    } catch (err) {
-      console.error('[CancellationService] Razorpay refund failed:', err.message);
-      // Don't throw — the cancellation itself succeeded
-    }
-  }
-
-  /**
-   * Send cancellation notification emails (fire-and-forget).
-   */
-  async _sendCancellationEmails(booking, isMentor, reason) {
-    try {
-      const mentorName = booking.mentorProfile?.user?.name || 'Mentor';
-      const menteeName = booking.mentee?.name || 'Mentee';
-      const serviceName = booking.mentorService?.title || 'Session';
-
-      await emailService.sendBookingCancelledEmails({
-        menteeEmail: booking.menteeEmail || booking.mentee?.email,
-        menteeName,
-        mentorEmail: booking.mentorProfile.user.email,
-        mentorName,
-        serviceName,
-        startTime: booking.startTime,
-        endTime: booking.endTime,
-        cancelledReason: reason,
-        cancelledByRole: isMentor ? 'MENTOR' : 'MENTEE',
-        bookingId: booking.id,
-      });
-    } catch (err) {
-      console.error('[CancellationService] Failed to send cancellation email:', err.message);
-    }
   }
 }
 

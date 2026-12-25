@@ -2,8 +2,8 @@ import { assertServicePrice } from '../../config/servicePricing.js';
 import { randomUUID } from 'node:crypto';
 import { prisma } from '../../config/database.js';
 import { CASHFREE_CHECKOUT_MINUTES, cashfreeMode, cashfreeRequest, requireCashfree, rupees, serviceError, toMinor } from '../../config/cashfree.js';
-import { emitSlotUpdate } from '../../config/socket.js';
-import { utcToIst } from '../../utils/timezoneUtils.js';
+import { notifyBookingSlot } from '../bookingCalendar.js';
+import { queueRefund, startRefundSubmission } from './refunds.js';
 import { createBookingWithGuard } from '../../utils/conflictGuard.js';
 import { calculatePlatformFee } from '../../utils/financialCalculator.js';
 import { assertCheckoutAvailable } from '../MaintenanceService.js';
@@ -52,9 +52,8 @@ export async function beginCashfreeCheckout(bookingData, merchantPrice, supplied
       amount: rupees(amountMinor), platformFee: rupees(platformFeeMinor), mentorAmount: rupees(mentorAmountMinor),
     };
     try {
-      await checkSlot();
-      booking = await createBookingWithGuard({ ...bookingData, menteePhone: phone, paymentData });
-      notifySlot(booking, 'taken');
+      booking = await createBookingWithGuard({ ...bookingData, menteePhone: phone, paymentData }, checkSlot);
+      notifyBookingSlot(booking, 'taken');
     } catch (error) {
       if (![400, 409, 'P2002', 'P2034'].includes(error.statusCode || error.code)) throw error;
       booking = await lookup();
@@ -113,7 +112,8 @@ async function openCheckoutOrder(booking) {
     await reconcileOrder(payment, order);
     return { bookingId: booking.id, order: { bookingId: booking.id, mode, status: 'PAID' } };
   }
-  if (order.order_status !== 'ACTIVE' || !order.payment_session_id) {
+  const stillOpen = await prisma.booking.count({ where: { id: booking.id, status: 'PAYMENT_PENDING' } });
+  if (!stillOpen || order.order_status !== 'ACTIVE' || !order.payment_session_id) {
     throw serviceError(409, 'This checkout session is no longer available');
   }
   return {
@@ -165,7 +165,7 @@ function assertOrderMatches(order, payment) {
   }
 }
 
-export async function reconcileOrder(payment, knownOrder) {
+export async function reconcileOrder(payment, knownOrder, { allowTermination = false } = {}) {
   if (payment.providerMode !== cashfreeMode() || payment.providerPaymentId) return;
 
   let order = knownOrder;
@@ -183,6 +183,17 @@ export async function reconcileOrder(payment, knownOrder) {
   } catch (error) {
     await flagPaymentMismatch(payment);
     throw error;
+  }
+  if (order.order_status === 'ACTIVE') {
+    const cancelled = await prisma.booking.count({
+      where: { id: payment.bookingId, status: { in: ['CANCELLED_BY_MENTEE', 'CANCELLED_BY_MENTOR'] } },
+    });
+    if (cancelled && allowTermination) {
+      order = await cashfreeRequest('pg', orderPath(payment.providerOrderId), {
+        method: 'PATCH', key: payment.checkoutRequestId, body: { order_status: 'TERMINATED' },
+      });
+      assertOrderMatches(order, payment);
+    }
   }
   if (order.order_status !== 'PAID') {
     if (['EXPIRED', 'TERMINATED'].includes(order.order_status)) await closeUnpaidBooking(payment);
@@ -213,10 +224,15 @@ export async function reconcileOrder(payment, knownOrder) {
     });
     if (late) {
       if (booking.status === 'PAYMENT_PENDING') {
-        await tx.booking.update({ where: { id: booking.id }, data: { status: 'CANCELLED_BY_MENTEE' } });
-        return booking;
+        await tx.booking.update({ where: { id: booking.id }, data: { status: 'CANCELLED_BY_MENTEE', cancelledReason: 'Payment arrived after the booking expired' },
+        });
       }
-      return null;
+      // A captured payment without a fulfilled booking must go back in full.
+      // Disputes remain under review to avoid refunding a chargeback twice.
+      const refund = current.disputed ? null : await queueRefund(tx, { ...updated, booking }, {
+        key: 'late-charge:' + current.id, reason: 'Payment received for an unavailable booking', cancelBooking: true,
+      });
+      return { refundId: refund?.id, released: booking.status === 'PAYMENT_PENDING' ? booking : null };
     }
     await tx.booking.update({ where: { id: booking.id }, data: { status: 'CONFIRMED', meetingLink: '/meeting/' + booking.id } });
     const wallet = await lockWallet(tx, booking.mentorProfileId);
@@ -228,7 +244,8 @@ export async function reconcileOrder(payment, knownOrder) {
     return null;
   });
 
-  if (confirmation) notifySlot(confirmation, 'released');
+  if (confirmation?.released) notifyBookingSlot(confirmation.released, 'released');
+  startRefundSubmission(confirmation?.refundId);
 }
 
 async function flagPaymentMismatch(payment) {
@@ -251,25 +268,25 @@ async function closeUnpaidBooking(payment) {
     });
     return released.count ? tx.booking.findUnique({ where: { id: payment.bookingId } }) : null;
   });
-  if (booking) notifySlot(booking, 'released');
-}
-
-function notifySlot(booking, action) {
-  emitSlotUpdate(booking.mentorProfileId, {
-    startTime: utcToIst(booking.startTime), endTime: utcToIst(booking.endTime),
-    serviceId: booking.mentorServiceId, action,
-  });
+  if (booking) notifyBookingSlot(booking, 'released');
 }
 
 export async function checkoutStatus(userId, bookingId) {
-  const payment = await prisma.payment.findFirst({
-    where: { bookingId, provider: 'CASHFREE', booking: { menteeId: userId } },
-    include: { booking: { select: { status: true } } },
-  });
+  const [payment] = await prisma.$queryRaw`
+    WITH RECURSIVE chain(id, status) AS (
+      SELECT id, status FROM "Booking" WHERE id = ${bookingId} AND "menteeId" = ${userId}
+      UNION
+      SELECT b.id, b.status FROM "Booking" b JOIN chain ON b."parentBookingId" = chain.id
+      WHERE b."menteeId" = ${userId}
+    )
+    SELECT p."bookingId", chain.status AS "bookingStatus", p."paymentStatus",
+      p."needsRefundReview", p."checkoutExpiresAt" AS "expiresAt", refund.status AS "refundStatus"
+    FROM "Payment" p JOIN chain ON chain.id = p."bookingId"
+    LEFT JOIN LATERAL (
+      SELECT status FROM "PaymentRefund" WHERE "paymentId" = p.id ORDER BY "createdAt" DESC LIMIT 1
+    ) refund ON true
+    WHERE p.provider = 'CASHFREE'
+  `;
   if (!payment) throw serviceError(404, 'Checkout not found');
-
-  return {
-    bookingId, bookingStatus: payment.booking.status, paymentStatus: payment.paymentStatus,
-    needsRefundReview: payment.needsRefundReview, expiresAt: payment.checkoutExpiresAt,
-  };
+  return payment;
 }

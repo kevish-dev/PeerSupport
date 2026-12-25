@@ -34,6 +34,8 @@ const TRANSITIONS = {
     'RESCHEDULE_ACCEPTED',   // Other party accepts
     'RESCHEDULE_REJECTED',   // Other party rejects
     'CONFIRMED',             // Auto-revert on expiry (24h timeout)
+    'CANCELLED_BY_MENTOR',
+    'CANCELLED_BY_MENTEE',
   ]),
 
   // Terminal states — no further transitions allowed

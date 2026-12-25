@@ -167,6 +167,7 @@ export const cancelBookingSchema = z.object({
 // ─── GET /mentors/:id/slots ──────────────────────────────────────────────────
 
 export const slotsQuerySchema = z.object({
+  rescheduleBookingId: z.uuid().optional(),
   serviceId: z.string().uuid('Invalid service ID'),
   date: z
     .string()

@@ -278,8 +278,8 @@ export function bookingRescheduledEmail({ recipientName, recipientRole, counterp
 }
 
 export function bookingCancelledEmail({ recipientName, recipientRole, cancelledByRole, mentorName, menteeName, serviceName, startTime, endTime, cancelledReason, bookingId }) {
-  const isMentorCancellation = cancelledByRole === 'mentor';
-  const cancelledBy = isMentorCancellation ? safeText(mentorName, 'the mentor') : safeText(menteeName, 'the mentee');
+  const actor = cancelledByRole === 'mentor' ? 'the mentor' : cancelledByRole === 'admin' ? 'PeerSupport' : 'the mentee';
+  const cancelledBy = cancelledByRole === 'admin' ? actor : safeText(cancelledByRole === 'mentor' ? mentorName : menteeName, actor);
   const body = message({
     eyebrow: 'Session update', heading: 'This session was cancelled',
     intro: `Hi <strong>${safeText(recipientName, 'there')}</strong> — ${cancelledBy} cancelled the scheduled session.`,
@@ -288,7 +288,7 @@ export function bookingCancelledEmail({ recipientName, recipientRole, cancelledB
       row('Time', escapeHtml(`${formatTimeIST(startTime)} – ${formatTimeIST(endTime)} IST`)),
       ...(cancelledReason ? [row('Reason', safeText(cancelledReason))] : []), row('Status', status('Cancelled', 'red'), true),
     ])}
-    <p style="margin:0 0 20px;font:400 15px/24px Arial,sans-serif;color:#52525b;">${isMentorCancellation ? 'If you paid for this session, your refund will be initiated shortly.' : 'You can book another time whenever you’re ready.'}</p>
+    <p style="margin:0 0 20px;font:400 15px/24px Arial,sans-serif;color:#52525b;">${recipientRole === 'MENTEE' ? 'Check My Sessions for any refund updates.' : 'Check your bookings for the latest status.'}</p>
     ${recipientRole === 'MENTOR'
       ? button(sessionPath('MENTOR'), 'View bookings')
       : `${button('/mentee/find-mentors', 'Find a mentor')}${button(sessionPath('MENTEE'), 'View sessions', true)}`}
@@ -297,7 +297,7 @@ export function bookingCancelledEmail({ recipientName, recipientRole, cancelledB
   return {
     subject: `Cancelled: ${serviceName || 'your session'} on ${formatDateIST(startTime)}`,
     html: layout({ title: 'Session cancelled', preheader: 'A scheduled PeerSupport session has been cancelled.', content: body }),
-    text: `Your PeerSupport session on ${formatDateIST(startTime)} was cancelled by ${isMentorCancellation ? 'the mentor' : 'the mentee'}. ${isMentorCancellation ? 'Your refund will be initiated shortly.' : ''}`,
+    text: `Your PeerSupport session on ${formatDateIST(startTime)} was cancelled by ${actor}.`,
   };
 }
 
@@ -418,21 +418,21 @@ export function refundUpdateEmail({ recipientName, recipientRole, status: refund
   const isMentor = recipientRole === 'MENTOR';
   const details = {
     PENDING: {
-      title: 'Refund submitted to Cashfree',
+      title: 'Refund submitted',
       tone: 'amber',
-      summary: 'Cashfree received the refund request. We’ll email you when the result is available.',
+      summary: 'The payment provider received the refund request. We’ll email you when the result is available.',
     },
     SUCCEEDED: {
       title: 'Refund confirmed',
       tone: 'green',
       summary: isMentor
-        ? 'Cashfree confirmed the booking refund. Check Payouts for any adjustment to your earnings.'
-        : 'Cashfree confirmed the refund to your original payment method. Your payment provider may take additional time to show the credit.',
+        ? 'The payment provider confirmed the booking refund. Check Payouts for any adjustment to your earnings.'
+        : 'The payment provider confirmed the refund to your original payment method. Your bank may take additional time to show the credit.',
     },
     FAILED: {
       title: 'Refund unsuccessful',
       tone: 'red',
-      summary: 'Cashfree could not complete the refund for this booking. Contact PeerSupport for help with the next step.',
+      summary: 'The payment provider could not complete the refund for this booking. Contact PeerSupport for help with the next step.',
     },
   }[refundStatus];
   const amountLabel = formatCurrency(amount, currency);
