@@ -56,7 +56,14 @@ jobs:
         env:
           PROD_ENV: ${{ secrets.BACKEND_ENV }}
         run: |
+          umask 077
           printf '%s\n' "$PROD_ENV" > .env
+
+      - name: Apply Cashfree production settings
+        env:
+          CASHFREE_LIVE_SETTINGS: ${{ secrets.CASHFREE_LIVE_SETTINGS }}
+          CASHFREE_LIVE_CREDENTIALS: ${{ secrets.CASHFREE_LIVE_CREDENTIALS }}
+        run: node scripts/prepare-payment-env.js
 
       - name: Report payment configuration without credentials
         run: node scripts/check-payment-config.js
@@ -141,6 +148,8 @@ jobs:
             npx prisma generate
             npx prisma migrate deploy
 
+            chmod 600 .env
+            node scripts/check-payment-config.js
             pm2 reload "$APP_NAME" --update-env || pm2 start src/server.js --name "$APP_NAME"
             pm2 save
 

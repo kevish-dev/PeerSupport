@@ -6,6 +6,14 @@ import { servicePriceRanges } from '../src/config/servicePricing.js';
 const live = cashfreeMode() === 'production';
 console.log('Cashfree configuration check (no provider requests)');
 console.log('Production mode:', live);
+for (const product of ['PG', 'PAYOUT']) {
+  const pair = ['CLIENT_ID', 'CLIENT_SECRET'].map(suffix =>
+    process.env['CASHFREE_' + product + '_' + suffix]?.trim());
+  const status = pair.every(Boolean)
+    ? (pair.some(value => /^(test|sandbox)/i.test(value)) ? 'test credentials' : 'present')
+    : (pair.some(Boolean) ? 'incomplete' : 'absent');
+  console.log('Cashfree ' + product + ' configuration:', status);
+}
 console.log('Low-value listings:', servicePriceRanges().some(range => range.min === 1));
 for (const rail of ['pg', 'refund', 'payout']) {
   let enabled = false;
