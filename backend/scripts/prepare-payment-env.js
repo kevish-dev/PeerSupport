@@ -6,13 +6,9 @@ const switches = [
   'CASHFREE_LIVE_ENABLED', 'CASHFREE_CHECKOUT_ENABLED',
   'CASHFREE_REFUNDS_ENABLED', 'CASHFREE_PAYOUTS_ENABLED',
 ];
-const required = [
-  'CASHFREE_PG_CLIENT_ID', 'CASHFREE_PG_CLIENT_SECRET',
-  'CASHFREE_PAYOUT_CLIENT_ID', 'CASHFREE_PAYOUT_CLIENT_SECRET',
-];
-const optional = [
-  'CASHFREE_PG_WEBHOOK_SECRET', 'CASHFREE_PAYOUT_WEBHOOK_SECRET', 'CASHFREE_PAYOUT_FUNDSOURCE_ID',
-];
+const gatewayPair = ['CASHFREE_PG_CLIENT_ID', 'CASHFREE_PG_CLIENT_SECRET'];
+const payoutPair = ['CASHFREE_PAYOUT_CLIENT_ID', 'CASHFREE_PAYOUT_CLIENT_SECRET'];
+const payoutFields = [...payoutPair, 'CASHFREE_PAYOUT_WEBHOOK_SECRET', 'CASHFREE_PAYOUT_FUNDSOURCE_ID'];
 
 function validateNames(values, allowed) {
   if (Object.keys(values).some(name => !allowed.includes(name))) {
@@ -20,9 +16,22 @@ function validateNames(values, allowed) {
   }
 }
 
-// Never print config contents. Only independently provisioned production keys
-// can replace a sandbox configuration. Keep each credential pair together.
-export function preparePaymentEnv(source, settings, credentials) {
+function readPair(live, base, names) {
+  const pair = {};
+  for (const name of names) {
+    const value = live[name]?.trim();
+    if (!value || /^(test|sandbox|dummy|example|your[-_]|change[-_]?me|<|cfsk_\w+_test_)/i.test(value) ||
+        (base.CASHFREE_ENV !== 'production' && value === base[name])) {
+      throw new Error('Provide complete production credentials distinct from sandbox');
+    }
+    pair[name] = value;
+  }
+  return pair;
+}
+
+// Keep the original combined secret working. A separate payout secret lets
+// operators add payouts later without copying or replacing the gateway keys.
+export function preparePaymentEnv(source, settings, credentials, payoutCredentials) {
   if (!source.trim()) throw new Error('Missing base environment');
   if (!settings?.trim()) return source;
   const base = parse(source);
@@ -38,21 +47,31 @@ export function preparePaymentEnv(source, settings, credentials) {
   if (flags.LOW_VALUE_SERVICES_ENABLED !== undefined) {
     overrides.LOW_VALUE_SERVICES_ENABLED = flags.LOW_VALUE_SERVICES_ENABLED;
   }
+  if (payoutCredentials?.trim() && !credentials?.trim()) {
+    throw new Error('Payout credentials require a live gateway configuration');
+  }
   if (credentials?.trim()) {
     const live = parse(credentials);
-    validateNames(live, [...required, ...optional]);
-    for (const name of required) {
-      const value = live[name]?.trim();
-      if (!value || /^(test|sandbox|dummy|example|your[-_]|change[-_]?me|<)/i.test(value) ||
-          (base.CASHFREE_ENV !== 'production' && value === base[name])) {
-        throw new Error('Provide complete production credentials distinct from sandbox');
-      }
-      overrides[name] = value;
-    }
-    // Never carry a sandbox webhook secret or fund source into production.
-    for (const name of optional) overrides[name] = live[name]?.trim() || '';
+    validateNames(live, [...gatewayPair, 'CASHFREE_PG_WEBHOOK_SECRET', ...payoutFields]);
     if (!/^https:\/\//i.test(base.FRONTEND_URL || '')) throw new Error('Live checkout requires HTTPS');
-    Object.assign(overrides, flags);
+    Object.assign(overrides, flags, readPair(live, base, gatewayPair));
+    overrides.CASHFREE_PG_WEBHOOK_SECRET = live.CASHFREE_PG_WEBHOOK_SECRET?.trim() || '';
+
+    const separate = Boolean(payoutCredentials?.trim());
+    const embedded = payoutFields.some(name => live[name]?.trim());
+    if (separate && embedded) throw new Error('Provide payout credentials in only one secret');
+    // Blank all inherited payout settings, including the webhook verification
+    // secret. The worker must never reconcile sandbox transfers in live mode.
+    for (const name of payoutFields) overrides[name] = '';
+    if (separate || embedded) {
+      const payouts = separate ? parse(payoutCredentials) : live;
+      if (separate) validateNames(payouts, payoutFields);
+      Object.assign(overrides, readPair(payouts, base, payoutPair));
+      overrides.CASHFREE_PAYOUT_WEBHOOK_SECRET = payouts.CASHFREE_PAYOUT_WEBHOOK_SECRET?.trim() || '';
+      overrides.CASHFREE_PAYOUT_FUNDSOURCE_ID = payouts.CASHFREE_PAYOUT_FUNDSOURCE_ID?.trim() || '';
+    } else {
+      overrides.CASHFREE_PAYOUTS_ENABLED = 'false';
+    }
   } else if (base.CASHFREE_ENV !== 'production') {
     console.log('Production credentials absent. Keeping the current payment mode.');
   }
@@ -72,6 +91,7 @@ export function preparePaymentEnv(source, settings, credentials) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const next = preparePaymentEnv(readFileSync('.env', 'utf8'),
-    process.env.CASHFREE_LIVE_SETTINGS, process.env.CASHFREE_LIVE_CREDENTIALS);
+    process.env.CASHFREE_LIVE_SETTINGS, process.env.CASHFREE_LIVE_CREDENTIALS,
+    process.env.CASHFREE_PAYOUT_CREDENTIALS);
   writeFileSync('.env', next, { mode: 0o600 });
 }

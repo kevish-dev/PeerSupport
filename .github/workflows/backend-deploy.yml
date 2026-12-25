@@ -63,6 +63,7 @@ jobs:
         env:
           CASHFREE_LIVE_SETTINGS: ${{ secrets.CASHFREE_LIVE_SETTINGS }}
           CASHFREE_LIVE_CREDENTIALS: ${{ secrets.CASHFREE_LIVE_CREDENTIALS }}
+          CASHFREE_PAYOUT_CREDENTIALS: ${{ secrets.CASHFREE_PAYOUT_CREDENTIALS }}
         run: node scripts/prepare-payment-env.js
 
       - name: Report payment configuration without credentials
