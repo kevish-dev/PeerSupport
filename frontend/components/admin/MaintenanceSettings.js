@@ -1,5 +1,6 @@
 "use client";
 
+import LoadingSkeleton from "../shared/LoadingSkeleton";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { adminApi } from "../../lib/api";
@@ -55,6 +56,8 @@ export default function MaintenanceSettings() {
       setSaving(false);
     }
   }
+
+  if (!status && !error) return <LoadingSkeleton kind="form" label="Loading maintenance settings" />;
 
   return (
     <Card className="space-y-4 p-5 text-gray-900 sm:p-6">

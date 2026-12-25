@@ -1,5 +1,6 @@
 "use client";
 
+import LoadingSkeleton from "../../components/shared/LoadingSkeleton";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
@@ -71,7 +72,7 @@ export default function FaqDirectory({ initialFaqs }) {
         )}
       </section>
 
-      {loading && <p className={workspace.muted} role="status">Loading more answers…</p>}
+      {loading && <LoadingSkeleton kind="faq" label="Loading more answers" />}
       <div className={styles.faqList} data-replay-public-copy="">
         {visible.map(({ id, question, answer }) => (
           <details key={id}><summary>{question}</summary><div className={styles.blockText}>{answer}</div></details>

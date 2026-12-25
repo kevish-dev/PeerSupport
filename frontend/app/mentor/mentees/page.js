@@ -1,5 +1,6 @@
 "use client";
 
+import LoadingSkeleton from "../../../components/shared/LoadingSkeleton";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
@@ -58,7 +59,7 @@ export default function MyMenteesPage() {
     <div className={styles.page}>
       <WorkspacePageHeader title="My Mentees" description="Find a mentee and review your sessions together." />
       {loadError ? <p className={styles.notice} role="alert">We couldn’t load your mentees.</p> : !mentees ? (
-        <p role="status">Loading your mentees…</p>
+        <LoadingSkeleton kind="support" label="Loading your mentees" />
       ) : !mentees.length ? (
         <section className={`${styles.panel} ${styles.panelPadding} ${styles.stack}`}>
           <h2 className={styles.sectionTitle}>No mentees yet</h2>
@@ -101,7 +102,7 @@ export default function MyMenteesPage() {
                   View profile <ArrowUpRight size={16} aria-hidden="true" />
                 </Link>
               </div>
-              {!currentHistory ? <p role="status">Loading session history…</p> : currentHistory.error ? (
+              {!currentHistory ? <LoadingSkeleton kind="rows" label="Loading session history" /> : currentHistory.error ? (
                 <div className={styles.notice}>
                   <p role="alert">We couldn’t load these sessions.</p>
                   <button type="button" className={styles.secondary} onClick={refreshHistory}>Try again</button>

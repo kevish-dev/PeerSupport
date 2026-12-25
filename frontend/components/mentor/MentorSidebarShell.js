@@ -1,5 +1,6 @@
 "use client";
 
+import RouteSkeleton from "../shared/RouteSkeleton";
 import { isStaff, staffHome } from "../../lib/staffRoles";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -78,7 +79,7 @@ export default function MentorSidebarShell({ children }) {
     !isMentorRouteAllowedWithoutApproval(normalizedPath);
 
   if (!user || user.role !== "MENTOR" || !user.onboardingCompleted) {
-    return null;
+    return <RouteSkeleton />;
   }
 
   return (

@@ -1,5 +1,6 @@
 "use client";
 
+import LoadingSkeleton from "../../../components/shared/LoadingSkeleton";
 import { useEffect, useState } from "react";
 import { ExternalLink } from "lucide-react";
 import { toast } from "sonner";
@@ -169,7 +170,7 @@ function MentorDetails({ profile, onChanged }) {
           <button type="button" onClick={() => setRequest((current) => current + 1)} className={button}>Retry</button>
         </div>
       )}
-      {!details && !error && <p role="status" className={`text-xs ${muted}`}>Loading full record…</p>}
+      {!details && !error && <LoadingSkeleton kind="details" label="Loading full record" />}
       <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-base font-semibold tracking-tight">Application overview</h3>
@@ -437,7 +438,7 @@ export default function AdminMentorsPage() {
       </div>
 
       <section aria-label="Mentor results" aria-busy={loading}>
-        {loading && !pagination && <p role="status" className={`px-1 py-6 text-sm ${muted}`}>Loading mentors…</p>}
+        {loading && !pagination && <LoadingSkeleton kind="table" label="Loading mentors" />}
         {!loading && activeResult?.error && (
           <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-200 bg-white p-4 text-sm dark:border-zinc-800 dark:bg-zinc-900">
             <p>{activeResult.error}</p>

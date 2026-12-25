@@ -1,3 +1,4 @@
+import { assertServicePrice } from '../../config/servicePricing.js';
 import { randomUUID } from 'node:crypto';
 import { prisma } from '../../config/database.js';
 import { CASHFREE_CHECKOUT_MINUTES, cashfreeMode, cashfreeRequest, requireCashfree, rupees, serviceError, toMinor } from '../../config/cashfree.js';
@@ -27,10 +28,8 @@ export async function beginCashfreeCheckout(bookingData, merchantPrice, supplied
   const customerPhone = String(bookingData.menteePhone ?? '').replace(/[\s()-]/g, '');
   const phone = customerPhone.match(/^(?:\+?91|0091|0)?([6-9]\d{9})$/)?.[1];
   if (!phone) throw serviceError(400, 'Enter a valid 10-digit Indian mobile number for checkout.');
+  assertServicePrice(merchantPrice);
   const amountMinor = toMinor(merchantPrice);
-  if (!Number.isSafeInteger(amountMinor) || amountMinor < 100 || amountMinor > 2147483647) {
-    throw serviceError(400, 'This service price is unavailable for checkout');
-  }
 
   const lookup = () => prisma.booking.findFirst({
     where: { payment: { checkoutRequestId: requestId } },
@@ -69,7 +68,7 @@ export async function beginCashfreeCheckout(bookingData, merchantPrice, supplied
   const { payment } = booking;
   if (booking.menteeId !== bookingData.menteeId || booking.mentorServiceId !== bookingData.mentorServiceId ||
       booking.mentorProfileId !== bookingData.mentorProfileId || +booking.startTime !== +bookingData.startTime ||
-      +booking.endTime !== +bookingData.endTime || payment.providerMode !== mode) {
+      +booking.endTime !== +bookingData.endTime || payment.providerMode !== mode || payment.amountMinor !== amountMinor) {
     throw serviceError(409, 'This checkout request belongs to a different booking');
   }
   if (payment.paymentStatus !== 'PENDING' || booking.status !== 'PAYMENT_PENDING' || payment.checkoutExpiresAt <= new Date()) {

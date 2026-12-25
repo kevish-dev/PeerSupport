@@ -1,5 +1,6 @@
 "use client";
 
+import LoadingSkeleton from "../shared/LoadingSkeleton";
 import { useEffect, useState } from "react";
 import { FileText, MessageSquareQuote, Plus } from "lucide-react";
 import Link from "next/link";
@@ -79,7 +80,7 @@ export default function BookingExtras({ mentorProfileId, value, onChange }) {
     });
   }
 
-  if (loading) return <p role="status">Loading documents and previous feedback…</p>;
+  if (loading) return <LoadingSkeleton kind="details" label="Loading documents and previous feedback" />;
 
   return (
     <div className="space-y-4">

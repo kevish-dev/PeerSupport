@@ -1,5 +1,6 @@
 "use client";
 
+import LoadingSkeleton from "../../../../components/shared/LoadingSkeleton";
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
@@ -51,7 +52,6 @@ function formatSlotTime(iso) {
   return d.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", hour12: true });
 }
 
-/* ─── Loading Skeleton ─────────────────────────────────────── */
 function ReviewCard({ review }) {
   return (
     <div className="border border-[var(--rule)] bg-[var(--surface)] p-3.5 sm:p-4">
@@ -103,7 +103,7 @@ export default function MentorProfilePage() {
     })();
   }, [params.mentorId]);
 
-  if (loading) return <div className={styles.page}><p role="status">Loading mentor profile…</p></div>;
+  if (loading) return <div className={styles.page}><LoadingSkeleton kind="person" label="Loading mentor profile" /></div>;
 
   if (!mentor) {
     return (

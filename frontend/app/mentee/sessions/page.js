@@ -1,5 +1,6 @@
 "use client";
 
+import LoadingSkeleton from "../../../components/shared/LoadingSkeleton";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -482,7 +483,7 @@ export default function MenteeSessionsPage() {
           <Clock size={16} aria-hidden="true" /> Past {!isLoading && !error && `(${sessionsData.past.length})`}
         </button>
       </div>
-      {isLoading ? <p role="status">Loading your sessions…</p> : error ? (
+      {isLoading ? <LoadingSkeleton kind="sessions" label="Loading your sessions" /> : error ? (
         <div className={`${styles.panel} ${styles.panelPadding} ${styles.stack}`}>
           <p role="alert">{error}</p>
           <div><button type="button" className={styles.secondary} onClick={() => void fetchSessions()}>Try again</button></div>

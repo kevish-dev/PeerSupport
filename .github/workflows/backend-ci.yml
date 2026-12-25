@@ -31,10 +31,19 @@ jobs:
       run:
         working-directory: backend
 
-    # prisma.config.js resolves env('DATABASE_URL') at load time (npm ci -> postinstall
-    # -> prisma generate). generate/validate never connect, so a placeholder is enough.
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: ps_payment_test
+          POSTGRES_PASSWORD: fixture
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
     env:
-      DATABASE_URL: "postgresql://placeholder:placeholder@localhost:5432/placeholder"
+      DATABASE_URL: "postgresql://postgres:fixture@127.0.0.1:5432/ps_payment_test"
 
     steps:
       - name: Checkout Repository
@@ -59,12 +68,13 @@ jobs:
       - name: Syntax Check
         run: node --check src/server.js
 
-      # Enable these once the scripts exist in backend/package.json
-      # - name: Run Linter
-      #   run: npm run lint
-
-      # - name: Run Tests
-      #   run: npm test
+      - name: Exercise payments and feedback with simulated Cashfree
+        run: |
+          npx prisma db push
+          # Schema push omits the wallet trigger used on migrated databases.
+          sed -n '/^CREATE FUNCTION peersupport_sync_wallet_paise/,/^FOR EACH ROW EXECUTE FUNCTION peersupport_sync_wallet_paise/p' \
+            prisma/migrations/20261206003000_cashfree_payments/migration.sql | psql "$DATABASE_URL" -v ON_ERROR_STOP=1
+          PAYMENT_TEST_DATABASE_URL="$DATABASE_URL" node --test test/payment-flow.test.js
 
       # - name: Build Project
       #   run: npm run build

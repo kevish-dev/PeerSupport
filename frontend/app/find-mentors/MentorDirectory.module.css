@@ -406,13 +406,6 @@
   font-weight: 700;
 }
 
-.placeholder {
-  border-radius: var(--panel-radius);
-  min-height: 15rem;
-  border: 1px solid var(--rule);
-  background: var(--tint);
-}
-
 .empty {
   border-radius: var(--panel-radius);
   display: grid;
@@ -487,6 +480,4 @@
   .cardAction svg { transition: transform 180ms ease; }
   .card:is(:hover, :focus-visible) .cardAction svg { transform: translate(2px, -2px); }
 
-  .placeholder { animation: loading 1.25s ease-in-out infinite alternate; }
-  @keyframes loading { to { opacity: 0.55; } }
 }

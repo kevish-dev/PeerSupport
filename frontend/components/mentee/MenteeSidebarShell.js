@@ -1,5 +1,6 @@
 "use client";
 
+import RouteSkeleton from "../shared/RouteSkeleton";
 import { isStaff, staffHome } from "../../lib/staffRoles";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
@@ -111,7 +112,7 @@ export default function MenteeSidebarShell({ children }) {
   const normalizedPath = normalizeMenteePath(pathname);
 
   if (!user || user.role !== "MENTEE") {
-    return null;
+    return <RouteSkeleton />;
   }
 
   return (

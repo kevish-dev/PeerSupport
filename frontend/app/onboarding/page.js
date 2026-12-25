@@ -1,5 +1,6 @@
 "use client";
 
+import LoadingSkeleton from "../../components/shared/LoadingSkeleton";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import useAuthStore from "../../store/useAuthStore";
@@ -40,7 +41,7 @@ function OnboardingProfile({ api, profileId, Wizard, onComplete }) {
   }
 
   if (profile.status === "loading") {
-    return <p className={styles.status} role="status">Loading your saved profile…</p>;
+    return <LoadingSkeleton kind="onboarding" label="Loading your saved profile" />;
   }
 
   return <Wizard existingProfile={profile.data} onComplete={onComplete} />;
@@ -70,7 +71,7 @@ export default function OnboardingPage() {
   return (
     <main className={`${brand.theme} ${styles.page}`}>
       {!hasCheckedSession || isLoading || redirect ? (
-        <p className={styles.status} role="status">Loading onboarding…</p>
+        <LoadingSkeleton kind="onboarding" label="Loading onboarding" />
       ) : (
         <OnboardingProfile
           key={`${user.id}:${profileId || "new"}`}

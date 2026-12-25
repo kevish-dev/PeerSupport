@@ -1,5 +1,6 @@
 "use client";
 
+import LoadingSkeleton from "../../../components/shared/LoadingSkeleton";
 import { useCallback, useEffect, useState } from "react";
 import { Plus, Send } from "lucide-react";
 import { toast } from "sonner";
@@ -49,7 +50,7 @@ export default function MenteeSupportPage() {
           <p role="alert">We couldn’t load your tickets.</p>
           <button type="button" className={`${styles.secondary} mt-2`} onClick={load}>Try again</button>
         </div>
-      ) : !tickets ? <p role="status">Loading your tickets…</p> : !tickets.length ? (
+      ) : !tickets ? <LoadingSkeleton kind="support" label="Loading your tickets" /> : !tickets.length ? (
         <section className={`${styles.panel} ${styles.panelPadding} ${styles.stack}`}>
           <h2 className={styles.sectionTitle}>No tickets yet</h2>
           <p className={styles.muted}>Open a ticket for help with a booking, payment, or your account.</p>

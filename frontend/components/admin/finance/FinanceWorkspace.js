@@ -1,5 +1,6 @@
 "use client";
 
+import LoadingSkeleton from "../../shared/LoadingSkeleton";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Banknote, CreditCard } from "lucide-react";
@@ -22,6 +23,8 @@ const tabs = [
 const plural = (value, noun) => `${value.toLocaleString("en-IN")} ${value === 1 ? noun : noun + "s"}`;
 
 function FinanceStats({ data, payouts, error, reload }) {
+  if (!data && !error) return <LoadingSkeleton kind="metrics" count={payouts ? 2 : 4} label="Loading totals" />;
+
   const stats = data ? payouts
     ? [
         ["Open withdrawals", money(data.payouts.pendingTotal), plural(data.payouts.pendingCount, "request") + " · gross amount"],

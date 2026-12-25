@@ -1,5 +1,6 @@
 "use client";
 
+import LoadingSkeleton from "../../../components/shared/LoadingSkeleton";
 import { IndianRupee, Calendar, Users, Star, Video, ArrowRight } from "lucide-react";
 import { useState, useEffect } from "react";
 import { mentorBookingApi } from "../../../lib/api";
@@ -87,7 +88,7 @@ export default function MentorDashboardPage() {
 
       {loadFailed ? <p className={styles.notice} role="alert">We couldn’t load your dashboard.</p> : (
         <div className={styles.stack}>
-          {loading ? <p role="status">Loading your mentoring overview…</p> : (
+          {loading ? <LoadingSkeleton kind="metrics" label="Loading your mentoring overview" /> : (
             <section aria-label="Mentoring overview" className={styles.metricGrid}>
               {cards.map(({ label, value, subtitle, icon: Icon }) => (
                 <article key={label} className={`${styles.panel} ${styles.panelPadding} ${styles.metric}`}>
@@ -107,7 +108,7 @@ export default function MentorDashboardPage() {
               </div>
               <Link href="/mentor/bookings" className={styles.secondary}>View all sessions <ArrowRight size={16} aria-hidden="true" /></Link>
             </div>
-            {loading ? <p role="status">Loading sessions…</p> : upcomingSessions.length ? (
+            {loading ? <LoadingSkeleton kind="rows" label="Loading sessions" /> : upcomingSessions.length ? (
               <ul className={styles.sessionList}>
                 {upcomingSessions.map((session) => (
                   <li key={session.id}>

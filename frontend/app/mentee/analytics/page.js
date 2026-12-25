@@ -1,5 +1,6 @@
 "use client";
 
+import LoadingSkeleton from "../../../components/shared/LoadingSkeleton";
 import { useEffect, useState } from "react";
 import {
   BarChart3, Calendar, Clock, CheckCircle2, Circle, Target,
@@ -251,7 +252,7 @@ export default function MenteeAnalyticsPage() {
     return (
       <div className={styles.page}>
         <WorkspacePageHeader title="Analytics" />
-        {loading ? <p role="status">Loading your analytics…</p> : (
+        {loading ? <LoadingSkeleton kind="analytics" count={2} label="Loading your analytics" /> : (
           <p className={styles.notice} role="alert">{error || "Analytics unavailable."}</p>
         )}
       </div>

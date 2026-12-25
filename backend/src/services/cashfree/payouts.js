@@ -4,7 +4,7 @@ import { cashfreeMode, cashfreeRequest, requireCashfree, rupees, serviceError, t
 import { assertCheckoutAvailable } from '../MaintenanceService.js';
 import { getPayoutSettings } from '../PayoutSettingsService.js';
 import { financialTransaction, lockWallet, recordWalletChange } from './ledger.js';
-import { earningEligibleBooking } from './earnings.js';
+import { eligibleEarnings } from './earnings.js';
 
 export async function linkCashfreeBeneficiary(mentorProfileId, value) {
   requireCashfree('payout');
@@ -39,8 +39,8 @@ export async function reserveCashfreePayout(userId, { amount, requestId } = {}) 
   await assertCheckoutAvailable();
   const amountMinor = toMinor(amount);
   if (typeof amount !== 'number' || rupees(amountMinor) !== amount ||
-      !Number.isSafeInteger(amountMinor) || amountMinor <= 100 || amountMinor > 2147483647) {
-    throw serviceError(400, 'Enter an amount above ₹1 with at most two decimal places');
+      !Number.isSafeInteger(amountMinor) || amountMinor < 100 || amountMinor > 2147483647) {
+    throw serviceError(400, 'Enter an amount of at least ₹1 with at most two decimal places');
   }
   if (requestId !== undefined && !/^[0-9a-f-]{36}$/i.test(requestId)) {
     throw serviceError(400, 'Invalid withdrawal request ID');
@@ -53,22 +53,20 @@ export async function reserveCashfreePayout(userId, { amount, requestId } = {}) 
     const wallet = await lockWallet(tx, profile.id);
     const duplicate = await tx.payout.findUnique({ where: { requestKey: key } });
     if (duplicate) {
-      if (duplicate.amountMinor !== amountMinor) throw serviceError(409, 'This withdrawal request already has a different amount');
+      if (duplicate.cashfreeMode !== mode || duplicate.amountMinor !== amountMinor) throw serviceError(409, 'This withdrawal request already has a different amount');
       return duplicate;
     }
     if (profile.approvalStatus !== 'APPROVED' || !profile.isVerified ||
         profile.cashfreeBeneficiaryMode !== mode || !profile.cashfreeBeneficiaryId) {
       throw serviceError(409, 'Contact support to link a verified payout account');
     }
-    if (await tx.payout.count({ where: { mentorProfileId: profile.id, status: { in: ['REQUESTED', 'APPROVED', 'PROCESSING'] } } })) {
+    if (await tx.payout.count({ where: { mentorProfileId: profile.id, OR: [{ cashfreeMode: mode }, { cashfreeMode: null }], status: { in: ['REQUESTED', 'APPROVED', 'PROCESSING'] } } })) {
       throw serviceError(409, 'You already have a withdrawal in progress');
     }
 
     const earnings = await tx.payment.findMany({
       where: {
-        provider: 'CASHFREE', providerMode: mode, earningAvailableMinor: { gt: 0 },
-        disputed: false, needsRefundReview: false, booking: { mentorProfileId: profile.id, ...earningEligibleBooking },
-        refunds: { none: { status: { in: ['REQUESTED', 'PENDING'] } } },
+        ...eligibleEarnings(profile.id), earningAvailableMinor: { gt: 0 },
       },
       orderBy: [{ paidAt: 'asc' }, { id: 'asc' }],
     });
@@ -139,16 +137,19 @@ export async function reconcilePayout(payout, allowSubmit) {
     const claimed = await financialTransaction(async (tx) => {
       const current = await tx.payout.findUnique({
         where: { id: payout.id },
-        include: { allocations: { include: { payment: true } }, mentorProfile: { include: { user: true } } },
+        include: { allocations: true, mentorProfile: { include: { user: true } } },
       });
       const profile = current?.mentorProfile;
       if (!current || !['APPROVED', 'PROCESSING'].includes(current.status) ||
           profile.approvalStatus !== 'APPROVED' || !profile.isVerified || !profile.user.isActive || profile.user.deletedAt ||
           profile.cashfreeBeneficiaryId !== payout.cashfreeBeneficiaryId || profile.cashfreeBeneficiaryMode !== payout.cashfreeMode ||
-          current.allocations.some(({ payment }) => payment.disputed || payment.needsRefundReview)) return false;
-      if (await tx.payoutAllocation.count({
-        where: { payoutId: payout.id, payment: { booking: { NOT: earningEligibleBooking } } },
-      })) return false;
+          current.amountMinor !== payout.amountMinor || current.cashfreeMode !== payout.cashfreeMode ||
+          !current.allocations.length || current.allocations.some((a) => a.amountMinor <= 0) ||
+          current.allocations.reduce((sum, a) => sum + a.amountMinor, 0) !== current.amountMinor) return false;
+      const eligibleCount = await tx.payoutAllocation.count({
+        where: { payoutId: payout.id, payment: eligibleEarnings(profile.id) },
+      });
+      if (eligibleCount !== current.allocations.length) return false;
       await tx.payout.update({ where: { id: current.id }, data: { status: 'PROCESSING' } });
       return true;
     });

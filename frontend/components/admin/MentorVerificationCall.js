@@ -1,5 +1,6 @@
 "use client";
 
+import LoadingSkeleton from "../shared/LoadingSkeleton";
 import { useState, useEffect } from "react";
 import { format } from "date-fns";
 import { toast } from "sonner";
@@ -150,7 +151,7 @@ export default function MentorVerificationCall({ mentorProfileId }) {
   };
 
   if (loading) {
-    return <div className="text-xs text-zinc-500 animate-pulse">Loading calls...</div>;
+    return <LoadingSkeleton kind="rows" count={2} label="Loading calls" />;
   }
 
   return (

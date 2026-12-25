@@ -1,5 +1,6 @@
 "use client";
 
+import LoadingSkeleton from "../../../../components/shared/LoadingSkeleton";
 import { reportJourneyAction } from "../../../../components/observability/journeyTelemetry";
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -93,6 +94,7 @@ export default function PaymentReturnPage() {
       <section className={`${styles.panel} ${styles.panelPadding} ${styles.stack} max-w-2xl`} aria-label="Payment status">
         <div aria-live="polite" className={styles.stack}>
           {description && <p className={styles.muted}>{description}</p>}
+          {checking && !status && <LoadingSkeleton kind="copy" label="Checking payment details" />}
           {status?.bookingId && <p>Booking reference <span className="font-mono">{status.bookingId}</span></p>}
           {error && <p role="alert" className={styles.notice} data-tone="error">{error}</p>}
         </div>

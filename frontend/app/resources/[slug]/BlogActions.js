@@ -16,24 +16,30 @@ export default function BlogActions({ slug, title }) {
   const [checking, setChecking] = useState(false);
   const saved = !!key && savedKey === key;
   const [message, setMessage] = useState("");
-  const [overCover, setOverCover] = useState(true);
+  const [visible, setVisible] = useState(false);
   const actions = useRef(null);
 
   useEffect(() => {
     const controls = actions.current;
-    const cover = controls.parentElement.querySelector(`.${styles.hero}`);
-    if (!cover) return;
-    // The buttons sit at the top while the mobile cookie prompt is open.
-    function updateContrast() {
-      const { top, height } = controls.getBoundingClientRect();
-      setOverCover(cover.getBoundingClientRect().bottom > top + height / 2);
+    const story = controls.closest("article")?.querySelector("#story");
+    if (!story) return;
+
+    // Only show the controls when their entire height falls inside the article body.
+    function updateVisibility() {
+      const bounds = story.getBoundingClientRect();
+      const { top, bottom } = controls.getBoundingClientRect();
+      setVisible(bounds.top <= top && bounds.bottom >= bottom);
     }
-    updateContrast();
-    window.addEventListener("scroll", updateContrast, { passive: true });
-    window.addEventListener("resize", updateContrast);
+    const observer = new ResizeObserver(updateVisibility);
+    observer.observe(story);
+    observer.observe(controls);
+    updateVisibility();
+    window.addEventListener("scroll", updateVisibility, { passive: true });
+    window.addEventListener("resize", updateVisibility);
     return () => {
-      window.removeEventListener("scroll", updateContrast);
-      window.removeEventListener("resize", updateContrast);
+      observer.disconnect();
+      window.removeEventListener("scroll", updateVisibility);
+      window.removeEventListener("resize", updateVisibility);
     };
   }, []);
 
@@ -93,7 +99,7 @@ export default function BlogActions({ slug, title }) {
     } catch { window.prompt("Copy blog link", url); }
   }
 
-  return <div ref={actions} className={styles.actions} data-over-cover={overCover}>
+  return <div ref={actions} className={styles.actions} data-visible={visible}>
     <span role="status" className="sr-only">{message}</span>
     <button type="button" onClick={toggle} disabled={checking} aria-pressed={saved}>
       <Bookmark size={17} fill={saved ? "currentColor" : "none"}/>{saved ? "Saved" : "Save"}

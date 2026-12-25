@@ -1,5 +1,6 @@
 "use client";
 
+import LoadingSkeleton from "../../shared/LoadingSkeleton";
 import { useEffect, useState } from "react";
 import { adminApi } from "../../../lib/api";
 import { CandlestickChart } from "../devclub/candlestick-chart";
@@ -38,7 +39,9 @@ export default function FinanceCandles({ kind = "payments", from, to, period, re
             <p>Could not load finance activity.</p>
             <button type="button" className={secondary} onClick={() => { setResult(null); setAttempt((value) => value + 1); }}>Retry</button>
           </div>
-        ) : <p role="status" className={`mt-2 text-sm ${muted}`}>{current ? "No activity in this period." : "Loading finance activity…"}</p>}
+        ) : current ? (
+          <p role="status" className={`mt-2 text-sm ${muted}`}>No activity in this period.</p>
+        ) : <LoadingSkeleton kind="chart" className="mt-2" label="Loading finance activity" />}
       </section>
     );
   }

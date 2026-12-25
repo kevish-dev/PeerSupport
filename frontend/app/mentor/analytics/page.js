@@ -1,5 +1,6 @@
 "use client";
 
+import LoadingSkeleton from "../../../components/shared/LoadingSkeleton";
 import { useState, useEffect } from "react";
 import {
   BarChart3,
@@ -242,7 +243,7 @@ export default function MentorAnalyticsPage() {
     return (
       <div className={styles.page}>
         <WorkspacePageHeader title="Analytics" />
-        {loading ? <p role="status">Loading analytics…</p> : <p className={styles.notice}>No analytics data available.</p>}
+        {loading ? <LoadingSkeleton kind="analytics" label="Loading analytics" /> : <p className={styles.notice}>No analytics data available.</p>}
       </div>
     );
   }

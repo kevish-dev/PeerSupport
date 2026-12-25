@@ -1,5 +1,6 @@
 "use client";
 
+import LoadingSkeleton from "../../../components/shared/LoadingSkeleton";
 import { useCallback, useEffect, useState } from "react";
 import { LifeBuoy, Send } from "lucide-react";
 import { toast } from "sonner";
@@ -12,7 +13,6 @@ import {
   Card,
   EmptyState,
   Select,
-  Skeleton,
   Tabs,
   Textarea,
   cx,
@@ -95,13 +95,7 @@ export default function AdminSupportPage() {
         </Select>
       </div>
 
-      {loading && (
-        <div className="space-y-2">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <Skeleton key={i} className="h-20" />
-          ))}
-        </div>
-      )}
+      {loading && <LoadingSkeleton kind="rows" count={4} label="Loading tickets" />}
 
       {!loading && tickets.length === 0 && (
         <EmptyState icon={LifeBuoy} title="No tickets here" description="Nothing matches this filter." />

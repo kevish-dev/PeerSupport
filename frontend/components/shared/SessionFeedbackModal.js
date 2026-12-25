@@ -1,5 +1,6 @@
 "use client";
 
+import LoadingSkeleton from "./LoadingSkeleton";
 import { useEffect, useState } from "react";
 import { Download } from "lucide-react";
 import { toast } from "sonner";
@@ -128,7 +129,7 @@ export default function SessionFeedbackModal({
     <WorkspaceDialog title={isWrite ? "Session feedback" : "Feedback from your mentor"}
       description={isWrite ? "Share practical next steps. This booking’s earnings stay pending until you submit feedback and the earnings hold clears." : undefined}
       onClose={onClose} busy={saving}>
-      {loading ? <p className={workspace.dialogBody} role="status">Loading feedback…</p> : loadError ? (
+      {loading ? <LoadingSkeleton className={workspace.dialogBody} kind={isWrite ? "form" : "details"} label="Loading feedback" /> : loadError ? (
         <div className={`${workspace.dialogBody} ${workspace.stack}`}>
           <p role="alert">{loadError}</p>
           <div><button type="button" className={workspace.secondary} onClick={() => setLoadAttempt((attempt) => attempt + 1)}>Try again</button></div>

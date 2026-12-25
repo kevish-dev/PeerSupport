@@ -1,5 +1,6 @@
 "use client";
 
+import LoadingSkeleton from "../../../components/shared/LoadingSkeleton";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, CalendarCheck, Coins, IndianRupee, Users } from "lucide-react";
@@ -123,7 +124,7 @@ export default function AdminDashboardPage() {
       </header>
 
       <section aria-label="Platform metrics" aria-busy={loading} className={`${surface} grid grid-cols-2 gap-px overflow-hidden bg-zinc-100 dark:bg-zinc-800 sm:grid-cols-4`}>
-        {metrics.map(({ key, label, icon: Icon, description, currency: isMoney }) => (
+        {loading ? <LoadingSkeleton className="col-span-full" kind="metrics" count={metrics.length} label="Loading platform metrics" /> : metrics.map(({ key, label, icon: Icon, description, currency: isMoney }) => (
           <div key={key} className="min-w-0 bg-white px-4 py-3 dark:bg-zinc-900 sm:px-5">
             <p title={description} className={`flex items-center gap-1.5 text-xs font-medium ${muted}`}>
               <Icon size={15} aria-hidden="true" /> {label}
@@ -137,7 +138,7 @@ export default function AdminDashboardPage() {
 
       <FinanceCandles from={from} to={to} period={period} revision={revision} />
 
-      {loading && <p role="status" className={`text-sm ${muted}`}>Loading dashboard…</p>}
+      {loading && <LoadingSkeleton kind="overview" label="Loading dashboard" />}
       {!loading && result.error && (
         <div role="alert" className={`${surface} flex flex-wrap items-center justify-between gap-2 p-4 text-sm`}>
           <p>{result.error}</p>

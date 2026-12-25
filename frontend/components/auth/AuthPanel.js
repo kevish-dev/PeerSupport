@@ -1,5 +1,6 @@
 "use client";
 
+import LoadingSkeleton from "../shared/LoadingSkeleton";
 import { isStaff, staffHome } from "../../lib/staffRoles";
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -180,8 +181,9 @@ export default function AuthPanel({ initialMode = "login", initialRole = "MENTEE
     setShowConfirmPassword(false);
   }
 
-  const panel = guestOnly && hasCheckedSession && user ? (
-    <p role="status">Redirecting to your workspace…</p>
+  const panel = guestOnly && (!hasCheckedSession || user) ? (
+    <LoadingSkeleton kind={isLogin ? "signin" : "signup"} className="max-w-[35rem]"
+      label={hasCheckedSession ? "Redirecting to your workspace" : "Checking your session"} />
   ) : (
     <section className={styles.panel} data-mode={mode} aria-labelledby="auth-heading">
       <header className={styles.formHeading}>

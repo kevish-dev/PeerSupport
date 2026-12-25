@@ -32,7 +32,7 @@ npm ci
 npm run dev
 ```
 
-Open [PeerSupport](http://localhost:3000), the [Preparation Hub](http://localhost:3000/resources) or the [MBA Transition Guide](http://localhost:3000/resources/mba-transition-guide). Restart the frontend after changing environment variables.
+Open [PeerSupport](http://localhost:3000) or visit the [Preparation Hub](http://localhost:3000/resources) for blogs and the [MBA Transition Guide](http://localhost:3000/resources#mba-transition-guide). Restart the frontend after changing environment variables.
 
 ### Backend and PostgreSQL
 
@@ -108,6 +108,15 @@ The [backend environment template](backend/.env.example) and [frontend environme
 | Uploads and video sessions | Configure Cloudinary for uploads and Agora for live calls. |
 | Payments and payouts | Review the Cashfree feature flags and Razorpay settings before testing payment flows. Leave live transactions disabled locally. |
 
+### Small real-payment checks
+
+The temporary `LOW_VALUE_SERVICES_ENABLED` switch defaults to true. Mentors can list ₹1–₹10 in addition to ₹50–₹2,000, with up to two decimal places. These listings are public and use normal checkout. Deactivate or reprice them before setting the switch to false. Existing bookings retain their captured amounts.
+
+1. Keep local development in sandbox. For production use the protected `BACKEND_ENV` secret with `CASHFREE_ENV=production`, `CASHFREE_LIVE_ENABLED=true`, `CASHFREE_CHECKOUT_ENABLED=true`, `CASHFREE_REFUNDS_ENABLED=true` and `CASHFREE_PAYOUTS_ENABLED=true`. Configure separate production PG and Payout credentials from the environment template, verify the HTTPS `FRONTEND_URL` and register the domain in Cashfree. The deployment configuration report checks presence and flags only.
+2. Configure signed PG and Payout webhooks at `/api/payments/cashfree/webhook` and `/api/payouts/cashfree/webhook` on the API host. Link the verified production beneficiary to the approved mentor. Confirm the payout approval setting before testing.
+3. Book a ₹10 service as a mentee and confirm ₹8.70 pending after the 13% fee. Complete the meeting, submit mentor feedback and check the mentee's copy. The booking must remain ineligible until both feedback and the earnings hold are satisfied. The hold defaults to 48 hours from completion. Avoid changing the global hold for a single test.
+4. Request at least ₹1 from eligible funds. Confirm approval and Cashfree's final transfer status before reconciling the wallet. A ₹1 booking earns ₹0.87 and must accumulate with other earnings.
+
 ## Checks before submitting changes
 
 Run the checks relevant to your changes from the indicated directory.
@@ -120,6 +129,6 @@ Run the checks relevant to your changes from the indicated directory.
 | `backend` | `npm run db:generate` | Regenerate Prisma Client after schema changes. |
 | `backend` | `node --check src/server.js` | Check the server entry point for syntax errors. |
 
-Neither package defines an `npm test` script. Check changed flows in a browser at desktop and phone widths. For booking changes, verify the same booking from both mentor and mentee accounts.
+Backend CI runs `node --test test/payment-flow.test.js` with a disposable PostgreSQL database and simulated Cashfree. For the same integration check locally, follow the schema and wallet trigger setup in the workflow and set `PAYMENT_TEST_DATABASE_URL` to a fresh local `ps_payment_test` database. Without that variable only the pricing test runs. Check changed flows in a browser at desktop and phone widths. For booking changes, verify the same booking from both mentor and mentee accounts.
 
 [Backend CI](.github/workflows/backend-ci.yml) checks qualifying pushes and pull requests targeting `main`. A successful qualifying push to `main` triggers [backend deployment](.github/workflows/backend-deploy.yml), which applies migrations and reloads the API with PM2.

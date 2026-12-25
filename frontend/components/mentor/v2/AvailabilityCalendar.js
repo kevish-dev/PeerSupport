@@ -1,5 +1,6 @@
 "use client";
 
+import LoadingSkeleton from "../../shared/LoadingSkeleton";
 import { useState, useEffect, useCallback } from "react";
 import { v2Api, mentorServiceApi } from "../../../lib/api";
 import { toast } from "sonner";
@@ -445,7 +446,7 @@ export default function AvailabilityCalendar() {
 
   /* ── render ──────────────────────────────────────────────────── */
 
-  if (loading) return <p role="status">Loading your schedule…</p>;
+  if (loading) return <LoadingSkeleton kind="calendar" label="Loading your schedule" />;
   if (loadFailed) return (
     <div className={`${styles.panel} ${styles.panelPadding} ${styles.stack}`}>
       <p role="alert">We couldn’t load your availability.</p>

@@ -1,12 +1,12 @@
 "use client";
 
+import LoadingSkeleton from "../../shared/LoadingSkeleton";
 import { useState, useEffect, useCallback } from "react";
 import { v2Api, publicMentorApi } from "../../../lib/api";
 import useSocket from "../../../lib/useSocket";
 import BookingWizard from "./BookingWizard";
 import { toast } from "sonner";
 import {
-  Loader2,
   Clock,
   Calendar,
   ChevronDown,
@@ -149,13 +149,7 @@ export default function MentorBookingPage({ mentorProfileId, initialMentor, init
     setWizardOpen(true);
   };
 
-  if (loading) {
-    return (
-      <div className="flex h-64 items-center justify-center">
-        <Loader2 className="animate-spin text-[var(--accent)]" size={32} />
-      </div>
-    );
-  }
+  if (loading) return <LoadingSkeleton kind="services" label="Loading services" />;
 
   if (loadFailed) {
     return <div className={`${styles.panel} ${styles.panelPadding} ${styles.stack}`}>
@@ -290,12 +284,7 @@ export default function MentorBookingPage({ mentorProfileId, initialMentor, init
                         Select a Time Slot
                       </h5>
                       {slotsLoading ? (
-                        <div className="flex h-20 items-center justify-center">
-                          <Loader2
-                            className="animate-spin text-[var(--accent)]"
-                            size={24}
-                          />
-                        </div>
+                        <LoadingSkeleton kind="slots" label="Loading time slots" />
                       ) : slots.length === 0 ? (
                         <p className="text-sm text-[var(--muted)] text-center py-4">
                           No slots available

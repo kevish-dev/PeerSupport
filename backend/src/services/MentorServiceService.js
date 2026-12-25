@@ -1,10 +1,9 @@
 import { notifyPublishedMentor } from './SearchIndexService.js';
+import { assertServicePrice } from '../config/servicePricing.js';
 import { prisma } from '../config/database.js';
 
 const VALID_DURATIONS = [15, 30, 45, 60];
 const VALID_BUFFERS = [0, 5, 10, 15];
-const MIN_PRICE = 50;
-const MAX_PRICE = 2000;
 
 const createServiceError = (statusCode, message) => {
   const error = new Error(message);
@@ -87,9 +86,7 @@ class MentorServiceService {
     if (!title || !title.trim()) {
       throw createServiceError(400, 'Service title is required');
     }
-    if (price == null || price < MIN_PRICE || price > MAX_PRICE) {
-      throw createServiceError(400, `Price must be between ₹${MIN_PRICE} and ₹${MAX_PRICE}`);
-    }
+    assertServicePrice(price);
     if (!VALID_DURATIONS.includes(durationMinutes)) {
       throw createServiceError(400, 'Duration must be 15, 30, 45, or 60 minutes');
     }
@@ -128,9 +125,7 @@ class MentorServiceService {
     if (data.title !== undefined && !data.title.trim()) {
       throw createServiceError(400, 'Service title cannot be empty');
     }
-    if (data.price !== undefined && (data.price < MIN_PRICE || data.price > MAX_PRICE)) {
-      throw createServiceError(400, `Price must be between ₹${MIN_PRICE} and ₹${MAX_PRICE}`);
-    }
+    if (data.price !== undefined) assertServicePrice(data.price);
     if (data.durationMinutes !== undefined && !VALID_DURATIONS.includes(data.durationMinutes)) {
       throw createServiceError(400, 'Duration must be 15, 30, 45, or 60 minutes');
     }
@@ -165,6 +160,7 @@ class MentorServiceService {
     });
     if (!existing) throw createServiceError(404, 'Service not found');
 
+    if (!existing.isActive) assertServicePrice(existing.price);
     const updated = await prisma.mentorService.update({
       where: { id },
       data: { isActive: !existing.isActive },
@@ -193,6 +189,7 @@ class MentorServiceService {
   // ─── Legacy: bulk upsert (backward compat) ──────────────────────────────
   async bulkUpsert(userId, payload) {
     const { services: incoming } = payload;
+    for (const service of incoming) assertServicePrice(service.pricePerSession);
     const profileId = await getProfileId(userId);
 
     const slugs = incoming.map((s) => s.serviceType).filter(Boolean);

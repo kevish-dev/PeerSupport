@@ -1,3 +1,15 @@
+@media screen {
+  .guide {
+    margin-block-start: var(--section-space);
+    scroll-margin-block-start: var(--section-gap);
+  }
+
+  .guide .toolbar, .guide .document {
+    max-width: 61rem;
+    margin-inline: auto;
+  }
+}
+
 .group {
   min-inline-size: 0;
   padding: clamp(0.85rem, 3vw, 1.4rem);

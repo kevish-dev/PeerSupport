@@ -1,5 +1,6 @@
 "use client";
 
+import LoadingSkeleton from "../../components/shared/LoadingSkeleton";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, BookOpen, CalendarDays, ChevronDown, Clock, Filter, Search, Star, X } from "lucide-react";
@@ -266,12 +267,10 @@ export default function MentorDirectory({ initialResults, initialSearch, initial
 
         <section className={styles.results} aria-label="Mentor results" aria-busy={isLoading}>
           <p className={styles.resultCount} role="status">
-            {isLoading ? "Finding mentors…" : loadFailed ? "Mentors are temporarily unavailable" : `${total} mentor${total === 1 ? "" : "s"} found`}
+            {isLoading ? null : loadFailed ? "Mentors are temporarily unavailable" : `${total} mentor${total === 1 ? "" : "s"} found`}
           </p>
           {isLoading ? (
-            <div className={styles.grid} aria-hidden="true">
-              {[0, 1, 2, 3].map((item) => <div key={item} className={styles.placeholder} />)}
-            </div>
+            <LoadingSkeleton kind="mentors" gridClass={styles.grid} label="Finding mentors" />
           ) : mentors.length ? (
             <div className={styles.grid} data-motion-grid="">
               {mentors.map((mentor) => <MentorCard key={mentor.id} mentor={mentor} />)}

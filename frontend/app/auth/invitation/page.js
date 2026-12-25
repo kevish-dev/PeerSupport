@@ -1,5 +1,6 @@
 "use client";
 
+import LoadingSkeleton from "../../../components/shared/LoadingSkeleton";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { authApi } from "../../../lib/api";
@@ -47,7 +48,7 @@ export default function InvitationPage() {
             <p role="status">Your password is set.</p>
             <div><Link className={workspace.primary} href="/auth?mode=login">Sign in</Link></div>
           </>
-        ) : token === null ? <p role="status">Checking invitation…</p> : token ? (
+        ) : token === null ? <LoadingSkeleton kind="signin" label="Checking invitation" /> : token ? (
           <form className={workspace.stack} onSubmit={submit} aria-busy={saving}>
             <Field label="New password" hint="Use at least 12 characters." type="password" autoComplete="new-password"
               value={password} onChange={(event) => setPassword(event.target.value)} minLength={12} required disabled={saving} />

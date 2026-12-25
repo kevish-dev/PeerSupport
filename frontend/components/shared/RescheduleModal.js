@@ -1,10 +1,10 @@
 "use client";
 
+import LoadingSkeleton from "./LoadingSkeleton";
 import { useState, useEffect, useMemo } from "react";
 import {
   Calendar as CalendarIcon,
   Clock,
-  Loader2,
   AlertCircle,
   CheckCircle,
 } from "lucide-react";
@@ -175,14 +175,7 @@ export default function RescheduleModal({ session, onClose, onSuccess }) {
               </p>
 
               {loadingSlots ? (
-                <div className="flex items-center justify-center py-8">
-                  <Loader2
-                    className="h-6 w-6 animate-spin text-[var(--accent)]"
-                  />
-                  <span className="ml-2 text-sm font-semibold text-[var(--muted)]">
-                    Loading slots...
-                  </span>
-                </div>
+                <LoadingSkeleton kind="slots" label="Loading time slots" />
               ) : slots.length === 0 ? !error && (
                 <div className="border border-dashed border-[var(--rule)] bg-[var(--tint)] p-6 text-center">
                   <CalendarIcon className="mx-auto h-8 w-8 text-gray-300 mb-2" />

@@ -3,10 +3,9 @@
 import { useRef } from "react";
 import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
 import styles from "./CollegeStrip.module.css";
 
-gsap.registerPlugin(useGSAP, ScrollTrigger);
+gsap.registerPlugin(useGSAP);
 
 const colleges = [
   "IIM Ahmedabad",
@@ -38,7 +37,8 @@ export default function CollegeStrip() {
 
     media.add("(prefers-reduced-motion: no-preference)", () => {
       const scroller = viewport.current;
-      const hover = window.matchMedia("(any-hover: hover)");
+      let inView = false;
+      let lastScrollY = window.scrollY;
       let cycleWidth = list.current.offsetWidth;
       let position = scroller.scrollLeft;
       let lastScrollLeft = position;
@@ -51,7 +51,10 @@ export default function CollegeStrip() {
       resize.observe(list.current);
 
       function tick(_time, elapsedMs) {
-        if (touching.current || scroller.matches(":focus-visible") || (hover.matches && scroller.matches(":hover"))) {
+        const scrollY = window.scrollY;
+        const distance = Math.abs(scrollY - lastScrollY);
+        lastScrollY = scrollY;
+        if (touching.current || scroller.matches(":focus-visible")) {
           scrollBoost = 0;
           momentum = 0;
           return;
@@ -65,6 +68,9 @@ export default function CollegeStrip() {
           return;
         }
 
+        if (distance && elapsedMs > 0) {
+          scrollBoost = Math.min(220, (distance / elapsedMs) * 120);
+        }
         const seconds = Math.min(elapsedMs / 1000, 0.05);
         momentum += (scrollBoost - momentum) * (1 - Math.exp(-seconds * 12));
         scrollBoost *= Math.exp(-seconds * 4);
@@ -73,31 +79,31 @@ export default function CollegeStrip() {
         lastScrollLeft = scroller.scrollLeft;
       }
 
-      const trigger = ScrollTrigger.create({
-        trigger: scroller,
-        start: "top bottom",
-        end: "bottom top",
-        onToggle({ isActive }) {
-          if (isActive) {
-            gsap.ticker.add(tick);
-          } else {
-            gsap.ticker.remove(tick);
-            scrollBoost = 0;
-            momentum = 0;
-          }
-        },
-        onUpdate(self) {
-          if (self.isActive) {
-            scrollBoost = Math.min(220, Math.abs(self.getVelocity()) * 0.12);
-          }
-        },
+      function syncPlayback() {
+        if (inView && !document.hidden) {
+          lastScrollY = window.scrollY;
+          gsap.ticker.add(tick);
+        } else {
+          gsap.ticker.remove(tick);
+          touching.current = false;
+          scrollBoost = 0;
+          momentum = 0;
+        }
+      }
+
+      // The journey above can change height after mount without a window resize.
+      const visibility = new IntersectionObserver((entries) => {
+        inView = entries[entries.length - 1].isIntersecting;
+        syncPlayback();
       });
-      if (trigger.isActive) gsap.ticker.add(tick);
+      visibility.observe(scroller);
+      document.addEventListener("visibilitychange", syncPlayback);
 
       return () => {
+        document.removeEventListener("visibilitychange", syncPlayback);
+        visibility.disconnect();
         gsap.ticker.remove(tick);
         resize.disconnect();
-        trigger.kill();
       };
     });
 

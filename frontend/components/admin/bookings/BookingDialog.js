@@ -1,5 +1,6 @@
 "use client";
 
+import LoadingSkeleton from "../../shared/LoadingSkeleton";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { RefreshCw, X } from "lucide-react";
@@ -127,7 +128,7 @@ export default function BookingDialog({ booking, open, onChanged, onRestoreFocus
                 <button type="button" className={secondary} onClick={() => refresh()}>Retry</button>
               </div>
             )}
-            {!detail && checking && <p role="status" className={`text-sm ${muted}`}>Loading booking details…</p>}
+            {!detail && checking && <LoadingSkeleton kind="details" label="Loading booking details" />}
             <div role="tabpanel" id={`${id}-info`} aria-labelledby={`${id}-info-tab`} hidden={tab !== "info"} className={tab === "info" ? styles.tabContent : ""}>
               {detail && <BookingInfo booking={detail} />}
             </div>

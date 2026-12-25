@@ -1,5 +1,6 @@
 "use client";
 
+import LoadingSkeleton from "../../../components/shared/LoadingSkeleton";
 import { useState, useEffect, useCallback } from "react";
 import { Plus, Edit2, Clock, Timer } from "lucide-react";
 import { mentorServiceApi } from "../../../lib/api";
@@ -32,6 +33,8 @@ const EMPTY_FORM = {
 
 export default function ServicesSection() {
   const [services, setServices] = useState([]);
+  const [ranges, setRanges] = useState([{ min: 50, max: 2000 }]);
+  const priceHelp = ranges.map(({ min, max }) => `₹${min}–₹${max}`).join(" or ");
   const [loading, setLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
   const [showModal, setShowModal] = useState(false);
@@ -44,6 +47,7 @@ export default function ServicesSection() {
     try {
       const res = await mentorServiceApi.getMine();
       setServices(res.data?.services || []);
+      if (res.data?.priceRanges?.length) setRanges(res.data.priceRanges);
       setLoadFailed(false);
     } catch {
       setLoadFailed(true);
@@ -85,7 +89,9 @@ export default function ServicesSection() {
     if (saving) return;
     if (!form.title.trim()) return toast.error("Title is required");
     const price = Number(form.price);
-    if (!price || price < 50 || price > 2000) return toast.error("Price must be ₹50 – ₹2000");
+    if (!ranges.some(({ min, max }) => price >= min && price <= max) || Math.round(price * 100) / 100 !== price) {
+      return toast.error(`Enter ${priceHelp} with up to two decimal places.`);
+    }
 
     setSaving(true);
     try {
@@ -133,7 +139,7 @@ export default function ServicesSection() {
     },
   });
 
-  if (loading) return <p role="status">Loading your services…</p>;
+  if (loading) return <LoadingSkeleton kind="offerings" label="Loading your services" />;
   if (loadFailed) return (
     <div className={`${styles.panel} ${styles.panelPadding} ${styles.stack}`}>
       <p role="alert">We couldn’t load your services.</p>
@@ -189,7 +195,10 @@ export default function ServicesSection() {
             <fieldset className={`${styles.dialogBody} ${styles.stack}`} disabled={saving}>
               <Field label="Service title" placeholder="E.g. Mock interview" required {...field("title")} />
               <Field label="Description (optional)" as="textarea" rows={3} {...field("description")} />
-              <Field label="Price in ₹" type="number" min={50} max={2000} step="any" required {...field("price")} />
+              <Field label="Price in ₹" type="number" min={ranges[0].min} max={ranges[ranges.length - 1].max} step="0.01" required {...field("price")} />
+              <p className={styles.muted}>
+                {priceHelp}. {ranges.length > 1 && "Low-price services are publicly bookable and may incur real charges."}
+              </p>
               <div className={styles.profileFields}>
                 <Field label="Session duration" as="select" {...field("durationMinutes", Number)}>
                   {DURATION_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}

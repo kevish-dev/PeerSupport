@@ -1,5 +1,6 @@
 "use client";
 
+import LoadingSkeleton from "../../../components/shared/LoadingSkeleton";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { mentorProfileApi } from "../../../lib/api";
@@ -79,7 +80,7 @@ export default function WorkExperiencePage() {
       <WorkspacePageHeader title="Work Experience" description="Add the role most relevant to the mentoring you offer." />
       <div className="max-w-2xl">
         {error && <p className={styles.notice} role="alert">{error}</p>}
-        {loading ? <p role="status">Loading your work experience…</p> : form && (
+        {loading ? <LoadingSkeleton kind="form" label="Loading your work experience" /> : form && (
           <form className={`${styles.panel} ${styles.panelPadding} ${styles.stack}`} onSubmit={save} aria-busy={saving}>
             <fieldset className={styles.stack} disabled={saving}>
               <legend className={`${styles.sectionTitle} mb-3`}>Do you have work experience?</legend>

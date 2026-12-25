@@ -13,6 +13,7 @@ import {
 import { generateFeedbackBuffer } from '../utils/feedbackGenerator.js';
 import emailService from './EmailService.js';
 import walletService from './WalletService.js';
+import { releaseCashfreeEarnings, scheduleCashfreeEarnings } from './cashfree/earnings.js';
 import { financialTransaction } from './cashfree/ledger.js';
 
 const createServiceError = (statusCode, message) => {
@@ -99,11 +100,18 @@ class FeedbackService {
           bookingId: booking.id,
         }, tx);
       }
-      return mapFeedback(feedback, booking);
+      const payment = await tx.payment.findUnique({
+        where: { bookingId: booking.id }, select: { id: true, provider: true },
+      });
+      if (payment?.provider === 'CASHFREE') {
+        await scheduleCashfreeEarnings(booking.id, tx);
+        await releaseCashfreeEarnings(payment.id, tx);
+      }
+      return { feedback: mapFeedback(feedback, booking), legacy: payment?.provider === 'RAZORPAY' };
     });
 
-    await walletService.releaseEarningsForCompletedBooking(result.bookingId);
-    return result;
+    if (result.legacy) await walletService.releaseEarningsForCompletedBooking(result.feedback.bookingId);
+    return result.feedback;
   }
 
   /**

@@ -1,5 +1,6 @@
 "use client";
 
+import LoadingSkeleton from "../../../components/shared/LoadingSkeleton";
 import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import {
@@ -153,7 +154,7 @@ function MentorCard({ mentor }) {
           {price !== null && price !== undefined && (
             <div className="text-right shrink-0">
               <p className="text-base sm:text-xl font-extrabold text-[var(--accent)]">
-                ₹{Math.round(price).toLocaleString("en-IN")}
+                ₹{Number(price).toLocaleString("en-IN")}
               </p>
               <p className="text-[10px] font-semibold text-[var(--muted)] -mt-0.5">
                 per session
@@ -393,7 +394,7 @@ export default function ExploreMentorsPage() {
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div className={styles.actions}>
                 <p className="self-center text-sm font-bold" role="status">
-                  {isLoading ? "Finding mentors…" : loadError ? "Mentors unavailable" : `${total} ${total === 1 ? "mentor" : "mentors"} found`}
+                  {isLoading ? null : loadError ? "Mentors unavailable" : `${total} ${total === 1 ? "mentor" : "mentors"} found`}
                 </p>
                 <button type="button" className={`${styles.secondary} ${styles.filterTrigger}`} onClick={() => setFiltersOpen(true)}>
                   <Filter size={16} aria-hidden="true" /> Filters
@@ -404,7 +405,7 @@ export default function ExploreMentorsPage() {
               </Field>
             </div>
           </div>
-          {isLoading ? <p aria-hidden="true" className={styles.muted}>Loading results…</p> : loadError ? (
+          {isLoading ? <LoadingSkeleton kind="mentors" gridClass={styles.directoryCards} label="Finding mentors" /> : loadError ? (
             <div className={`${styles.panel} ${styles.panelPadding} ${styles.stack}`}>
               <p role="alert">We couldn’t load mentors.</p>
               <div><button type="button" className={styles.secondary} onClick={() => void fetchMentors()}>Try again</button></div>

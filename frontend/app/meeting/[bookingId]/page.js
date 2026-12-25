@@ -1,5 +1,6 @@
 "use client";
 
+import LoadingSkeleton from "../../../components/shared/LoadingSkeleton";
 import { reportJourneyAction } from "../../../components/observability/journeyTelemetry";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
@@ -405,7 +406,7 @@ export default function MeetingPage() {
   }
 
   if (preJoinLoading) {
-    return <MeetingFrame title="Preparing the meeting"><p role="status">Checking access to this session…</p></MeetingFrame>;
+    return <MeetingFrame title="Preparing the meeting"><LoadingSkeleton kind="call" label="Checking access to this session" /></MeetingFrame>;
   }
 
   if (preJoinError) {

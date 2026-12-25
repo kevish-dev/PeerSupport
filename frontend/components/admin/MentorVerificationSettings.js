@@ -1,5 +1,6 @@
 "use client";
 
+import LoadingSkeleton from "../shared/LoadingSkeleton";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { adminApi } from "../../lib/api";
@@ -55,10 +56,14 @@ export default function MentorVerificationSettings() {
           />
         </span>
       </label>
-      <p role="status" className="text-sm text-gray-600">
-        {saving ? "Saving…" : enabled === true ? "Automatic approval is on." :
-          enabled === false ? "Manual approval is on." : error ? "Approval settings are unavailable." : "Loading approval settings…"}
-      </p>
+      {enabled === null && !error ? (
+        <LoadingSkeleton kind="line" label="Loading approval settings" />
+      ) : (
+        <p role="status" className="text-sm text-gray-600">
+          {saving ? "Saving…" : enabled === true ? "Automatic approval is on." :
+            enabled === false ? "Manual approval is on." : "Approval settings are unavailable."}
+        </p>
+      )}
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
     </Card>
   );

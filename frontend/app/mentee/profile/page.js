@@ -1,5 +1,6 @@
 "use client";
 
+import LoadingSkeleton from "../../../components/shared/LoadingSkeleton";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Download, Edit2, UserRound } from "lucide-react";
@@ -169,7 +170,7 @@ export default function MenteeProfileSettingsPage() {
     return (
       <div className={styles.page}>
         <WorkspacePageHeader title="Profile Settings" />
-        {loadStatus === "loading" ? <p role="status">Loading your profile…</p> : (
+        {loadStatus === "loading" ? <LoadingSkeleton kind="profile" label="Loading your profile" /> : (
           <Section title={loadStatus === "missing" ? "Finish setting up your profile" : "Profile unavailable"}>
             {loadStatus === "missing" ? (
               <div><Link className={styles.primary} href="/onboarding">Continue onboarding</Link></div>

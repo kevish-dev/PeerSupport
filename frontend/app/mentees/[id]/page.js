@@ -1,5 +1,6 @@
 "use client";
 
+import LoadingSkeleton from "../../../components/shared/LoadingSkeleton";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, UserRound } from "lucide-react";
@@ -65,7 +66,7 @@ export default function MenteeProfilePage({ params }) {
   return (
     <div className={`${brand.theme} ${workspace.palette} ${styles.shell}`}>
       <main className={`${workspace.page} ${styles.narrow} ${workspace.stack}`}>
-        {loading ? <p role="status">Loading mentee profile…</p> : !profile ? (
+        {loading ? <LoadingSkeleton kind="person" label="Loading mentee profile" /> : !profile ? (
           <div className={`${workspace.panel} ${workspace.panelPadding} ${workspace.stack}`}>
             <h1 className={workspace.title}>Mentee profile unavailable</h1>
             {request?.status === 401 ? (

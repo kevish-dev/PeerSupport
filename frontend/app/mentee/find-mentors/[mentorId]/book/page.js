@@ -1,5 +1,6 @@
 "use client";
 
+import LoadingSkeleton from "../../../../../components/shared/LoadingSkeleton";
 import { useEffect, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
@@ -45,7 +46,7 @@ export default function BookSessionPage() {
   return (
     <div className={styles.page}>
       <WorkspacePageHeader title="Book a Session" />
-      {loading ? <p role="status">Loading booking details…</p> : mentor && service && slot ? (
+      {loading ? <LoadingSkeleton kind="form" label="Loading booking details" /> : mentor && service && slot ? (
         <div className="max-w-3xl">
           <BookingWizard key={`${mentorId}:${serviceId}:${slot.startTime}`} mentor={mentor} service={service}
             date={slotStart} slot={slot} onBack={() => router.push(profileHref)} createBooking={bookingApi.initiate} />

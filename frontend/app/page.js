@@ -1,3 +1,4 @@
+import LoadingSkeleton from "../components/shared/LoadingSkeleton";
 import { Suspense } from "react";
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
@@ -77,7 +78,7 @@ export default function HomePage() {
 
         <CollegeStrip />
 
-        <Suspense fallback={null}>
+        <Suspense fallback={<LoadingSkeleton kind="reviews" count={3} className="px-[var(--gutter)] py-[var(--section-space)]" label="Loading testimonials" />}>
           <TestimonialStories />
         </Suspense>
       </main>

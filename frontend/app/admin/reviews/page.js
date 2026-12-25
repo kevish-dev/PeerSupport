@@ -1,5 +1,6 @@
 "use client";
 
+import LoadingSkeleton from "../../../components/shared/LoadingSkeleton";
 import { useEffect, useState, useCallback } from "react";
 import { toast } from "sonner";
 import { adminApi } from "../../../lib/api";
@@ -89,9 +90,7 @@ export default function AdminReviewsPage() {
       {/* List */}
       <section className="space-y-4">
         {loading ? (
-          <div className="flex h-48 items-center justify-center">
-            <div className="h-6 w-6 animate-spin rounded-full border-[3px] border-zinc-300 dark:border-zinc-800 border-t-indigo-600 dark:border-t-white" />
-          </div>
+          <LoadingSkeleton kind="reviews" gridClass="space-y-4" count={3} label="Loading reviews" />
         ) : items.length === 0 ? (
           <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#0a0a0a] p-12 text-center shadow-xs">
             <p className="text-sm text-zinc-500 dark:text-zinc-400">No data found</p>

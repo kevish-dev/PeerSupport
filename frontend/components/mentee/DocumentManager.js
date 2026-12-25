@@ -1,5 +1,6 @@
 "use client";
 
+import LoadingSkeleton from "../shared/LoadingSkeleton";
 import { useCallback, useEffect, useState } from "react";
 import { Plus, Trash2, ExternalLink } from "lucide-react";
 import { toast } from "sonner";
@@ -74,7 +75,7 @@ export default function DocumentManager() {
           </button>
         ))}
       </div>
-      {loading ? <p role="status">Loading your documents…</p> : loadFailed ? (
+      {loading ? <LoadingSkeleton kind="rows" label="Loading your documents" /> : loadFailed ? (
         <div className={styles.stack}>
           <p role="alert">We couldn’t load your documents.</p>
           <div><button type="button" className={styles.secondary} onClick={load}>Try again</button></div>

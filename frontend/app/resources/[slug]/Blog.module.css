@@ -115,7 +115,7 @@
 .strip a:focus-visible { outline-offset: -3px; }
 .actions {
   position: fixed;
-  inset-inline-start: var(--gutter);
+  left: max(1rem, env(safe-area-inset-left));
   bottom: max(.5rem, env(safe-area-inset-bottom));
   z-index: 30;
   display: inline-flex;
@@ -125,6 +125,7 @@
   color: var(--ink);
   pointer-events: none;
 }
+.actions[data-visible="false"] { visibility: hidden; }
 .actions button {
   pointer-events: auto;
   display: inline-flex;
@@ -139,25 +140,11 @@
   font-weight: 600;
 }
 .actions button:hover, .actions button[aria-pressed=true] { color: var(--accent); }
-.actions[data-over-cover="true"] button {
-  color: white;
-  filter: drop-shadow(0 1px 2px #210f25b3);
-}
-.actions[data-over-cover="true"] button:hover { text-decoration: underline; }
-:global(main):has(.blog) + footer { padding-bottom: calc(4rem + env(safe-area-inset-bottom)); }
 
 @media screen and (min-width: 60rem) {
-  .story, .actions {
-    --story-width: 60%;
-    --story-edge: min(var(--gutter), 3rem);
-  }
   .story {
-    width: var(--story-width);
-    margin-inline: auto var(--story-edge);
-  }
-  .actions {
-    inset-inline-start: auto;
-    inset-inline-end: calc(var(--story-width) + var(--story-edge) + 2rem);
+    width: 60%;
+    margin-inline: auto min(var(--gutter), 3rem);
   }
 }
 
@@ -167,17 +154,17 @@
   .hero p { font-size: .76rem; letter-spacing: 0; }
 }
 
-/* Keep the actions clear of the mobile consent prompt and navigation. */
+/* Leave the bottom of the screen free while the mobile consent prompt is open. */
 @media (max-width: 40rem) {
-  .actions { gap: 1rem; }
   :global(body:has(aside[aria-label="Cookie preferences"])) .actions {
-    position: sticky;
-    display: flex;
-    inset-inline-start: auto;
+    top: max(.5rem, env(safe-area-inset-top));
     bottom: auto;
-    top: 0;
-    margin: var(--nav-height) var(--gutter) -2.75rem;
+    gap: 1rem;
   }
+}
+
+@media print {
+  .actions { display: none; }
 }
 
 .story :is(:global(.factor-grid), :global(.policy-cards)) {

@@ -1,5 +1,6 @@
 "use client";
 
+import LoadingSkeleton from "../../shared/LoadingSkeleton";
 import { useState, useEffect } from "react";
 import { v2Api } from "../../../lib/api";
 import { toast } from "sonner";
@@ -130,13 +131,7 @@ export default function ServiceConfigPanel() {
     }
   };
 
-  if (loading) {
-    return (
-      <div className="flex h-64 items-center justify-center">
-        <Loader2 className="animate-spin text-[#5061E4]" size={32} />
-      </div>
-    );
-  }
+  if (loading) return <LoadingSkeleton kind="services" label="Loading services" />;
 
   return (
     <div>
@@ -198,7 +193,7 @@ export default function ServiceConfigPanel() {
                     </label>
                     <input
                       type="number"
-                      min="1"
+                      min="1" max="2000" step="0.01"
                       value={cfg.price}
                       onChange={(e) => updateConfig(service.id, "price", e.target.value)}
                       placeholder="e.g. 500"

@@ -1,5 +1,6 @@
 "use client";
 
+import LoadingSkeleton from "../../../components/shared/LoadingSkeleton";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, Edit2, Star, User } from "lucide-react";
@@ -178,7 +179,7 @@ export default function MentorProfilePage() {
     return (
       <div className={styles.page}>
         <WorkspacePageHeader title="Profile Settings" />
-        {loading ? <p role="status">Loading your profile…</p> : (
+        {loading ? <LoadingSkeleton kind="profile" label="Loading your profile" /> : (
           <ProfileSection title="Profile unavailable">
             <p>We couldn’t load your profile.</p>
             <div><button type="button" className={styles.secondary} onClick={() => void loadProfile()}>Try again</button></div>

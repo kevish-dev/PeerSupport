@@ -1,5 +1,6 @@
 "use client";
 
+import LoadingSkeleton from "../../../components/shared/LoadingSkeleton";
 import { reportJourneyAction } from "../../../components/observability/journeyTelemetry";
 import { useMaintenanceStore } from "../../../store/useMaintenanceStore";
 
@@ -93,7 +94,7 @@ export default function MentorPaymentsPage() {
   // Payout request form
   const [payoutAmount, setPayoutAmount] = useState("");
   const payoutRequest = useRef(null);
-  const payoutDisabled = maintenance || !wallet?.payoutAccountLinked || !wallet?.payoutsEnabled;
+  const payoutDisabled = maintenance || (wallet?.withdrawableBalance || 0) < 1 || !wallet?.payoutAccountLinked || !wallet?.payoutsEnabled;
   const [requestingPayout, setRequestingPayout] = useState(false);
   const [payoutError, setPayoutError] = useState("");
   const [payoutSuccess, setPayoutSuccess] = useState("");
@@ -130,13 +131,25 @@ export default function MentorPaymentsPage() {
   }, [fetchAllData]);
 
   const refreshPayments = useCallback(() => fetchAllData(true), [fetchAllData]);
-  useRefundStatusRefresh(!loading && earningsData?.transactions?.some((txn) => isRefundActive(txn.latestRefund)), refreshPayments);
+  useEffect(() => {
+    window.addEventListener("focus", refreshPayments);
+    return () => window.removeEventListener("focus", refreshPayments);
+  }, [refreshPayments]);
+  useRefundStatusRefresh(!loading && Boolean(
+    wallet?.reservedBalance || earningsData?.transactions?.some((txn) => isRefundActive(txn.latestRefund))
+  ), refreshPayments);
+  useEffect(() => {
+    if (!wallet?.nextReleaseAt) return;
+    const wait = Date.parse(wallet.nextReleaseAt) - Date.now() + 60_000;
+    const timer = setTimeout(refreshPayments, Math.min(2_000_000_000, Math.max(1000, wait)));
+    return () => clearTimeout(timer);
+  }, [wallet, refreshPayments]);
 
   const handleRequestPayout = async () => {
     const amount = parseFloat(payoutAmount);
-    if (!amount || amount <= 1) {
+    if (!amount || amount < 1) {
       reportJourneyAction("payout_request", "blocked");
-      setPayoutError("Enter a valid amount");
+      setPayoutError("Enter at least ₹1");
       return;
     }
     if (amount > (wallet?.withdrawableBalance || 0)) {
@@ -172,7 +185,7 @@ export default function MentorPaymentsPage() {
     {
       label: "Available for Withdrawal",
       value: `₹${(wallet?.withdrawableBalance || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}`,
-      subtitle: "Ready for payout",
+      subtitle: wallet?.withdrawableBalance >= 1 ? "Eligible earnings" : "₹1 minimum withdrawal",
       icon: Wallet,
     },
     {
@@ -209,7 +222,7 @@ export default function MentorPaymentsPage() {
     return (
       <div className={styles.page}>
         <WorkspacePageHeader title="Payouts" />
-        {loading ? <p role="status">Loading balances and transactions…</p> : (
+        {loading ? <LoadingSkeleton kind="finance" label="Loading balances and transactions" /> : (
           <div className={`${styles.panel} ${styles.panelPadding} ${styles.stack}`}>
             <p role="alert">We couldn’t load your balances and transactions.</p>
             <div><button type="button" className={styles.secondary} onClick={() => void fetchAllData()}>Try again</button></div>
@@ -223,6 +236,15 @@ export default function MentorPaymentsPage() {
     <div className={styles.page}>
       <WorkspacePageHeader title="Payouts" description="Check your balance, request a withdrawal, or review your transactions." />
       <div className={styles.stack}>
+        {wallet?.paymentMode === "sandbox" && (
+          <p role="status" className={styles.muted}>Sandbox mode · Payments and withdrawals are simulated.</p>
+        )}
+        {wallet?.nextReleaseAt && (
+          <p role="status" className={styles.muted}>
+            Feedback received. The next hold on ₹{wallet.nextReleaseAmount.toFixed(2)} ends on{" "}
+            {format(new Date(wallet.nextReleaseAt), "dd MMM yyyy, hh:mm a")}.
+          </p>
+        )}
         {/* Balance Cards */}
         <section className={styles.metricGrid} aria-label="Earnings and balances">
           {statsCards.map((stat, idx) => {
@@ -243,7 +265,7 @@ export default function MentorPaymentsPage() {
                       {stat.subtitle}
                     </p>
                   )}
-                  {stat.feedbackAction && <Link href="/mentor/bookings" className="mt-2 inline-block text-xs font-bold text-[var(--accent)] underline">
+                  {stat.feedbackAction && <Link href="/mentor/bookings#pending-feedback" className="mt-2 inline-block text-xs font-bold text-[var(--accent)] underline">
                     View feedback to write
                   </Link>}
                 </div>
@@ -256,7 +278,7 @@ export default function MentorPaymentsPage() {
         <section className={`${styles.panel} ${styles.panelPadding}`}>
           <h2 className="text-xl font-bold text-[var(--ink)]">Request Payout</h2>
           <p className="mt-2 text-[0.8rem] text-[var(--muted)] font-medium">
-            Withdraw your available balance to your registered bank account. Earnings are after platform fee deduction.
+            Withdraw your available balance to your registered bank account. The minimum withdrawal is ₹1 after platform fees. Smaller earnings accumulate in your wallet.
           </p>
 
           <p className="mt-2 text-sm text-[var(--muted)]">
@@ -287,7 +309,7 @@ export default function MentorPaymentsPage() {
                   setPayoutSuccess("");
                 }}
                 placeholder="Enter amount"
-                min="1.01"
+                min="1"
                 step="0.01"
                 max={wallet?.withdrawableBalance || 0}
                 className="min-w-0 flex-1 px-3 py-3 text-base font-semibold bg-transparent"

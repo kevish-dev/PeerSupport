@@ -1,5 +1,5 @@
 import { cashfreeMode, cashfreeEnabled, rupees, toMinor } from '../config/cashfree.js';
-import { earningEligibleBooking, releaseCashfreeEarnings, scheduleCashfreeEarnings } from './cashfree/earnings.js';
+import { eligibleEarnings, releaseCashfreeEarnings, scheduleCashfreeEarnings } from './cashfree/earnings.js';
 import { financialTransaction } from './cashfree/ledger.js';
 /**
  * Wallet Service
@@ -21,22 +21,14 @@ class WalletService {
    * Get or create a mentor's wallet.
    */
   async getOrCreateWallet(mentorProfileId) {
-    let wallet = await prisma.mentorWallet.findUnique({
+    const existing = await prisma.mentorWallet.findUnique({ where: { mentorProfileId } });
+    if (existing) return existing;
+    // The earnings and history panels often open the same new wallet concurrently.
+    return prisma.mentorWallet.upsert({
       where: { mentorProfileId },
+      create: { mentorProfileId },
+      update: { mentorProfileId },
     });
-
-    if (!wallet) {
-      wallet = await prisma.mentorWallet.create({
-        data: {
-          mentorProfileId,
-          pendingBalance: 0,
-          availableBalance: 0,
-          withdrawnBalance: 0,
-        },
-      });
-    }
-
-    return wallet;
   }
 
   /**
@@ -52,13 +44,14 @@ class WalletService {
 
     const wallet = await this.getOrCreateWallet(profile.id);
 
-    const [eligible, awaitingFeedback] = await Promise.all([
+    // Wallet rows predate Cashfree modes. Exclude the other environment's
+    // balances from the display without rewriting the historical ledger.
+    const otherMode = cashfreeMode() === 'production' ? 'sandbox' : 'production';
+    const otherPayments = { provider: 'CASHFREE', providerMode: otherMode, booking: { mentorProfileId: profile.id } };
+    const [eligible, awaitingFeedback, nextRelease, other, otherPayouts, otherHolds] = await Promise.all([
       prisma.payment.aggregate({
         where: {
-          provider: 'CASHFREE', providerMode: cashfreeMode(), earningAvailableMinor: { gt: 0 },
-          needsRefundReview: false, disputed: false,
-          booking: { mentorProfileId: profile.id, ...earningEligibleBooking },
-          refunds: { none: { status: { in: ['REQUESTED', 'PENDING'] } } },
+          ...eligibleEarnings(profile.id), earningAvailableMinor: { gt: 0 },
         },
         _sum: { earningAvailableMinor: true },
       }),
@@ -69,21 +62,48 @@ class WalletService {
         },
         _sum: { earningPendingMinor: true, earningAvailableMinor: true },
       }),
+      prisma.payment.findFirst({
+        where: {
+          ...eligibleEarnings(profile.id), releaseAfter: { gt: new Date() }, earningPendingMinor: { gt: 0 },
+        },
+        orderBy: { releaseAfter: 'asc' },
+        select: { releaseAfter: true, earningPendingMinor: true },
+      }),
+      prisma.payment.aggregate({
+        where: otherPayments, _sum: { earningPendingMinor: true, earningAvailableMinor: true },
+      }),
+      prisma.payout.groupBy({
+        by: ['status'], where: { mentorProfileId: profile.id, cashfreeMode: otherMode },
+        _sum: { amountMinor: true },
+      }),
+      prisma.paymentRefund.aggregate({
+        where: { payment: otherPayments, status: { in: ['REQUESTED', 'PENDING'] } },
+        _sum: { heldMinor: true },
+      }),
     ]);
+    const excludePayouts = (...statuses) => otherPayouts.reduce((sum, p) =>
+      sum + (statuses.includes(p.status) ? p._sum.amountMinor ?? 0 : 0), 0);
     const previouslyReleased = awaitingFeedback._sum.earningAvailableMinor ?? 0;
+    const pending = (wallet.pendingMinor ?? toMinor(wallet.pendingBalance)) - (other._sum.earningPendingMinor ?? 0) + previouslyReleased;
+    const available = (wallet.availableMinor ?? toMinor(wallet.availableBalance)) - (other._sum.earningAvailableMinor ?? 0) - previouslyReleased;
+    const withdrawn = (wallet.paidMinor ?? toMinor(wallet.withdrawnBalance)) - excludePayouts('COMPLETED');
+    const reserved = wallet.reservedMinor - excludePayouts('REQUESTED', 'APPROVED', 'PROCESSING');
+    const refundHold = wallet.refundHoldMinor - (otherHolds._sum.heldMinor ?? 0);
     return {
       id: wallet.id,
-      pendingBalance: wallet.pendingBalance + rupees(previouslyReleased),
-      availableBalance: Math.max(0, wallet.availableBalance - rupees(previouslyReleased)),
+      paymentMode: cashfreeMode(),
+      nextReleaseAt: nextRelease?.releaseAfter ?? null,
+      nextReleaseAmount: rupees(nextRelease?.earningPendingMinor ?? 0),
+      pendingBalance: rupees(Math.max(0, pending)),
+      availableBalance: rupees(Math.max(0, available)),
       feedbackHoldBalance: rupees((awaitingFeedback._sum.earningPendingMinor ?? 0) + previouslyReleased),
-      withdrawnBalance: wallet.withdrawnBalance,
-      reservedBalance: rupees(wallet.reservedMinor),
-      refundHoldBalance: rupees(wallet.refundHoldMinor),
-      withdrawableBalance: rupees(Math.max(0, Math.min(wallet.availableMinor ?? toMinor(wallet.availableBalance), eligible._sum.earningAvailableMinor || 0))),
+      withdrawnBalance: rupees(Math.max(0, withdrawn)),
+      reservedBalance: rupees(Math.max(0, reserved)),
+      refundHoldBalance: rupees(Math.max(0, refundHold)),
+      withdrawableBalance: rupees(Math.max(0, Math.min(available, eligible._sum.earningAvailableMinor || 0))),
       payoutAccountLinked: Boolean(profile.cashfreeBeneficiaryId && profile.cashfreeBeneficiaryMode === cashfreeMode()),
       payoutsEnabled: cashfreeEnabled('payout'),
-      totalEarned: wallet.pendingBalance + wallet.availableBalance + wallet.withdrawnBalance +
-        rupees(wallet.reservedMinor + wallet.refundHoldMinor),
+      totalEarned: rupees(pending + available + withdrawn + reserved + refundHold),
     };
   }
 

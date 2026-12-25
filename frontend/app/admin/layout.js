@@ -1,5 +1,6 @@
 "use client";
 
+import RouteSkeleton from "../../components/shared/RouteSkeleton";
 import React, { useState, useEffect, useRef } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import useAuthStore from "../../store/useAuthStore";
@@ -134,7 +135,13 @@ export default function AdminLayout({ children }) {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [allowed, role, router, toggleTheme]);
 
-  if (!hasCheckedSession || !allowed) return null;
+  if (!hasCheckedSession || !allowed) {
+    return (
+      <div className={`admin-shell admin-bg-base min-h-screen ${theme === "dark" ? "theme-dark dark" : "theme-light"}`}>
+        <RouteSkeleton />
+      </div>
+    );
+  }
 
   return (
     <div

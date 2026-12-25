@@ -6,6 +6,7 @@
  */
 
 import { prisma } from '../../config/database.js';
+import { assertServicePrice } from '../../config/servicePricing.js';
 import { upsertMentorServicesSchema } from '../../validators/v2.validator.js';
 
 const createServiceError = (statusCode, message) => {
@@ -62,6 +63,7 @@ class MentorServiceConfigService {
    */
   async upsertServices(userId, payload) {
     const { services: incoming } = upsertMentorServicesSchema.parse(payload);
+    for (const service of incoming) assertServicePrice(service.price);
     const profile = await requireMentorProfile(userId);
     const profileId = profile.id;
 

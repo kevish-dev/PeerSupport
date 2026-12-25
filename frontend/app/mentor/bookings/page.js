@@ -1,5 +1,6 @@
 "use client";
 
+import LoadingSkeleton from "../../../components/shared/LoadingSkeleton";
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -10,7 +11,6 @@ import {
   Users,
   Video,
   LinkIcon,
-  Loader2,
 } from "lucide-react";
 import { format } from "date-fns";
 import { feedbackApi, mentorBookingApi, resolveUploadUrl } from "../../../lib/api";
@@ -87,59 +87,6 @@ function getStatusBadge(status, refundStatus) {
     <span className={styles.badge} data-tone={style?.tone}>
       {label}
     </span>
-  );
-}
-
-/* ── Skeleton ────────────────────────────────────────────────────── */
-
-function CalendarSkeleton() {
-  return (
-    <div className="border border-[var(--rule)] bg-[var(--surface)] overflow-hidden animate-pulse">
-      <div className="flex items-center justify-between px-3 py-4 sm:px-5 border-b border-[var(--rule)]">
-        <div className="h-10 w-10 rounded-lg bg-gray-200" />
-        <div className="flex flex-col items-center gap-2">
-          <div className="h-7 w-24 sm:w-40 bg-gray-200 rounded" />
-          <div className="h-3 w-20 sm:w-32 bg-gray-200 rounded" />
-        </div>
-        <div className="h-10 w-10 rounded-lg bg-gray-200" />
-      </div>
-      <div className="grid grid-cols-7 border-b border-[var(--rule)]">
-        {Array.from({ length: 7 }).map((_, i) => (
-          <div key={i} className="h-10 border-r border-[var(--rule)] bg-[var(--tint)]" />
-        ))}
-      </div>
-      <div className="grid grid-cols-7">
-        {Array.from({ length: 35 }).map((_, i) => (
-          <div key={i} className="h-[96px] border-b border-r border-[var(--rule)] flex flex-col p-2.5">
-            <div className="h-5 w-5 bg-gray-200 rounded-full" />
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function SidebarSkeleton() {
-  return (
-    <div className="space-y-4 animate-pulse">
-      {Array.from({ length: 3 }).map((_, i) => (
-        <div key={i} className="border border-[var(--rule)] bg-[var(--surface)] p-4 space-y-3">
-          <div className="flex items-center gap-3">
-            <div className="h-11 w-11 rounded-full bg-gray-200 shrink-0" />
-            <div className="space-y-1.5 flex-1">
-              <div className="h-4 w-24 rounded-lg bg-gray-200" />
-              <div className="h-3 w-12 rounded-lg bg-gray-200" />
-            </div>
-          </div>
-          <div className="h-3 w-full rounded-lg bg-gray-200" />
-          <div className="h-3 w-3/4 rounded-lg bg-gray-200" />
-          <div className="flex flex-wrap gap-2">
-            <div className="h-9 flex-1 rounded-lg bg-gray-200" />
-            <div className="h-9 flex-1 rounded-lg bg-gray-200" />
-          </div>
-        </div>
-      ))}
-    </div>
   );
 }
 
@@ -446,7 +393,7 @@ export default function MentorSessionsPage() {
       <div className={styles.sessionsGrid}>
         <div className={styles.sessionsCalendar}>
           {loading ? (
-            <CalendarSkeleton />
+            <LoadingSkeleton kind="calendar" label="Loading booking calendar" />
           ) : (
             <div
               className={styles.panel}
@@ -571,7 +518,7 @@ export default function MentorSessionsPage() {
           </div>
           <div className="p-4 lg:max-h-[35rem] lg:overflow-y-auto">
             {loading ? (
-              <SidebarSkeleton />
+              <LoadingSkeleton kind="sessions" label="Loading upcoming bookings" />
             ) : upcomingSessions.length > 0 ? (
               <div className="space-y-4">
                 {upcomingSessions.map((session) => (
@@ -600,9 +547,7 @@ export default function MentorSessionsPage() {
           </div>
           <div className="p-3 sm:p-5">
             {loading ? (
-              <div className="flex items-center justify-center py-8">
-                <Loader2 className="h-6 w-6 animate-spin text-[var(--accent)]" />
-              </div>
+              <LoadingSkeleton kind="sessions" count={2} label="Loading selected day" />
             ) : sessionsForSelectedDate.length > 0 ? (
               <div className="space-y-4">
                 {sessionsForSelectedDate.map((session) => (

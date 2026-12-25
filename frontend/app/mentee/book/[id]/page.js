@@ -1,5 +1,6 @@
 "use client";
 
+import LoadingSkeleton from "../../../../components/shared/LoadingSkeleton";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Star, UserRound } from "lucide-react";
@@ -31,7 +32,7 @@ export default function BookMentorPage({ params, searchParams }) {
       <WorkspacePageHeader title="Book a Session">
         <Link className={styles.secondary} href="/mentee/find-mentors"><ArrowLeft size={16} aria-hidden="true" /> Back to Explore</Link>
       </WorkspacePageHeader>
-      {loading ? <p role="status">Loading mentor details…</p> : !mentor ? (
+      {loading ? <LoadingSkeleton kind="booking" label="Loading mentor details" /> : !mentor ? (
         <p className={styles.notice} role="alert">We couldn’t load this mentor’s booking page.</p>
       ) : (
         <div className={`${styles.stack} max-w-3xl`}>

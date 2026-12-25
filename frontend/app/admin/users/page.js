@@ -1,5 +1,6 @@
 "use client";
 
+import LoadingSkeleton from "../../../components/shared/LoadingSkeleton";
 import { useEffect, useId, useRef, useState } from "react";
 import * as Avatar from "@radix-ui/react-avatar";
 import * as Dialog from "@radix-ui/react-dialog";
@@ -216,7 +217,7 @@ export default function AdminUsersPage() {
               <button type="button" onClick={reload} className={secondary}>Retry</button>
             </div>
           )}
-          {loading && !pagination && <p role="status" className={`px-5 py-10 text-sm ${muted}`}>Loading users…</p>}
+          {loading && !pagination && <LoadingSkeleton kind="table" label="Loading users" />}
           {pagination && !users.length && <p className={`px-5 py-10 text-sm ${muted}`}>{hasFilters ? "No users match these filters." : "No users yet."}</p>}
           {users.length > 0 && (
             <>
@@ -395,7 +396,7 @@ function AccountPanel({ account, ownAccount, canManage, onClose, onChanged, onRe
                       ["Successful payments", currency.format(detail.stats.paymentTotal)],
                     ] : []),
                   ]} />
-                  {!detail && !detailError && <p role="status" className={`text-xs ${muted}`}>Loading account activity…</p>}
+                  {!detail && !detailError && <LoadingSkeleton kind="details" label="Loading account activity" />}
                   {detailError && (
                     <div role="alert" className="flex flex-wrap items-center justify-between gap-2">
                       <p className={`text-sm ${muted}`}>{detailError}</p>

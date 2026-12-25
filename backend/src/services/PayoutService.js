@@ -7,7 +7,7 @@
 
 import { prisma } from '../config/database.js';
 import { processCashfreePayout, reserveCashfreePayout, rejectCashfreePayout } from './cashfree/payouts.js';
-import { requireCashfree } from '../config/cashfree.js';
+import { cashfreeMode, requireCashfree } from '../config/cashfree.js';
 
 const createServiceError = (statusCode, message) => {
   const error = new Error(message);
@@ -46,7 +46,10 @@ class PayoutService {
       throw createServiceError(400, `Cannot approve payout with status: ${payout.status}`);
     }
 
-    if (payout.cashfreeTransferId) requireCashfree('payout');
+    if (payout.cashfreeTransferId) {
+      requireCashfree('payout');
+      if (payout.cashfreeMode !== cashfreeMode()) throw createServiceError(409, 'Withdrawal belongs to a different Cashfree environment');
+    }
     const updated = await prisma.payout.updateMany({
       where: { id: payoutId, status: 'REQUESTED' },
       data: {
@@ -148,7 +151,7 @@ class PayoutService {
 
     if (!profile) throw createServiceError(404, 'Mentor profile not found');
 
-    const where = { mentorProfileId: profile.id };
+    const where = { mentorProfileId: profile.id, OR: [{ cashfreeMode: null }, { cashfreeMode: cashfreeMode() }] };
 
     const [payouts, total] = await Promise.all([
       prisma.payout.findMany({

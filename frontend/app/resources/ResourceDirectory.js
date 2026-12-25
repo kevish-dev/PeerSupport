@@ -1,5 +1,6 @@
 "use client";
 
+import LoadingSkeleton from "../../components/shared/LoadingSkeleton";
 import { useEffect, useState } from "react";
 import { Search } from "lucide-react";
 import BlogCard from "./BlogCard";
@@ -64,8 +65,10 @@ export default function ResourceDirectory({ initialPosts }) {
         <input type="search" aria-label="Search blogs" placeholder="Search blogs"
           value={search} onChange={event => setSearch(event.target.value)} />
       </div>
-      {!posts.length ? (
-        <p role="status">{!remote ? "Finding blogs…" : result?.error
+      {!posts.length && !remote ? (
+        <LoadingSkeleton kind="blogs" gridClass={styles.grid} count={3} label="Finding blogs" />
+      ) : !posts.length ? (
+        <p role="status">{result?.error
           ? "No matching local blogs. Other blogs couldn’t load." : "No blogs match your search."}</p>
       ) : (
         <ul className={styles.grid} data-motion-grid="">

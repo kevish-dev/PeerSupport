@@ -1,5 +1,6 @@
 "use client";
 
+import LoadingSkeleton from "../../../components/shared/LoadingSkeleton";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { BookOpen, Calendar, Clock, Star } from "lucide-react";
@@ -135,7 +136,7 @@ export default function MenteeDashboardPage() {
     return (
       <div className={styles.page}>
         <WorkspacePageHeader title="Home" />
-        {isLoading ? <p role="status">Loading your dashboard…</p> : <p className={styles.notice} role="alert">{error || "Dashboard unavailable."}</p>}
+        {isLoading ? <LoadingSkeleton kind="dashboard" count={3} label="Loading your dashboard" /> : <p className={styles.notice} role="alert">{error || "Dashboard unavailable."}</p>}
       </div>
     );
   }

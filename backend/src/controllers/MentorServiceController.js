@@ -1,3 +1,4 @@
+import { servicePriceRanges } from '../config/servicePricing.js';
 import mentorServiceService from '../services/MentorServiceService.js';
 import { respond } from '../utils/controllerResponse.js';
 
@@ -15,7 +16,7 @@ class MentorServiceController {
     return respond(res, {
       message: 'Mentor services fetched',
       action: () => mentorServiceService.getByUserId(req.user.id),
-      data: (services) => ({ services }),
+      data: (services) => ({ services, priceRanges: servicePriceRanges() }),
       error: { fallback: 'Failed to fetch services' },
     });
   }

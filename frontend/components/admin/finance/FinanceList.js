@@ -1,5 +1,6 @@
 "use client";
 
+import LoadingSkeleton from "../../shared/LoadingSkeleton";
 import { useCallback, useEffect, useRef, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { ChevronLeft, ChevronRight, RefreshCw, X } from "lucide-react";
@@ -212,7 +213,7 @@ export default function FinanceList({ kind, active, onSummaryChanged }) {
         </div>
         <div aria-busy={loading}>
           {error && <div role="alert" className="flex flex-wrap items-center gap-3 p-4 text-sm text-rose-700 dark:text-rose-300">{error}<button type="button" onClick={() => load()} className={secondary}>Retry</button></div>}
-          {loading && !activeResult && <p role="status" className={`p-4 text-sm ${muted}`}>Loading {kind}…</p>}
+          {loading && !activeResult && <LoadingSkeleton className="p-4" kind="table" label={`Loading ${kind}`} />}
           {!loading && pagination && !records.length && <p className={`p-5 text-sm ${muted}`}>No {kind} match these filters.</p>}
           {records.length > 0 && (
             <>

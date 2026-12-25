@@ -80,10 +80,13 @@ export default function TransitionGuide() {
   }
 
   return (
-    <div data-replay-private="">
+    <section id="mba-transition-guide" aria-label="MBA Transition Guide" className={styles.guide} data-replay-private="">
       <div hidden={Boolean(result)}>
-        <h2 ref={result ? null : viewHeading} tabIndex={-1} className={workspace.sectionTitle}>Create your guide</h2>
-        <p className={`${workspace.muted} mt-2`}>Your answers stay in this browser tab.</p>
+        <h2 ref={result ? null : viewHeading} tabIndex={-1} className={workspace.title}>MBA Transition Guide</h2>
+        <p className={`${workspace.muted} mt-3 max-w-2xl`}>
+          Get a personalised plan from shortlisting colleges to your first month at B-school.
+          Your answers stay in this browser tab.
+        </p>
         <form className={`${workspace.stack} mt-5`} onSubmit={generate}>
           <fieldset className={styles.group}>
             <legend>About you</legend>
@@ -159,6 +162,6 @@ export default function TransitionGuide() {
           <GuideResult answers={result.answers} isSample={result.isSample} />
         </>
       )}
-    </div>
+    </section>
   );
 }

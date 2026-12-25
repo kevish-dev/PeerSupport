@@ -1,5 +1,6 @@
 "use client";
 
+import LoadingSkeleton from "./LoadingSkeleton";
 import { useEffect, useState } from "react";
 import { Star, Download, Loader2 } from "lucide-react";
 import { toast } from "sonner";
@@ -49,7 +50,7 @@ export default function InteractionHistory({ counterpartId }) {
     }
   };
 
-  if (loading) return <p role="status">Loading session history…</p>;
+  if (loading) return <LoadingSkeleton kind="rows" label="Loading session history" />;
   const sessions = data?.sessions ?? [];
   if (!sessions.length) return <p className={workspace.muted}>Feedback and reviews will appear after your first session together.</p>;
 

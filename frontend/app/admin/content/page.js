@@ -1,5 +1,6 @@
 "use client";
 
+import LoadingSkeleton from "../../../components/shared/LoadingSkeleton";
 import { useCallback, useEffect, useState } from "react";
 import { FileText, Plus, Pencil, Trash2, Quote, HelpCircle } from "lucide-react";
 import { toast } from "sonner";
@@ -15,7 +16,6 @@ import {
   Input,
   Modal,
   Select,
-  Skeleton,
   Tabs,
   Textarea,
   formatDate,
@@ -98,7 +98,7 @@ function PostsPanel() {
         </Button>
       </div>
 
-      {loading && <ListSkeleton />}
+      {loading && <LoadingSkeleton kind="rows" count={4} label="Loading posts" />}
 
       {!loading && posts.length === 0 && (
         <EmptyState
@@ -309,7 +309,7 @@ function FaqsPanel() {
         </Button>
       </div>
 
-      {loading && <ListSkeleton />}
+      {loading && <LoadingSkeleton kind="rows" count={4} label="Loading answers" />}
 
       {!loading && faqs.length === 0 && (
         <EmptyState icon={HelpCircle} title="No FAQs yet" description="Answer the questions users ask most." />
@@ -497,7 +497,7 @@ function TestimonialsPanel() {
         </Button>
       </div>
 
-      {loading && <ListSkeleton />}
+      {loading && <LoadingSkeleton kind="rows" count={4} label="Loading testimonials" />}
 
       {!loading && items.length === 0 && (
         <EmptyState
@@ -697,15 +697,5 @@ function TestimonialModal({ open, item, onClose, onSaved }) {
         />
       </div>
     </Modal>
-  );
-}
-
-function ListSkeleton() {
-  return (
-    <div className="space-y-2">
-      {Array.from({ length: 4 }).map((_, i) => (
-        <Skeleton key={i} className="h-20" />
-      ))}
-    </div>
   );
 }

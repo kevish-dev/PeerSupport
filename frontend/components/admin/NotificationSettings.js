@@ -1,5 +1,6 @@
 "use client";
 
+import LoadingSkeleton from "../shared/LoadingSkeleton";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { adminApi } from "../../lib/api";
@@ -8,6 +9,7 @@ import { Badge, Button, Card, Checkbox, Field, Input, Select, formatDateTime } f
 
 export default function NotificationSettings() {
   const [rules, setRules] = useState([]);
+  const [loadingRules, setLoadingRules] = useState(true);
   const [event, setEvent] = useState("");
   const [error, setError] = useState("");
 
@@ -15,7 +17,7 @@ export default function NotificationSettings() {
     adminApi.listEmailRules().then(({ data }) => {
       setRules(data);
       setEvent(data.find((rule) => !rule.required)?.event || "");
-    }).catch((error) => setError(error.message));
+    }).catch((error) => setError(error.message)).finally(() => setLoadingRules(false));
   }, []);
 
   const selected = rules.find((rule) => rule.event === event);
@@ -25,6 +27,7 @@ export default function NotificationSettings() {
       <Card className="space-y-5 p-5 text-gray-900 sm:p-6">
         <h2 className="text-lg font-bold">Email routing</h2>
         {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+        {loadingRules && <LoadingSkeleton kind="form" label="Loading email rules" />}
         {rules.length > 0 && <Field label="Event">
           <Select value={event} onChange={(e) => setEvent(e.target.value)}>
             {rules.map((rule) => <option key={rule.event} value={rule.event}>{rule.label}</option>)}
@@ -137,13 +140,14 @@ function RuleForm({ rule, onSaved }) {
 
 function EmailDeliveries({ labels }) {
   const [status, setStatus] = useState("");
-  const [deliveries, setDeliveries] = useState([]);
+  const [deliveries, setDeliveries] = useState(null);
   const [error, setError] = useState("");
   const [refresh, setRefresh] = useState(0);
 
   useEffect(() => {
     let current = true;
     setError("");
+    setDeliveries(null);
     adminApi.listEmailDeliveries({ status }).then(({ data }) => {
       if (current) setDeliveries(data);
     }).catch((error) => { if (current) setError(error.message); });
@@ -163,6 +167,7 @@ function EmailDeliveries({ labels }) {
         </div>
       </div>
       {error ? <p role="alert" className="text-sm text-red-700">{error}</p> :
+        deliveries === null ? <LoadingSkeleton kind="rows" label="Loading email deliveries" /> :
         deliveries.length === 0 ? <p className="text-sm text-gray-600">No email deliveries match this filter.</p> : (
           <ul className="divide-y">
             {deliveries.map((delivery) => <li className="space-y-1 py-3 text-sm" key={delivery.id}>

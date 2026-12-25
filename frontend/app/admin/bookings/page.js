@@ -1,5 +1,6 @@
 "use client";
 
+import LoadingSkeleton from "../../../components/shared/LoadingSkeleton";
 import { useEffect, useRef, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { ArrowRight, CalendarDays, ChevronLeft, ChevronRight, Clock3 } from "lucide-react";
@@ -150,7 +151,7 @@ export default function AdminBookingsPage() {
         )}
 
         <section aria-label="Booking schedule" aria-busy={loading} className="space-y-6">
-          {loading && !pagination && <p role="status" className={`text-sm ${muted}`}>Loading bookings…</p>}
+          {loading && !pagination && <LoadingSkeleton kind="table" label="Loading bookings" />}
           {active?.error && (
             <div role="alert" className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4 ${border}`}>
               <p className="text-sm text-rose-700 dark:text-rose-300">{active.error}</p>

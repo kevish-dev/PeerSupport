@@ -1,5 +1,6 @@
 "use client";
 
+import LoadingSkeleton from "../shared/LoadingSkeleton";
 import { useMaintenanceStore } from "../../store/useMaintenanceStore";
 import { useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
@@ -97,7 +98,7 @@ export default function WalletDashboard() {
 
   const handleRequestPayout = async () => {
     const amount = parseFloat(payoutAmount);
-    if (!amount || amount <= 1) {
+    if (!amount || amount < 1) {
       setError("Enter a valid amount");
       return;
     }
@@ -163,69 +164,7 @@ export default function WalletDashboard() {
   const tabFilters = ["overview", "payouts"];
   const txTypeFilters = ["", "EARNING", "PENALTY", "REFUND_DEBIT", "REFUND_HOLD", "PAYOUT"];
 
-  // Loading skeleton
-  if (loading) {
-    return (
-      <div className="flex flex-col gap-8">
-        {/* Skeleton Stats */}
-        <section className="grid gap-6 sm:grid-cols-2 xl:grid-cols-4">
-          {Array.from({ length: 4 }).map((_, idx) => (
-            <article
-              key={idx}
-              className="flex flex-col justify-between rounded-[0.85rem] border-[3px] border-gray-200 bg-white p-5 animate-pulse"
-              style={{ boxShadow: "6px 6px 0 0 #E5E7EB" }}
-            >
-              <div className="mb-3 h-6 w-6 rounded bg-gray-200" />
-              <div>
-                <div className="mb-2 h-8 w-24 rounded bg-gray-200" />
-                <div className="mt-1 h-3 w-32 rounded bg-gray-200" />
-                <div className="mt-1 h-2 w-20 rounded bg-gray-200" />
-              </div>
-            </article>
-          ))}
-        </section>
-
-        {/* Skeleton Payout Request */}
-        <section
-          className="rounded-[0.85rem] border-[3px] border-gray-200 bg-white p-6 animate-pulse"
-          style={{ boxShadow: "6px 6px 0 0 #E5E7EB" }}
-        >
-          <div className="h-6 bg-gray-200 rounded w-48 mb-4" />
-          <div className="h-4 bg-gray-200 rounded w-full max-w-lg mb-6" />
-          <div className="flex gap-4">
-            <div className="h-12 flex-1 max-w-xs bg-gray-200 rounded-xl" />
-            <div className="h-12 w-40 bg-gray-200 rounded-xl" />
-          </div>
-        </section>
-
-        {/* Skeleton Transactions */}
-        <section
-          className="rounded-[0.85rem] border-[3px] border-gray-200 bg-white flex flex-col animate-pulse"
-          style={{ boxShadow: "6px 6px 0 0 #E5E7EB" }}
-        >
-          <div className="p-6 border-b-[3px] border-gray-200">
-            <div className="h-6 bg-gray-200 rounded w-48 mb-6" />
-            <div className="flex flex-col xl:flex-row gap-4 justify-between">
-              <div className="flex gap-2">
-                <div className="h-10 w-24 bg-gray-200 rounded-[0.55rem]" />
-                <div className="h-10 w-24 bg-gray-200 rounded-[0.55rem]" />
-              </div>
-              <div className="flex gap-2">
-                <div className="h-10 w-20 bg-gray-200 rounded-[0.55rem]" />
-                <div className="h-10 w-24 bg-gray-200 rounded-[0.55rem]" />
-                <div className="h-10 w-24 bg-gray-200 rounded-[0.55rem]" />
-              </div>
-            </div>
-          </div>
-          <div className="p-6 flex flex-col gap-4">
-            {Array.from({ length: 3 }).map((_, i) => (
-              <div key={i} className="h-20 w-full bg-gray-200 rounded-[0.85rem]" />
-            ))}
-          </div>
-        </section>
-      </div>
-    );
-  }
+  if (loading) return <LoadingSkeleton kind="finance" label="Loading wallet" />;
 
   return (
     <div className="flex flex-col gap-8">
@@ -297,7 +236,7 @@ export default function WalletDashboard() {
                 setSuccess("");
               }}
               placeholder="Enter amount"
-              min="1.01"
+              min="1"
               step="0.01"
               max={wallet?.withdrawableBalance || 0}
               className="flex-1 px-4 py-3 outline-none text-sm font-semibold bg-transparent"

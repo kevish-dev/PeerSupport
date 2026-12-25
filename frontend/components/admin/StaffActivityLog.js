@@ -1,5 +1,6 @@
 "use client";
 
+import LoadingSkeleton from "../shared/LoadingSkeleton";
 import { useEffect, useState } from "react";
 import { adminApi } from "../../lib/api";
 import { ROLE_LABELS, isStaff } from "../../lib/staffRoles";
@@ -106,7 +107,7 @@ export default function StaffActivityLog() {
           }}>Clear</Button>
         </div>
       </form>
-      {loading && <p role="status" className="text-sm text-gray-600">Loading activity…</p>}
+      {loading && <LoadingSkeleton kind="table" label="Loading activity" />}
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
       {!loading && !error && result && (
         result.records.length ? (

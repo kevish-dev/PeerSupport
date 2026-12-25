@@ -1,3 +1,4 @@
+import { cashfreeMode } from "../config/cashfree.js";
 import { prisma } from "../config/database.js";
 import { ACTIVE_STATUSES, CANCELLED_STATUSES } from "../utils/bookingStateMachine.js";
 import { calculateMentorEarning, calculatePlatformFee, RATES } from "../utils/financialCalculator.js";
@@ -228,7 +229,10 @@ class MentorBookingService {
       throw createServiceError(404, "Mentor profile not found");
 
     const payments = await prisma.payment.findMany({
-      where: { booking: { mentorProfileId }, paymentStatus: { in: visiblePaymentStatuses } },
+      where: {
+        booking: { mentorProfileId }, paymentStatus: { in: visiblePaymentStatuses },
+        OR: [{ provider: 'RAZORPAY' }, { providerMode: cashfreeMode() }],
+      },
       include: {
         refunds: latestPublicRefund,
         booking: {

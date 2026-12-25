@@ -90,8 +90,7 @@ export default async function BlogPage({ params }) {
   return (
     <PublicShell immersive>
       <JsonLd data={articleJsonLd} />
-      <BlogActions key={post.slug} slug={post.slug} title={post.title} />
-      <article className={styles.blog}>
+      <article>
         <header className={styles.hero}>
           <img data-motion-cover="" src={cover} alt="" fetchPriority="high" />
           <div>
@@ -103,6 +102,7 @@ export default async function BlogPage({ params }) {
           </div>
           <a href="#story" aria-label="Read blog"><ArrowDown /></a>
         </header>
+        <BlogActions key={post.slug} slug={post.slug} title={post.title} />
         <div id="story" className={styles.story}>
           {post.excerpt && <p className={styles.deck}>{post.excerpt}</p>}
           {post.caption && <p className="caption-small">{post.caption}</p>}
