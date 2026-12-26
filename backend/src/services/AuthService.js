@@ -5,7 +5,7 @@ import { prisma } from '../config/database.js';
 import emailService from './EmailService.js';
 import { recordOnboardingSignup } from '../observability/posthogOnboarding.js';
 import { shouldAutoApproveNewMentor } from './MentorApprovalSettingsService.js';
-import { getMentorApprovalStatus } from '../utils/mentorApproval.js';
+import { getRoleProfileState } from '../utils/mentorApproval.js';
 import { ADMIN_ROLES, STAFF_ROLES } from '../utils/staffRoles.js';
 import { operationError } from '../utils/operationError.js';
 import { registerSchema, loginSchema, changePasswordSchema } from '../validators/auth.validator.js';
@@ -48,10 +48,7 @@ export const mapUserWithOnboardingState = (user) => {
     isActive: user.isActive !== false,
     createdAt: user.createdAt,
     onboardingCompleted,
-    mentorApprovalStatus: getMentorApprovalStatus(user),
-    mentorIsVerified: Boolean(user.mentorProfile?.isVerified),
-    mentorProfileId: user.mentorProfile?.id || null,
-    menteeProfileId: user.menteeProfile?.id || null,
+    ...getRoleProfileState(user),
   };
 };
 

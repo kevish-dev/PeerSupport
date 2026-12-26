@@ -7,6 +7,7 @@ import useAuthStore from "../../store/useAuthStore";
 import FileUpload, { RESUME_FILE_TYPES } from "../ui/file-upload";
 import MenteeExamFields, { appendMenteeExamFields, getMenteeExamError, getMenteeExamFields } from "./MenteeExamFields";
 import MenteeWorkHistory, { appendWorkHistory, editableWorkHistory, getWorkHistoryError } from "./MenteeWorkHistory";
+import BirthDateField from "../onboarding/BirthDateField";
 import OnboardingFlow, { OnboardingField as Field, OnboardingGroup as Group } from "../onboarding/OnboardingFlow";
 import styles from "../onboarding/Onboarding.module.css";
 
@@ -88,7 +89,8 @@ export default function MenteeOnboardingWizard({ existingProfile, onComplete }) 
   function getStepError(number) {
     if (number === 1) {
       if (!form.name.trim()) return "Enter your full name.";
-      if (!form.dateOfBirth || form.dateOfBirth > today) return "Enter a date of birth that isn’t in the future.";
+      if (!form.dateOfBirth) return "Select your date of birth.";
+      if (form.dateOfBirth > today) return "Enter a date of birth that isn’t in the future.";
       if (!/^\d{10}$/.test(form.contactNumber)) return "Enter a 10-digit mobile number.";
     }
 
@@ -181,7 +183,7 @@ export default function MenteeOnboardingWizard({ existingProfile, onComplete }) 
         <div className={`${styles.fields} ${styles.columns}`}>
           <Field label="Full name" autoComplete="name" required {...field("name")} />
           <Field label="Account email" type="email" value={email} readOnly />
-          <Field label="Date of birth" type="date" autoComplete="bday" max={today} required {...field("dateOfBirth")} />
+          <BirthDateField value={form.dateOfBirth} max={today} onSelect={(date) => change("dateOfBirth", date)} />
           <Field label="Mobile number" hint="Enter the 10 digits after +91." type="tel" inputMode="numeric"
             autoComplete="tel-national" pattern="[0-9]{10}" maxLength={10} required name="contactNumber"
             value={form.contactNumber} onChange={(event) => change("contactNumber", mobileDigits(event.target.value))} />

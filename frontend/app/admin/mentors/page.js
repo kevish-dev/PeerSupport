@@ -1,7 +1,7 @@
 "use client";
 
 import LoadingSkeleton from "../../../components/shared/LoadingSkeleton";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { ExternalLink } from "lucide-react";
 import { toast } from "sonner";
 import { adminApi, resolveUploadUrl } from "../../../lib/api";
@@ -108,10 +108,12 @@ function MentorDetails({ profile, onChanged }) {
     adminApi.getMentorDetail(id, { signal: controller.signal }).then(({ data }) => {
       if (!controller.signal.aborted) { setDetails(data); setError(""); }
     }).catch((err) => {
-      if (!controller.signal.aborted) setError(err.message || "Could not load the full mentor record.");
+      if (controller.signal.aborted) return;
+      if (err.status === 404) onChanged();
+      else setError(err.message || "Could not load the full mentor record.");
     });
     return () => controller.abort();
-  }, [id, request]);
+  }, [id, request, onChanged]);
 
   async function changeStatus(next) {
     if (action) return;
@@ -134,6 +136,7 @@ function MentorDetails({ profile, onChanged }) {
       onChanged();
     } catch (err) {
       toast.error(err.message || "Could not update the mentor.");
+      if (err.status === 404) onChanged();
       if (err.status === 409) {
         setRequest((current) => current + 1);
         onChanged();
@@ -158,7 +161,9 @@ function MentorDetails({ profile, onChanged }) {
     : undefined;
   const wallet = details?.wallet;
   const balance = (minor, legacy) => currency.format(minor == null ? legacy : minor / 100);
-  const reviewActions = approvalStatus === "PENDING" ? [["APPROVED", "Approve"], ["REJECTED", "Reject"]]
+  const deactivated = mentor.user?.isActive === false || profile.isActive === false;
+  const reviewActions = deactivated ? []
+    : approvalStatus === "PENDING" ? [["APPROVED", "Approve"], ["REJECTED", "Reject"]]
     : approvalStatus === "APPROVED" ? [["SUSPENDED", "Suspend"]]
     : approvalStatus === "SUSPENDED" ? [["APPROVED", "Unsuspend"]] : [];
 
@@ -176,7 +181,7 @@ function MentorDetails({ profile, onChanged }) {
           <h3 className="text-base font-semibold tracking-tight">Application overview</h3>
           <div className="flex flex-wrap items-center gap-2">
             <Status value={approvalStatus} />
-            {mentor.user?.isActive === false || profile.isActive === false ? <span className={`text-xs ${muted}`}>Account deactivated</span> : null}
+            {deactivated ? <span className={`text-xs ${muted}`}>Account deactivated</span> : null}
           </div>
         </div>
         <Facts fields={[
@@ -288,9 +293,11 @@ function MentorDetails({ profile, onChanged }) {
         </DetailSection>
       )}
 
-      <section className="border-t border-zinc-200 pt-5 dark:border-zinc-800">
-        <MentorVerificationCall mentorProfileId={id} />
-      </section>
+      {!deactivated && (
+        <section className="border-t border-zinc-200 pt-5 dark:border-zinc-800">
+          <MentorVerificationCall mentorProfileId={id} />
+        </section>
+      )}
 
       <DetailSection title="Mentoring activity">
         <Facts fields={[
@@ -399,9 +406,14 @@ export default function AdminMentorsPage() {
     profile,
   }));
 
-  function reload() {
+  const reload = useCallback(() => {
     setRevision((current) => current + 1);
-  }
+  }, []);
+
+  useEffect(() => {
+    window.addEventListener("focus", reload);
+    return () => window.removeEventListener("focus", reload);
+  }, [reload]);
 
   return (
     <div className="mx-auto max-w-6xl space-y-4 pt-5">

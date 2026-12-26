@@ -1,7 +1,7 @@
 import jwt from "jsonwebtoken";
 import { prisma } from "../config/database.js";
 import { ApiError } from "../utils/apiError.js";
-import { getMentorApprovalStatus } from "../utils/mentorApproval.js";
+import { getRoleProfileState } from "../utils/mentorApproval.js";
 import { ADMIN_ROLES, STAFF_ROLES } from "../utils/staffRoles.js";
 import { recordExperienceError } from "../observability/userExperienceMetrics.js";
 
@@ -19,10 +19,7 @@ const mapRequestUser = (user) => {
   return {
     ...safeUser,
     onboardingCompleted,
-    mentorApprovalStatus: getMentorApprovalStatus(user),
-    mentorIsVerified: Boolean(mentorProfile?.isVerified),
-    mentorProfileId: mentorProfile?.id || null,
-    menteeProfileId: menteeProfile?.id || null,
+    ...getRoleProfileState(user),
   };
 };
 
@@ -81,10 +78,7 @@ const authenticateJWT = async (req, res, next) => {
       name: user.name,
       role: user.role,
       isActive: user.isActive,
-      mentorApprovalStatus: getMentorApprovalStatus(user),
-      mentorIsVerified: Boolean(user.mentorProfile?.isVerified),
-      mentorProfileId: user.mentorProfile?.id || null,
-      menteeProfileId: user.menteeProfile?.id || null,
+      ...getRoleProfileState(user),
     };
     next();
   } catch (error) {

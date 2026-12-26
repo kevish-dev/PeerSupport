@@ -41,7 +41,10 @@ const journalPosts = [
 ].map(post => ({
   ...post,
   id: post.slug,
-  authorName: "Peer Support Editorial Desk",
+  authorName: "Akshit Chawla",
+  authorHref: "/find-mentors",
+  authorBio: "is an MBA graduate from IIT Madras whose work spans finance, technology and business strategy. He has worked across product marketing, financial research and competitive intelligence, examining how businesses create value, compete and evolve.",
+  editorName: "Sandeep Singh",
 }));
 
 const companions = [

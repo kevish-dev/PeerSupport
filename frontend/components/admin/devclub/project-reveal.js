@@ -1,7 +1,7 @@
 "use client";
 
 // Adapted from DevClub UI Project Reveal for mentor records.
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
@@ -43,7 +43,11 @@ export function ProjectReveal({ items, renderDetails }) {
   const closeRef = useRef(null);
   const lastTrigger = useRef(null);
   const [portalContainer, setPortalContainer] = useState(null);
-  const item = selection ? items.find(({ id }) => id === selection.item.id) ?? selection.item : null;
+  const item = selection ? items.find(({ id }) => id === selection.id) : null;
+
+  useEffect(() => {
+    if (selection && !item) setSelection(null);
+  }, [selection, item]);
 
   function highlight(row) {
     const target = highlightRef.current;
@@ -79,7 +83,7 @@ export function ProjectReveal({ items, renderDetails }) {
   }, { dependencies: [selection], revertOnUpdate: true });
 
   return (
-    <Dialog.Root open={Boolean(selection)} onOpenChange={(open) => { if (!open) setSelection(null); }}>
+    <Dialog.Root open={Boolean(item)} onOpenChange={(open) => { if (!open) setSelection(null); }}>
       {items.length > 0 && <ul
         ref={listRef}
         aria-label="Mentors"
@@ -100,7 +104,7 @@ export function ProjectReveal({ items, renderDetails }) {
               onClick={(event) => {
                 lastTrigger.current = event.currentTarget;
                 setPortalContainer(event.currentTarget.closest(".admin-shell") ?? document.body);
-                setSelection({ item: mentor, bounds: event.currentTarget.getBoundingClientRect() });
+                setSelection({ id: mentor.id, bounds: event.currentTarget.getBoundingClientRect() });
                 highlight(null);
               }}
             >

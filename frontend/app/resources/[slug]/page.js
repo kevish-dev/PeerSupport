@@ -82,10 +82,18 @@ export default async function BlogPage({ params }) {
     datePublished: post.publishedAt || undefined,
     dateModified: post.updatedAt || undefined,
     author: post.authorName ? { "@type": "Person", name: post.authorName } : undefined,
+    editor: post.editorName ? { "@type": "Person", name: post.editorName } : undefined,
     publisher: { "@id": ORGANIZATION_ID },
     mainEntityOfPage: absoluteUrl(path),
     image: absoluteUrl(cover),
   };
+
+  const byline = post.authorHref ? (
+    <Link href={post.authorHref}>{post.authorName}</Link>
+  ) : post.authorName;
+  const details = [post.publishedAt && new Date(post.publishedAt).toLocaleDateString("en-IN", {
+    day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata",
+  }), post.readingMinutes && `${post.readingMinutes} min read`].filter(Boolean).join("   ·   ");
 
   return (
     <PublicShell immersive>
@@ -96,21 +104,28 @@ export default async function BlogPage({ params }) {
           <div>
             <Link href="/resources#resource-library">Blogs</Link>{post.journal && `　/　${post.journal}`}
             <h1>{post.title}</h1>
-            <p>{[post.authorName, post.publishedAt && new Date(post.publishedAt).toLocaleDateString("en-IN", {
-              day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata",
-            }), post.readingMinutes && `${post.readingMinutes} min read`].filter(Boolean).join("   ·   ")}</p>
+            <p>{byline}{byline && details && "   ·   "}{details}</p>
           </div>
           <a href="#story" aria-label="Read blog"><ArrowDown /></a>
         </header>
         <BlogActions key={post.slug} slug={post.slug} title={post.title} />
-        <div id="story" className={styles.story}>
-          {post.excerpt && <p className={styles.deck}>{post.excerpt}</p>}
-          {post.caption && <p className="caption-small">{post.caption}</p>}
-          {JournalReader ? <JournalReader /> :
-            post.artwork ? <Companion slug={post.slug} /> :
-            post.content.split(/\n{2,}/).filter(block => block.trim()).map((block, i) => (
-              <p key={i} className="whitespace-pre-wrap">{block.trim()}</p>
-            ))}
+        <div id="story" className={post.authorBio ? styles.readingLayout : undefined}>
+          {post.authorBio && (
+            <aside className={styles.credits} aria-label="Article credits">
+              <h2>About the author</h2>
+              <p>{byline} {post.authorBio}</p>
+              <p className={styles.editor}>Edited by <strong>{post.editorName}</strong></p>
+            </aside>
+          )}
+          <div className={styles.story}>
+            {post.excerpt && <p className={styles.deck}>{post.excerpt}</p>}
+            {post.caption && <p className="caption-small">{post.caption}</p>}
+            {JournalReader ? <JournalReader /> :
+              post.artwork ? <Companion slug={post.slug} /> :
+              post.content.split(/\n{2,}/).filter(block => block.trim()).map((block, i) => (
+                <p key={i} className="whitespace-pre-wrap">{block.trim()}</p>
+              ))}
+          </div>
         </div>
       </article>
       <aside className={styles.recommendations} aria-labelledby="recommended-blogs">

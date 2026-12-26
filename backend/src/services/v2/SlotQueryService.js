@@ -13,6 +13,7 @@
  */
 
 import { prisma } from '../../config/database.js';
+import { activeMentorAccount } from '../../utils/mentorApproval.js';
 import { activeRefundStatuses } from '../cashfree/refunds.js';
 import { CASHFREE_CHECKOUT_MINUTES } from '../../config/cashfree.js';
 import { slotsQuerySchema, mentorIdParamSchema } from '../../validators/v2.validator.js';
@@ -50,7 +51,7 @@ class SlotQueryService {
 
     // 1. Verify the mentor profile exists
     const mentorProfile = await prisma.mentorProfile.findUnique({
-      where: { id: validMentorId },
+      where: { id: validMentorId, user: activeMentorAccount },
       select: { id: true, approvalStatus: true, isVerified: true },
     });
 

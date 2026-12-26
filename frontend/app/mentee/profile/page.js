@@ -11,6 +11,7 @@ import DocumentManager from "../../../components/mentee/DocumentManager";
 import MenteeExamFields, { CAT_PERCENTILES, appendMenteeExamFields, getMenteeExamError, getMenteeExamFields } from "../../../components/mentee/MenteeExamFields";
 import MenteeWorkHistory, { WorkHistoryList, appendWorkHistory, editableWorkHistory, getWorkHistoryError } from "../../../components/mentee/MenteeWorkHistory";
 import FileUpload, { PHOTO_FILE_TYPES, RESUME_FILE_TYPES } from "../../../components/ui/file-upload";
+import BirthDateField from "../../../components/onboarding/BirthDateField";
 import { OnboardingField as Field } from "../../../components/onboarding/OnboardingFlow";
 import formStyles from "../../../components/onboarding/Onboarding.module.css";
 import WorkspacePageHeader from "../../../components/shared/WorkspacePageHeader";
@@ -128,6 +129,7 @@ export default function MenteeProfileSettingsPage() {
     if (!form || saving) return;
     const name = form.name.trim();
     if (!name) return setError("Enter your full name.");
+    if (!form.dateOfBirth || form.dateOfBirth > today) return setError("Select a valid date of birth that isn’t in the future.");
     const examError = getMenteeExamError(form);
     if (examError) return setError(examError);
     const workHistoryError = getWorkHistoryError(form.professionalExperience);
@@ -244,7 +246,8 @@ export default function MenteeProfileSettingsPage() {
               {form ? (
                 <div className={styles.profileFields}>
                   <Field label="Full name" required autoComplete="name" {...field("name")} />
-                  <Field label="Date of birth" type="date" autoComplete="bday" max={today} required {...field("dateOfBirth")} />
+                  <BirthDateField value={form.dateOfBirth} max={today}
+                    onSelect={(date) => change((current) => ({ ...current, dateOfBirth: date }))} />
                   <Field label="Mobile number" hint="Enter the 10 digits after +91." type="tel" inputMode="numeric"
                     autoComplete="tel-national" maxLength={10} pattern="[0-9]{10}" required {...field("contactNumber", mobileDigits)} />
                   <Field label="Account email" type="email" value={email} readOnly />

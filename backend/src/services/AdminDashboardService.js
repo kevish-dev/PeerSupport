@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client';
 import { prisma } from '../config/database.js';
+import { activeMentorAccount } from '../utils/mentorApproval.js';
 
 const DAY_MS = 86_400_000;
 const dateInIndia = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' });
@@ -87,7 +88,7 @@ class AdminDashboardService {
       prisma.mentorProfile.findMany({
         where: {
           approvalStatus: 'PENDING',
-          user: { isActive: true, deletedAt: null },
+          user: activeMentorAccount,
           OR: [{ onboardingSubmittedAt: current }, { onboardingSubmittedAt: null, createdAt: current }],
         },
         take: 5,

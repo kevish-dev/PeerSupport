@@ -36,6 +36,33 @@
 .hero p { line-height: 1.8; white-space: pre-wrap; }
 .hero a:hover { text-decoration: underline; }
 .hero > a { position: absolute; bottom: 5.5rem; padding: .5rem; }
+.credits {
+  margin-inline: var(--gutter);
+  padding-top: clamp(3rem,7vw,7rem);
+  max-width: 62ch;
+  color: var(--muted);
+  font-size: 1rem;
+  line-height: 1.65;
+}
+.credits h2 {
+  margin-bottom: .8rem;
+  color: var(--ink);
+  font: bold 1.4rem/1.25 Georgia, serif;
+}
+.credits a {
+  color: var(--accent);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: .18em;
+}
+.credits a:hover { color: var(--ink); }
+.editor {
+  margin-top: 1.25rem;
+  padding-top: .9rem;
+  border-top: 1px solid var(--rule);
+  font-size: .93rem;
+}
+.editor strong { color: var(--ink); }
 .story {
   margin-inline: var(--gutter);
   padding: clamp(3rem,7vw,7rem) 0 6rem;
@@ -141,7 +168,20 @@
 }
 .actions button:hover, .actions button[aria-pressed=true] { color: var(--accent); }
 
+@media screen and (max-width: 59.99rem) {
+  .readingLayout .story { padding-top: 2.25rem; }
+}
+
 @media screen and (min-width: 60rem) {
+  .readingLayout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 60% min(var(--gutter), 3rem);
+  }
+  .readingLayout .story { width: auto; margin: 0; }
+  .credits {
+    margin-inline: var(--gutter) clamp(2rem, 5vw, 6rem);
+    max-width: 36ch;
+  }
   .story {
     width: 60%;
     margin-inline: auto min(var(--gutter), 3rem);

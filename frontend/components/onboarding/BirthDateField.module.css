@@ -1,0 +1,99 @@
+.trigger[aria-haspopup="dialog"] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  min-height: 2.875rem;
+  text-align: start;
+  background: var(--surface);
+}
+.trigger svg { flex-shrink: 0; color: var(--accent); }
+.trigger:hover { border-color: var(--accent); }
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: rgb(30 15 36 / 44%);
+}
+
+.picker {
+  position: fixed;
+  z-index: 81;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  width: min(27rem, calc(100% - 1.5rem));
+  max-height: calc(100dvh - 1.5rem);
+  padding: 1rem;
+  border-radius: var(--panel-radius);
+  background: var(--canvas);
+  color: var(--plum);
+  font: 500 1rem/1.35 "Montserrat", "Segoe UI", sans-serif;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 12px 36px #30183224;
+}
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: .65rem;
+}
+.header h2 { font-size: 1.3rem; font-weight: 700; letter-spacing: -.03em; }
+.picker button {
+  display: grid;
+  place-items: center;
+  min-height: 2.875rem;
+  border-radius: var(--control-radius);
+}
+.header button { width: 2.875rem; }
+.parts, .options { display: grid; gap: .375rem; }
+.parts {
+  grid-template-columns: repeat(3, 1fr);
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--progress-track);
+}
+.parts button {
+  background: var(--plum-tint);
+  font-weight: 650;
+}
+.options {
+  margin-top: .75rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  height: 19.125rem;
+  align-content: start;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: var(--field-border) transparent;
+  scroll-padding: .25rem;
+  scroll-snap-type: y proximity;
+}
+.options[data-part="Day"] { grid-template-columns: repeat(auto-fit, minmax(2.75rem, 1fr)); }
+.options button {
+  background: white;
+  border: 1px solid var(--progress-track);
+  scroll-snap-align: start;
+}
+.picker button:disabled { color: #776e7c; cursor: default; }
+.picker button:focus-visible { outline: 2px solid var(--plum); outline-offset: -3px; }
+@media (hover: hover) {
+  .picker button:enabled:hover { background: var(--plum-tint); }
+}
+.picker button:is([aria-current="step"], [aria-pressed="true"]) {
+  color: white;
+  background: var(--plum);
+}
+.picker button:is([aria-current="step"], [aria-pressed="true"]):focus-visible { outline-color: white; }
+
+@media (max-width: 34rem) {
+  .picker {
+    inset: auto 0 0;
+    transform: none;
+    width: 100%;
+    padding-bottom: max(1rem, env(safe-area-inset-bottom));
+    border-radius: var(--panel-radius) var(--panel-radius) 0 0;
+  }
+  .options[data-part="Month"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

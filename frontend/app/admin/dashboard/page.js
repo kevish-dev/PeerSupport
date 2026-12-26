@@ -1,7 +1,7 @@
 "use client";
 
 import LoadingSkeleton from "../../../components/shared/LoadingSkeleton";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, CalendarCheck, Coins, IndianRupee, Users } from "lucide-react";
 import { adminApi, resolveUploadUrl } from "../../../lib/api";
@@ -90,9 +90,14 @@ export default function AdminDashboardPage() {
     return () => controller.abort();
   }, [from, to, period, requestKey, revision]);
 
-  function reload() {
+  const reload = useCallback(() => {
     setRevision((current) => current + 1);
-  }
+  }, []);
+
+  useEffect(() => {
+    window.addEventListener("focus", reload);
+    return () => window.removeEventListener("focus", reload);
+  }, [reload]);
 
   const loading = result?.key !== requestKey;
   const stats = loading ? null : result.data;
@@ -111,7 +116,7 @@ export default function AdminDashboardPage() {
         expectedApprovalStatus: "PENDING",
       }, { signal });
     } catch (error) {
-      if (error.status === 409) reload();
+      if (error.status === 404 || error.status === 409) reload();
       throw error;
     }
   }

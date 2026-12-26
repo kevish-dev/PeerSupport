@@ -89,7 +89,7 @@ class AdminUserService {
         lastLoginAt: u.lastLoginAt,
         createdAt: u.createdAt,
         invitationExpiresAt: u.invitation?.expiresAt ?? null,
-        hasProfile: u.role === 'MENTOR' ? !!u.mentorProfile : !!u.menteeProfile,
+        hasProfile: u.role === 'MENTOR' ? !!u.mentorProfile : u.role === 'MENTEE' && !!u.menteeProfile,
         mentorApprovalStatus: getMentorApprovalStatus(u),
       })),
       pagination: {
@@ -149,6 +149,8 @@ class AdminUserService {
 
     return {
       ...safeUser,
+      mentorProfile: user.role === 'MENTOR' ? user.mentorProfile : null,
+      menteeProfile: user.role === 'MENTEE' ? user.menteeProfile : null,
       stats: {
         bookingCount,
         paymentTotal: paymentTotal._sum.amount ?? 0,

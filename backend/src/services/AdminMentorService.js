@@ -8,6 +8,7 @@
  */
 
 import { prisma } from '../config/database.js';
+import { activeMentorAccount, lockMentorForReview, mentorAccount } from '../utils/mentorApproval.js';
 
 const createServiceError = (statusCode, message) => {
   const error = new Error(message);
@@ -20,7 +21,7 @@ class AdminMentorService {
    * List all mentors with filters and pagination.
    */
   async listMentors({ page = 1, limit = 20, search, approvalStatus } = {}) {
-    const where = {};
+    const where = { user: approvalStatus === 'PENDING' ? activeMentorAccount : mentorAccount };
 
     if (approvalStatus) where.approvalStatus = approvalStatus;
 
@@ -108,7 +109,7 @@ class AdminMentorService {
    */
   async getMentorDetail(profileId) {
     const mentor = await prisma.mentorProfile.findUnique({
-      where: { id: profileId },
+      where: { id: profileId, user: mentorAccount },
       include: {
         user: {
           select: {
@@ -162,22 +163,7 @@ class AdminMentorService {
    * Suspend a mentor — sets approvalStatus to SUSPENDED.
    */
   async suspendMentor(profileId, { reason } = {}) {
-    const mentor = await prisma.mentorProfile.findUnique({
-      where: { id: profileId },
-      select: { id: true, approvalStatus: true },
-    });
-
-    if (!mentor) throw createServiceError(404, 'Mentor profile not found');
-    if (mentor.approvalStatus === 'SUSPENDED') {
-      throw createServiceError(400, 'Mentor is already suspended');
-    }
-
-    const updated = await prisma.mentorProfile.update({
-      where: { id: profileId },
-      data: { approvalStatus: 'SUSPENDED', isVerified: false },
-      include: { user: { select: { name: true, email: true } } },
-    });
-
+    const updated = await this.setSuspended(profileId, true);
     return {
       id: updated.id,
       name: updated.user?.name,
@@ -191,22 +177,7 @@ class AdminMentorService {
    * Unsuspend a mentor — restores approvalStatus to APPROVED.
    */
   async unsuspendMentor(profileId) {
-    const mentor = await prisma.mentorProfile.findUnique({
-      where: { id: profileId },
-      select: { id: true, approvalStatus: true },
-    });
-
-    if (!mentor) throw createServiceError(404, 'Mentor profile not found');
-    if (mentor.approvalStatus !== 'SUSPENDED') {
-      throw createServiceError(400, 'Mentor is not suspended');
-    }
-
-    const updated = await prisma.mentorProfile.update({
-      where: { id: profileId },
-      data: { approvalStatus: 'APPROVED', isVerified: true },
-      include: { user: { select: { name: true, email: true } } },
-    });
-
+    const updated = await this.setSuspended(profileId, false);
     return {
       id: updated.id,
       name: updated.user?.name,
@@ -214,6 +185,21 @@ class AdminMentorService {
       approvalStatus: updated.approvalStatus,
       message: 'Mentor unsuspended successfully',
     };
+  }
+
+  async setSuspended(profileId, suspended) {
+    return prisma.$transaction(async (tx) => {
+      const mentor = await lockMentorForReview(tx, profileId);
+      if ((mentor.approvalStatus === 'SUSPENDED') === suspended) {
+        throw createServiceError(400, suspended ? 'Mentor is already suspended' : 'Mentor is not suspended');
+      }
+
+      return tx.mentorProfile.update({
+        where: { id: profileId },
+        data: { approvalStatus: suspended ? 'SUSPENDED' : 'APPROVED', isVerified: !suspended },
+        include: { user: { select: { name: true, email: true } } },
+      });
+    });
   }
 }
 

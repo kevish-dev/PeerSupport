@@ -1,3 +1,4 @@
+import { activeMentorAccount, lockMentorForReview } from '../utils/mentorApproval.js';
 import { recordMentorOnboarding } from '../observability/posthogOnboarding.js';
 import { notifyMentorIndex } from './SearchIndexService.js';
 import { prisma } from '../config/database.js';
@@ -112,7 +113,7 @@ class MentorProfileService {
     }
 
     const profile = await prisma.mentorProfile.findUnique({
-      where: { id: mentorProfileId },
+      where: { id: mentorProfileId, user: activeMentorAccount },
       include: profileInclude,
     });
 
@@ -321,7 +322,7 @@ class MentorProfileService {
 
   async listWaitlist() {
     const profiles = await prisma.mentorProfile.findMany({
-      where: { approvalStatus: 'PENDING' },
+      where: { approvalStatus: 'PENDING', user: activeMentorAccount },
       include: profileInclude,
       orderBy: {
         createdAt: 'asc',
@@ -337,12 +338,7 @@ class MentorProfileService {
     const approving = parsedData.approvalStatus === 'APPROVED';
     const notes = parsedData.adminReviewNotes || null;
     const { updatedProfile, statusChanged } = await prisma.$transaction(async (tx) => {
-      // Serialize reviews so concurrent requests queue one email per decision.
-      const [profile] = await tx.$queryRaw`
-        SELECT "approvalStatus"::text, "isVerified" FROM "MentorProfile"
-        WHERE id = ${profileId} FOR UPDATE
-      `;
-      if (!profile) throw createServiceError(404, 'Mentor profile not found');
+      const profile = await lockMentorForReview(tx, profileId);
       if (parsedData.expectedApprovalStatus && profile.approvalStatus !== parsedData.expectedApprovalStatus) {
         throw createServiceError(409, 'This mentor application has already been reviewed.');
       }

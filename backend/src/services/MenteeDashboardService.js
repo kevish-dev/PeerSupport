@@ -1,4 +1,5 @@
 import { prisma } from '../config/database.js';
+import { activeMentorAccount } from '../utils/mentorApproval.js';
 
 /** How many top-rated mentors get scored before picking the best matches. */
 const CANDIDATE_POOL = 60;
@@ -181,7 +182,7 @@ class MenteeDashboardService {
           })
         : null,
       prisma.mentorProfile.findMany({
-        where: { approvalStatus: 'APPROVED' },
+        where: { approvalStatus: 'APPROVED', isVerified: true, user: activeMentorAccount },
         orderBy: { averageRating: 'desc' },
         take: CANDIDATE_POOL,
         select: {

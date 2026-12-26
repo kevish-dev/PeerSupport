@@ -10,6 +10,7 @@
 
 import { recordVerificationCall } from '../observability/posthogOnboarding.js';
 import { prisma } from '../config/database.js';
+import { activeMentorAccount } from '../utils/mentorApproval.js';
 import googleCalendarService from './GoogleCalendarService.js';
 
 const createServiceError = (statusCode, message) => {
@@ -89,7 +90,7 @@ class MentorVerificationService {
   async scheduleCall({ mentorProfileId, scheduledById, startsAt, durationMinutes = 15, notes }) {
     // 1. Validate mentor exists and is in a valid state
     const mentorProfile = await prisma.mentorProfile.findUnique({
-      where: { id: mentorProfileId },
+      where: { id: mentorProfileId, user: activeMentorAccount },
       include: {
         user: { select: { email: true, name: true } },
       },
@@ -218,7 +219,7 @@ class MentorVerificationService {
   async rescheduleCall({ callId, startsAt, durationMinutes = 15, notes }) {
     // 1. Find existing call
     const existingCall = await prisma.mentorVerificationCall.findUnique({
-      where: { id: callId },
+      where: { id: callId, mentorProfile: { user: activeMentorAccount } },
       include: {
         mentorProfile: {
           include: { user: { select: { email: true, name: true } } },
@@ -369,7 +370,7 @@ class MentorVerificationService {
    */
   async completeCall(callId) {
     const call = await prisma.mentorVerificationCall.findUnique({
-      where: { id: callId },
+      where: { id: callId, mentorProfile: { user: activeMentorAccount } },
     });
 
     if (!call) {
@@ -395,7 +396,7 @@ class MentorVerificationService {
    */
   async markNoShow(callId) {
     const call = await prisma.mentorVerificationCall.findUnique({
-      where: { id: callId },
+      where: { id: callId, mentorProfile: { user: activeMentorAccount } },
     });
 
     if (!call) {
@@ -421,7 +422,7 @@ class MentorVerificationService {
    */
   async getCallById(callId) {
     const call = await prisma.mentorVerificationCall.findUnique({
-      where: { id: callId },
+      where: { id: callId, mentorProfile: { user: activeMentorAccount } },
       include: callInclude,
     });
 
@@ -438,7 +439,7 @@ class MentorVerificationService {
    */
   async getCallsForMentor(mentorProfileId) {
     const profile = await prisma.mentorProfile.findUnique({
-      where: { id: mentorProfileId },
+      where: { id: mentorProfileId, user: activeMentorAccount },
       select: { id: true },
     });
 
