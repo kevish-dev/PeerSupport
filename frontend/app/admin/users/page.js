@@ -39,7 +39,10 @@ function DateValue({ value, withTime = false, fallback = "—" }) {
 function AccessBadge({ account }) {
   let label = "Active";
   let tone = "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300";
-  if (!account.isActive) {
+  if (account.pendingDeletion) {
+    label = "Pending deletion";
+    tone = "bg-rose-50 text-rose-800 dark:bg-rose-900/30 dark:text-rose-300";
+  } else if (!account.isActive) {
     label = "Inactive";
     tone = "bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300";
   } else if (account.invitationExpiresAt) {
@@ -131,7 +134,8 @@ export default function AdminUsersPage() {
       search: query.search,
       role: query.role,
       provider: query.provider,
-      isActive: query.access ? query.access === "active" : undefined,
+      isActive: query.access === "active" ? true : query.access === "inactive" ? false : undefined,
+      pendingDeletion: query.access === "pending-deletion",
       signal: controller.signal,
     }).then(({ data }) => {
       if (controller.signal.aborted) return;
@@ -198,7 +202,10 @@ export default function AdminUsersPage() {
             />
           </div>
           <SelectField label="Role" value={query.role} options={[["", "All roles"], ...roles]} onChange={(value) => setFilter("role", value)} />
-          <SelectField label="Account access" value={query.access} options={[["", "All accounts"], ["active", "Enabled"], ["inactive", "Inactive"]]} onChange={(value) => setFilter("access", value)} />
+          <SelectField label="Account access" value={query.access} options={[
+            ["", "All accounts"], ["active", "Enabled"], ["inactive", "Inactive"],
+            ...(currentUser?.role === "SUPER_ADMIN" ? [["pending-deletion", "Pending deletion"]] : []),
+          ]} onChange={(value) => setFilter("access", value)} />
           <SelectField label="Sign-in method" value={query.provider} options={[["", "All methods"], ...Object.entries(providers)]} onChange={(value) => setFilter("provider", value)} />
         </section>
 
@@ -282,7 +289,7 @@ function AccountPanel({ account, ownAccount, canManage, onClose, onChanged, onRe
   const [pending, setPending] = useState("");
   const [error, setError] = useState("");
   const userId = account?.id;
-  const showActivity = Boolean(account && !isStaff(account.role));
+  const showActivity = Boolean(account && !account.pendingDeletion && !isStaff(account.role));
   const closeButton = useRef(null);
   const actionHeading = useRef(null);
 
@@ -410,8 +417,8 @@ function AccountPanel({ account, ownAccount, canManage, onClose, onChanged, onRe
                 <section className={`space-y-3 border-t pt-4 ${divider}`}>
                   <h2 className="text-base font-semibold">Account actions</h2>
                   <div className="flex flex-wrap gap-2">
-                    <button type="button" className={secondary} disabled={busy} onClick={() => changeMode("edit")}>Edit account</button>
-                    {account.invitationExpiresAt && account.isActive && <button type="button" className={secondary} disabled={busy} onClick={() => save("resend")}>{pending === "resend" ? "Sending…" : "Resend invitation"}</button>}
+                    {!account.pendingDeletion && <button type="button" className={secondary} disabled={busy} onClick={() => changeMode("edit")}>Edit account</button>}
+                    {!account.pendingDeletion && account.invitationExpiresAt && account.isActive && <button type="button" className={secondary} disabled={busy} onClick={() => save("resend")}>{pending === "resend" ? "Sending…" : "Resend invitation"}</button>}
                     {!ownAccount && <button type="button" className={danger} disabled={busy} onClick={() => changeMode("delete")}>Delete account</button>}
                   </div>
                 </section>
@@ -444,7 +451,7 @@ function AccountPanel({ account, ownAccount, canManage, onClose, onChanged, onRe
           {mode === "delete" && (
             <section className="space-y-3">
               <h2 ref={actionHeading} tabIndex={-1} className="text-base font-semibold">Permanently delete account</h2>
-              <p className={`text-sm ${muted}`}>This permanently removes {account.name}’s account and related records, including bookings, payment history, reviews and support tickets.</p>
+              <p className={`text-sm ${muted}`}>This permanently removes {account.name}’s account, profile and related records from PeerSupport. The email can then be used to register again. Any active bookings or unsettled payments must be resolved first.</p>
               <div className="flex flex-wrap gap-2">
                 <button type="button" className={danger} disabled={busy || !canManage} onClick={() => save("delete")}>{busy ? "Deleting…" : "Confirm deletion"}</button>
                 <button type="button" className={secondary} disabled={busy} onClick={() => changeMode("view")}>Cancel</button>

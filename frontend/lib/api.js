@@ -589,7 +589,7 @@ export const adminApi = {
   },
 
   // Users
-  listUsers({ page = 1, limit = 20, search, role, isActive, provider, signal } = {}) {
+  listUsers({ page = 1, limit = 20, search, role, isActive, provider, pendingDeletion, signal } = {}) {
     const params = new URLSearchParams();
     params.set('page', page);
     params.set('limit', limit);
@@ -597,6 +597,7 @@ export const adminApi = {
     if (role) params.set('role', role);
     if (isActive !== undefined) params.set('isActive', isActive);
     if (provider) params.set('provider', provider);
+    if (pendingDeletion) params.set('pendingDeletion', 'true');
     return apiRequest(`/admin/users?${params.toString()}`, { signal, cache: 'no-store' });
   },
   getUserDetail(userId, { signal } = {}) {

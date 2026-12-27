@@ -8,24 +8,40 @@ import { shouldAutoApproveNewMentor } from './MentorApprovalSettingsService.js';
 import { getRoleProfileState } from '../utils/mentorApproval.js';
 import { ADMIN_ROLES, STAFF_ROLES } from '../utils/staffRoles.js';
 import { operationError } from '../utils/operationError.js';
+import { purgeAccount } from './AccountDeletionService.js';
+import { notifyMentorIndex } from './SearchIndexService.js';
 import { registerSchema, loginSchema, changePasswordSchema } from '../validators/auth.validator.js';
 
 const selectRoleSchema = z.object({
   role: z.enum(['MENTEE', 'MENTOR']),
 });
 
-export function createRegisteredUser(data) {
-  return prisma.$transaction(async (tx) => {
-    const user = await tx.user.create({
-      data: { ...data, autoApproveMentorProfile: await shouldAutoApproveNewMentor(data.role, tx) },
-      include: {
-        menteeProfile: { select: { id: true } },
-        mentorProfile: { select: { id: true, approvalStatus: true, isVerified: true } },
-      },
-    });
-    await emailService.sendWelcomeEmail(user, tx);
+export async function createRegisteredUser(data, previouslyDeleted) {
+  try {
+    const { user, removed } = await prisma.$transaction(async (tx) => {
+      const removed = previouslyDeleted && await purgeAccount(tx, previouslyDeleted.id, {
+        legacyEmail: previouslyDeleted.email,
+      });
+      const user = await tx.user.create({
+        data: { ...data, autoApproveMentorProfile: await shouldAutoApproveNewMentor(data.role, tx) },
+        include: {
+          menteeProfile: { select: { id: true } },
+          mentorProfile: { select: { id: true, approvalStatus: true, isVerified: true } },
+        },
+      });
+      await emailService.sendWelcomeEmail(user, tx);
+      return { user, removed };
+    }, previouslyDeleted ? { isolationLevel: 'Serializable', timeout: 15000 } : undefined);
+    if (removed?.searchProfileId) notifyMentorIndex(removed.searchProfileId);
     return user;
-  });
+  } catch (error) {
+    if (error.code === 'P2002') throw operationError(409, 'Email already registered');
+    if (error.code === 'P2034') throw operationError(409, 'This account changed concurrently. Please try again.');
+    if (previouslyDeleted && error.statusCode === 409) {
+      throw operationError(409, 'The previous account is awaiting permanent deletion. Contact support for help.');
+    }
+    throw error;
+  }
 }
 
 export const mapUserWithOnboardingState = (user) => {
@@ -116,26 +132,28 @@ class AuthService {
 
     // Check if user exists
     const existingUser = await prisma.user.findUnique({
-      where: { email: email.toLowerCase() },
+      where: { email },
+      select: { id: true, email: true, provider: true, isActive: true, deletedAt: true },
     });
+    const previouslyDeleted = existingUser?.deletedAt && !existingUser.isActive ? existingUser : undefined;
 
-    if (existingUser) {
+    if (existingUser && !previouslyDeleted) {
       if (existingUser.provider === 'GOOGLE') {
-        throw new Error('Email already registered with Google. Please sign in with Google');
+        throw operationError(409, 'Email already registered with Google. Please sign in with Google');
       }
-      throw new Error('Email already registered');
+      throw operationError(409, 'Email already registered');
     }
 
     // Hash password
     const hashedPassword = await bcrypt.hash(password, 12);
 
     const user = await createRegisteredUser({
-      email: email.toLowerCase(),
+      email,
       password: hashedPassword,
       name: name || null,
       provider: 'LOCAL',
       role,
-    });
+    }, previouslyDeleted);
 
     const mappedUser = mapUserWithOnboardingState(user);
     const token = this.generateToken(mappedUser);

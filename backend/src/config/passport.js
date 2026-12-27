@@ -85,16 +85,15 @@ passport.use(
           },
         });
 
-        if (user) {
-          if (user.deletedAt || !user.isActive) return done(null, false, { message: 'account_inactive' });
-          return done(null, user);
-        }
+        if (user?.isActive && !user.deletedAt) return done(null, user);
+        const mayFinishDeletion = (account) => mode === 'register' && account?.deletedAt && !account.isActive;
+        if (user && !mayFinishDeletion(user)) return done(null, false, { message: 'account_inactive' });
 
         const googleEmail = profile.emails?.find(({ verified }) => verified === true)?.value?.trim().toLowerCase();
         if (!googleEmail) return done(null, false, { message: 'google_email_unverified' });
 
         const emailExists = await prisma.user.findUnique({ where: { email: googleEmail } });
-        if (emailExists) {
+        if (emailExists && !mayFinishDeletion(emailExists)) {
           const message = emailExists.deletedAt || !emailExists.isActive ? 'account_inactive' : 'email_exists';
           return done(null, false, { message });
         }
@@ -110,6 +109,7 @@ passport.use(
           return done(null, false, { message: 'maintenance' });
         }
 
+        const previousAccount = emailExists || user;
         user = await createRegisteredUser({
           email: googleEmail,
           name: profile.displayName || googleEmail.split('@')[0],
@@ -118,7 +118,7 @@ passport.use(
           profilePicture: toFullSizeGooglePhoto(profile.photos?.[0]?.value),
           isVerified: true,
           role,
-        });
+        }, previousAccount);
 
         await recordOnboardingSignup(user.id, user.role, 'google');
         return done(null, user);

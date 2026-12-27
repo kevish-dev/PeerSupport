@@ -26,7 +26,7 @@ class AdminController {
   }
 
   listUsers(req, res) {
-    const { search, role, isActive, provider } = req.query;
+    const { search, role, isActive, provider, pendingDeletion } = req.query;
     return respondJson(res, {
       action: () => adminUserService.listUsers({
         ...pagination(req.query),
@@ -34,6 +34,7 @@ class AdminController {
         role: role || undefined,
         isActive: isActive === 'true' ? true : isActive === 'false' ? false : undefined,
         provider: provider || undefined,
+        pendingDeletion: req.user.role === 'SUPER_ADMIN' && pendingDeletion === 'true',
       }),
     });
   }

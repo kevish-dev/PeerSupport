@@ -188,7 +188,7 @@ class EmailService {
         ...bookingRescheduledEmail(details),
         icalEvent: bookingCalendarEvent(details),
       }];
-    }), db);
+    }), db, { dedupeKey: session.bookingId });
   }
 
   // ─── Booking Cancelled ──────────────────────────────────────────────────

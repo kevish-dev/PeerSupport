@@ -90,9 +90,9 @@ class AuthController {
           }),
         );
     } catch (error) {
-      res
-        .status(500)
-        .json(new ApiError(500, "Registration failed", error.message));
+      const status = error.statusCode ?? (error.name === "ZodError" ? 400 : 500);
+      const message = status < 500 ? error.issues?.[0]?.message ?? error.message : "Registration failed";
+      res.status(status).json({ success: false, statusCode: status, message });
     }
   }
 
