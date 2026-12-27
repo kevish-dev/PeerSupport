@@ -65,8 +65,18 @@ export function appendMenteeExamFields(body, { catHistory, otherMbaTests }) {
   body.append("otherMbaTests", JSON.stringify(exams));
 }
 
-export default function MenteeExamFields({ form, onChange }) {
+function PercentileInput({ className, ...props }) {
+  return (
+    <div className={`${className} ${styles.percentileControl}`}>
+      <input {...props} inputMode="decimal" />
+      <span aria-hidden="true">%ile</span>
+    </div>
+  );
+}
+
+export default function MenteeExamFields({ form, onChange, showPercentileUnit = false }) {
   const { catHistory, otherMbaTests } = form;
+  const percentileControl = showPercentileUnit ? PercentileInput : "input";
 
   function changeExams(update) {
     onChange((current) => ({ ...current, otherMbaTests: update(current.otherMbaTests) }));
@@ -81,7 +91,7 @@ export default function MenteeExamFields({ form, onChange }) {
       <Group title="CAT percentiles" detail="Enter your overall or section percentiles, from 0 to 100.">
         <div className={`${styles.fields} ${styles.columns}`}>
           {CAT_PERCENTILES.map(([key, label]) => (
-            <Field key={key} label={label} {...percentileInput} value={catHistory[key]}
+            <Field key={key} label={label} as={percentileControl} {...percentileInput} value={catHistory[key]}
               onChange={(event) => {
                 const value = event.target.value;
                 onChange((current) => ({ ...current, catHistory: { ...current.catHistory, [key]: value } }));
@@ -116,7 +126,7 @@ export default function MenteeExamFields({ form, onChange }) {
               <div className={`${styles.fields} ${styles.columns}`}>
                 <Field label="Exam name" placeholder="E.g. GMAT or XAT" {...examField("testName")} />
                 <Field label="Score" type="number" min={0} step="any" {...examField("score")} />
-                <Field label="Overall percentile" {...percentileInput} {...examField("percentile")} />
+                <Field label="Overall percentile" as={percentileControl} {...percentileInput} {...examField("percentile")} />
               </div>
             </fieldset>
           );

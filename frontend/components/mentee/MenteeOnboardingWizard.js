@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { ChevronDown } from "lucide-react";
 import { toast } from "sonner";
 import { menteeProfileApi } from "../../lib/api";
 import useAuthStore from "../../store/useAuthStore";
@@ -20,9 +21,19 @@ const STEPS = [
 
 const QUALIFICATIONS = ["10th", "12th", "Graduation", "Post Graduation"];
 const emptyEducation = { type: "Graduation", institutionName: "", fromYear: "", toYear: "", score: "" };
-const mobileDigits = (value) => (value || "").replace(/^\+91\s*/, "").replace(/\D/g, "").slice(0, 10);
+const mobileDigits = (value) => (value || "").trim().replace(/^\+91\s*/, "").replace(/\D/g, "");
 const isFilled = (value) => value != null && String(value).trim() !== "";
 const dateFormat = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" });
+
+function MobileNumberInput({ className, id, ...props }) {
+  const prefixId = id + "-country-code";
+  return (
+    <div className={`${className} ${styles.phoneControl}`}>
+      <span id={prefixId}>+91</span>
+      <input {...props} id={id} aria-describedby={prefixId} />
+    </div>
+  );
+}
 
 export default function MenteeOnboardingWizard({ existingProfile, onComplete }) {
   const { user, setUser } = useAuthStore();
@@ -51,7 +62,7 @@ export default function MenteeOnboardingWizard({ existingProfile, onComplete }) 
   const [form, setForm] = useState(() => ({
     name: existingProfile?.name || user?.name || "",
     dateOfBirth: existingProfile?.dateOfBirth?.split("T")[0] || "",
-    contactNumber: mobileDigits(existingProfile?.contactNumber),
+    contactNumber: mobileDigits(existingProfile?.contactNumber).slice(0, 10),
     education: (existingProfile?.education?.length ? existingProfile.education : [emptyEducation])
       .map((qualification, rowKey) => ({ ...qualification, rowKey })),
     workExperience: existingProfile?.workExperience || "",
@@ -177,16 +188,25 @@ export default function MenteeOnboardingWizard({ existingProfile, onComplete }) 
       }}
       busy={isSubmitting}
       error={error}
-      submitLabel="Save mentee profile"
+      submitLabel="Save profile"
     >
       {step === 1 && (
         <div className={`${styles.fields} ${styles.columns}`}>
           <Field label="Full name" autoComplete="name" required {...field("name")} />
           <Field label="Account email" type="email" value={email} readOnly />
           <BirthDateField value={form.dateOfBirth} max={today} onSelect={(date) => change("dateOfBirth", date)} />
-          <Field label="Mobile number" hint="Enter the 10 digits after +91." type="tel" inputMode="numeric"
+          <Field label="Mobile number" as={MobileNumberInput} type="tel" inputMode="numeric"
             autoComplete="tel-national" pattern="[0-9]{10}" maxLength={10} required name="contactNumber"
-            value={form.contactNumber} onChange={(event) => change("contactNumber", mobileDigits(event.target.value))} />
+            value={form.contactNumber}
+            onChange={(event) => change("contactNumber", mobileDigits(event.target.value).slice(0, 10))}
+            onPaste={(event) => {
+              const pasted = event.clipboardData.getData("text");
+              const digits = mobileDigits(pasted);
+              if (digits.length === 10 && pasted !== digits) {
+                event.preventDefault();
+                change("contactNumber", digits);
+              }
+            }} />
         </div>
       )}
 
@@ -222,7 +242,7 @@ export default function MenteeOnboardingWizard({ existingProfile, onComplete }) 
       )}
 
       {step === 3 && (
-        <MenteeExamFields form={form} onChange={(update) => { setForm(update); setError(""); }} />
+        <MenteeExamFields form={form} showPercentileUnit onChange={(update) => { setForm(update); setError(""); }} />
       )}
 
       {step === 4 && (
@@ -237,7 +257,10 @@ export default function MenteeOnboardingWizard({ existingProfile, onComplete }) 
 
           <details className={`${styles.group} ${styles.details}`} open={backgroundOpen}
             onToggle={(event) => setBackgroundOpen(event.currentTarget.open)}>
-            <summary>Work experience and certifications (optional)</summary>
+            <summary>
+              <span>Work experience and certifications (optional)</span>
+              <ChevronDown className={styles.detailsChevron} size={18} aria-hidden="true" />
+            </summary>
             <div className={styles.fields}>
               <MenteeWorkHistory entries={form.professionalExperience} onChange={(update) => {
                 setForm((current) => ({ ...current, professionalExperience: update(current.professionalExperience) }));

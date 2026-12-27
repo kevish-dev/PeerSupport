@@ -318,6 +318,30 @@ textarea.control { resize: vertical; }
   background-size: 1rem;
 }
 
+.stepContent :is(.phoneControl, .percentileControl) {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding-block: 0;
+}
+
+:is(.phoneControl, .percentileControl) input {
+  align-self: stretch;
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+:is(.phoneControl, .percentileControl):focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.page :is(.phoneControl, .percentileControl) input:focus-visible { outline: none; }
+.percentileControl span { color: var(--muted); }
+
 .choices {
   min-width: 0;
   margin: 0;
@@ -416,9 +440,21 @@ textarea.control { resize: vertical; }
 }
 
 .error { margin: 0; color: #8A273E; font-size: 0.9rem; font-weight: 600; }
-.details summary { color: var(--ink); cursor: pointer; font-weight: 700; }
-.details[open] summary { margin-bottom: 0.85rem; }
-.details summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.details > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  list-style: none;
+  color: var(--ink);
+  cursor: pointer;
+  font-weight: 700;
+}
+.details > summary::-webkit-details-marker { display: none; }
+.details[open] > summary { margin-bottom: 0.85rem; }
+.details > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.detailsChevron { flex-shrink: 0; }
+.details[open] .detailsChevron { transform: rotate(180deg); }
 .review { display: grid; gap: 0.5rem; margin: 0; }
 .review > div { display: grid; grid-template-columns: minmax(4.8rem, 0.4fr) minmax(0, 1fr); gap: 0.65rem; }
 .review dt { font-weight: 700; }
