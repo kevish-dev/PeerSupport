@@ -75,6 +75,21 @@
 
 .flow { max-width: clamp(68rem, 81vw, 87rem); margin-inline: auto; }
 
+.accountBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem 0.85rem;
+  margin-bottom: 1rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.accountBar p { min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.accountBar strong { color: var(--ink); }
+.accountBar button:disabled { opacity: 0.72; cursor: wait; }
+.accountWizard { min-width: 0; margin: 0; padding: 0; border: 0; }
+
 .intro {
   margin-bottom: clamp(1.5rem, 3.4vw, 3.625rem);
   padding-inline-start: clamp(1rem, 2.35vw, 2.5rem);

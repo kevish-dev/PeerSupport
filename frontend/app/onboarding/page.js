@@ -3,6 +3,7 @@
 import LoadingSkeleton from "../../components/shared/LoadingSkeleton";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { LogOut } from "lucide-react";
 import useAuthStore from "../../store/useAuthStore";
 import MentorOnboardingWizard from "../../components/mentor/MentorOnboardingWizard";
 import MenteeOnboardingWizard from "../../components/mentee/MenteeOnboardingWizard";
@@ -49,7 +50,8 @@ function OnboardingProfile({ api, profileId, Wizard, onComplete }) {
 
 export default function OnboardingPage() {
   const router = useRouter();
-  const { user, isLoading, hasCheckedSession, fetchCurrentUser } = useAuthStore();
+  const { user, isLoading, hasCheckedSession, fetchCurrentUser, logout } = useAuthStore();
+  const [signingOut, setSigningOut] = useState(false);
   const isMentee = user?.role === "MENTEE";
   const isMentor = user?.role === "MENTOR";
   const profilePath = isMentee ? "/mentee/profile" : "/mentor/profile";
@@ -64,22 +66,43 @@ export default function OnboardingPage() {
   }, [hasCheckedSession, fetchCurrentUser]);
 
   useEffect(() => {
-    if (hasCheckedSession && !isLoading && redirect) router.replace(redirect);
-  }, [hasCheckedSession, isLoading, redirect, router]);
+    if (hasCheckedSession && !isLoading && !signingOut && redirect) router.replace(redirect);
+  }, [hasCheckedSession, isLoading, signingOut, redirect, router]);
+
+  async function signOut() {
+    setSigningOut(true);
+    try {
+      await logout();
+    } catch {
+      // The auth store shows the failure. Keep the wizard mounted so users can retry.
+      setSigningOut(false);
+    }
+  }
 
   const profileId = isMentee ? user?.menteeProfileId : user?.mentorProfileId;
   return (
     <main className={`${brand.theme} ${styles.page}`}>
-      {!hasCheckedSession || isLoading || redirect ? (
-        <LoadingSkeleton kind="onboarding" label="Loading onboarding" />
+      {!hasCheckedSession || (isLoading && !signingOut) || redirect ? (
+        <LoadingSkeleton kind="onboarding" label={signingOut ? "Signing out" : "Loading onboarding"} />
       ) : (
-        <OnboardingProfile
-          key={`${user.id}:${profileId || "new"}`}
-          api={isMentee ? menteeProfileApi : mentorProfileApi}
-          profileId={profileId}
-          Wizard={isMentee ? MenteeOnboardingWizard : MentorOnboardingWizard}
-          onComplete={() => router.replace(profilePath)}
-        />
+        <div className={styles.flow}>
+          <div className={styles.accountBar} data-replay-private="">
+            <p>Signed in as <strong>{user.email}</strong></p>
+            <button type="button" className={styles.secondary} onClick={signOut} disabled={signingOut}>
+              <LogOut size={17} aria-hidden="true" />
+              {signingOut ? "Signing out…" : "Sign out"}
+            </button>
+          </div>
+          <fieldset disabled={signingOut} className={styles.accountWizard}>
+            <OnboardingProfile
+              key={`${user.id}:${profileId || "new"}`}
+              api={isMentee ? menteeProfileApi : mentorProfileApi}
+              profileId={profileId}
+              Wizard={isMentee ? MenteeOnboardingWizard : MentorOnboardingWizard}
+              onComplete={() => router.replace(profilePath)}
+            />
+          </fieldset>
+        </div>
       )}
     </main>
   );
