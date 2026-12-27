@@ -93,6 +93,12 @@ export const authApi = {
   login(data) {
     return apiRequest("/auth/login", { method: "POST", body: data });
   },
+  forgotPassword(data) {
+    return apiRequest("/auth/forgot-password", { method: "POST", body: data });
+  },
+  resetPassword(data) {
+    return apiRequest("/auth/reset-password", { method: "POST", body: data });
+  },
   selectRole(data) {
     return apiRequest("/auth/select-role", { method: "POST", body: data });
   },

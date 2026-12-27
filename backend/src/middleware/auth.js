@@ -54,6 +54,7 @@ const authenticateJWT = async (req, res, next) => {
         role: true,
         isActive: true,
         deletedAt: true,
+        sessionVersion: true,
         autoApproveMentorProfile: true,
         mentorProfile: { select: { approvalStatus: true, isVerified: true, id: true } },
         menteeProfile: { select: { id: true } },
@@ -72,12 +73,17 @@ const authenticateJWT = async (req, res, next) => {
         );
     }
 
+    if ((decoded.sessionVersion ?? 0) !== user.sessionVersion) {
+      return res.status(401).json({ success: false, message: 'Your session expired. Sign in again.' });
+    }
+
     req.user = {
       ...decoded,
       id: user.id,
       name: user.name,
       role: user.role,
       isActive: user.isActive,
+      sessionVersion: user.sessionVersion,
       ...getRoleProfileState(user),
     };
     next();
@@ -112,7 +118,11 @@ const optionalAuth = async (req, res, next) => {
     if (token) {
       const decoded = jwt.verify(token, process.env.JWT_SECRET);
       
-      if (decoded.isActive !== false) {
+      const current = await prisma.user.findFirst({
+        where: { id: decoded.id, isActive: true, deletedAt: null, sessionVersion: decoded.sessionVersion ?? 0 },
+        select: { id: true },
+      });
+      if (current) {
         req.user = decoded;
       }
     }

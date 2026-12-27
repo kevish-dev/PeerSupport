@@ -22,10 +22,14 @@ export const sendControllerError = (res, error, options = {}) => {
     fallback,
     extras = () => ({}),
     exposeServerError = true,
+    logErrorDetails = true,
   } = options;
   const hideMessage = !exposeServerError && status >= 500;
   if (hideMessage) {
-    console.error('[Controller] Request failed', { requestId: res.getHeader('X-Request-Id'), error });
+    console.error('[Controller] Request failed', {
+      requestId: res.getHeader('X-Request-Id'),
+      ...(logErrorDetails ? { error } : { errorType: error?.name, code: error?.code }),
+    });
   }
 
   return res.status(status).json({

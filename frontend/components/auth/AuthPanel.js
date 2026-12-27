@@ -3,6 +3,7 @@
 import LoadingSkeleton from "../shared/LoadingSkeleton";
 import { isStaff, staffHome } from "../../lib/staffRoles";
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import useAuthStore from "../../store/useAuthStore";
@@ -271,6 +272,7 @@ export default function AuthPanel({ initialMode = "login", initialRole = "MENTEE
         </div>
 
         {pwdError && <p id="auth-password-error" className={styles.error} role="alert">{pwdError}</p>}
+        {isLogin && <Link className={styles.forgotLink} href="/auth/forgot-password">Forgot password?</Link>}
         <button
           type="submit"
           className={styles.submit}

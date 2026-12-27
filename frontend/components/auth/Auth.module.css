@@ -381,3 +381,12 @@
     to { transform: scaleX(1); }
   }
 }
+.forgotLink {
+  justify-self: end;
+  align-self: flex-end;
+  color: var(--ink);
+  font-size: 0.875rem;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}

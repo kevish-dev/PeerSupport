@@ -7,6 +7,13 @@ import { prisma as database } from "../config/database.js";
 import { STAFF_ROLES } from "../utils/staffRoles.js";
 import { recordStaffAudit } from "../services/StaffAuditService.js";
 import { googleAuthFailureUrl } from "../utils/googleAuthFlow.js";
+import { respond, sendControllerError } from "../utils/controllerResponse.js";
+import { forgotPasswordSchema, resetPasswordSchema } from "../validators/auth.validator.js";
+import { requestPasswordReset, resetPassword } from "../services/PasswordResetService.js";
+import { setTimeout as delay } from "node:timers/promises";
+
+let resetRequestWindow = 0;
+let resetRequestCount = 0;
 
 const auditStaffLogin = (user, method) => {
   if (!STAFF_ROLES.includes(user.role)) return;
@@ -36,12 +43,15 @@ class AuthController {
       if (!updatedUser) {
         return res.status(404).json(new ApiError(404, "User not found"));
       }
+      if (updatedUser.sessionVersion !== req.user.sessionVersion) {
+        return res.status(401).json(new ApiError(401, "Your session expired. Sign in again."));
+      }
 
       const mappedUser =
         authServiceModule.mapUserWithOnboardingState(updatedUser);
 
       // Refresh the token in case their approval status or other state changed
-      const token = authServiceModule.default.generateToken(mappedUser);
+      const token = authServiceModule.default.generateToken(mappedUser, req.user.sessionVersion);
       res.cookie("token", token, {
         httpOnly: true,
         secure: process.env.NODE_ENV === "production",
@@ -126,7 +136,7 @@ class AuthController {
     try {
       const { role } = req.body;
 
-      const result = await authService.selectRole(req.user.id, { role });
+      const result = await authService.selectRole(req.user.id, { role }, req.user.sessionVersion);
 
       res.cookie("token", result.token, {
         httpOnly: true,
@@ -183,23 +193,57 @@ class AuthController {
     }
   }
 
-  // Change Password
+  forgotPassword(req, res) {
+    res.set("Cache-Control", "no-store");
+    return respond(res, {
+      message: "If this email uses password sign-in, a reset link will arrive shortly.",
+      action: async () => {
+        const { email } = forgotPasswordSchema.parse(req.body);
+        const started = Date.now();
+        const window = Math.floor(started / 60_000);
+        if (resetRequestWindow !== window) {
+          resetRequestWindow = window;
+          resetRequestCount = 0;
+        }
+        if (++resetRequestCount <= 120) await requestPasswordReset(email);
+        await delay(Math.max(0, 350 - (Date.now() - started)));
+      },
+      error: { exposeServerError: false, logErrorDetails: false, fallback: "Could not request a reset. Please try again." },
+    });
+  }
+
+  resetPassword(req, res) {
+    res.set("Cache-Control", "no-store");
+    return respond(res, {
+      message: "Password reset. Sign in with your new password.",
+      action: () => {
+        const { token, password } = resetPasswordSchema.parse(req.body);
+        return resetPassword(token, password);
+      },
+      error: { exposeServerError: false, logErrorDetails: false, fallback: "Could not reset your password. Please try again." },
+    });
+  }
+
   async changePassword(req, res) {
     try {
       const { currentPassword, newPassword } = req.body;
 
-      const result = await authService.changePassword(req.user.id, {
+      const { sessionVersion } = await authService.changePassword(req.user.id, {
         currentPassword,
         newPassword,
-      });
+      }, req.user.sessionVersion);
 
-      res
-        .status(200)
-        .json(new ApiResponse(200, "Password changed successfully", result));
+      const { exp, iat, ...session } = req.user;
+      const token = authService.generateToken({ ...session, sessionVersion });
+      res.cookie("token", token, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "lax",
+        maxAge: 7 * 24 * 60 * 60 * 1000,
+      });
+      res.status(200).json(new ApiResponse(200, "Password changed successfully"));
     } catch (error) {
-      res
-        .status(400)
-        .json(new ApiError(400, "Password change failed", error.message));
+      return sendControllerError(res, error, { exposeServerError: false, logErrorDetails: false, fallback: "Password change failed" });
     }
   }
 
@@ -244,7 +288,7 @@ class AuthController {
       });
 
       const mappedUser = mapUserWithOnboardingState(updatedUser);
-      const token = authService.generateToken(mappedUser);
+      const token = authService.generateToken(mappedUser, req.user.sessionVersion);
 
       res.cookie("token", token, {
         httpOnly: true,

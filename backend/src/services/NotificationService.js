@@ -4,6 +4,7 @@ import { STAFF_ROLES } from '../utils/staffRoles.js';
 
 const EVENTS = {
   ACCOUNT_INVITATION: { label: 'Account invitation', required: true },
+  PASSWORD_RESET: { label: 'Password reset', required: true },
   WELCOME: { label: 'Welcome', participantsRequired: true },
   MENTOR_APPROVED: { label: 'Mentor approved', participantsRequired: true },
   MENTOR_REJECTED: { label: 'Mentor rejected', participantsRequired: true },
@@ -161,6 +162,18 @@ class NotificationService {
       const attempts = delivery.attempts + 1;
       const where = { id: delivery.id, status: 'PROCESSING', attempts };
       try {
+        if (delivery.event === 'PASSWORD_RESET') {
+          const tokenHash = delivery.dedupeKey?.split(':')[1];
+          const valid = tokenHash && await prisma.passwordReset.findFirst({
+            where: { tokenHash, expiresAt: { gt: new Date() },
+              user: { email: delivery.recipient, provider: 'LOCAL', isActive: true, deletedAt: null } },
+            select: { userId: true },
+          });
+          if (!valid) {
+            await prisma.emailDelivery.deleteMany({ where });
+            continue;
+          }
+        }
         const isFeedbackReminder = delivery.event === 'FEEDBACK_REMINDER';
         if ((isFeedbackReminder || delivery.event === 'SESSION_REMINDER') && delivery.dedupeKey) {
           const [bookingId, startTime] = delivery.dedupeKey.slice(delivery.event.length + 1).split('|');

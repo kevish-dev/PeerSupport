@@ -9,6 +9,7 @@ import { getRoleProfileState } from '../utils/mentorApproval.js';
 import { ADMIN_ROLES, STAFF_ROLES } from '../utils/staffRoles.js';
 import { operationError } from '../utils/operationError.js';
 import { purgeAccount } from './AccountDeletionService.js';
+import { replacePassword } from './PasswordResetService.js';
 import { notifyMentorIndex } from './SearchIndexService.js';
 import { registerSchema, loginSchema, changePasswordSchema } from '../validators/auth.validator.js';
 
@@ -59,6 +60,7 @@ export const mapUserWithOnboardingState = (user) => {
     name: user.name,
     profilePicture: user.profilePicture || null,
     provider: user.provider,
+    sessionVersion: user.sessionVersion,
     role: user.role,
     isVerified: user.isVerified,
     isActive: user.isActive !== false,
@@ -70,9 +72,9 @@ export const mapUserWithOnboardingState = (user) => {
 
 class AuthService {
   // Generate JWT Token
-  generateToken(mappedUser) {
+  generateToken(mappedUser, sessionVersion = mappedUser.sessionVersion) {
     return jwt.sign(
-      mappedUser,
+      { ...mappedUser, sessionVersion },
       process.env.JWT_SECRET,
       { expiresIn: process.env.JWT_EXPIRES_IN || '7d' }
     );
@@ -216,7 +218,7 @@ class AuthService {
     };
   }
 
-  async selectRole(userId, data) {
+  async selectRole(userId, data, sessionVersion) {
     const { role } = selectRoleSchema.parse(data);
 
     const currentUser = await prisma.user.findUnique({
@@ -266,7 +268,7 @@ class AuthService {
       await recordOnboardingSignup(userId, updatedUser.role, 'role_selection');
     }
     const mappedUser = mapUserWithOnboardingState(updatedUser);
-    const token = this.generateToken(mappedUser);
+    const token = this.generateToken(mappedUser, sessionVersion);
 
     return {
       user: mappedUser,
@@ -275,7 +277,7 @@ class AuthService {
   }
 
   // Change password (for local users only)
-  async changePassword(userId, data) {
+  async changePassword(userId, data, sessionVersion) {
     // Validate input using Zod
     const { currentPassword, newPassword } = changePasswordSchema.parse(data);
     
@@ -283,30 +285,25 @@ class AuthService {
       where: { id: userId },
     });
 
-    if (!user) {
-      throw new Error('User not found');
+    if (!user || !user.isActive || user.deletedAt || user.sessionVersion !== sessionVersion) {
+      throw operationError(401, 'Sign in to change your password');
     }
 
-    if (user.provider === 'GOOGLE' || !user.password) {
-      throw new Error('Cannot change password for Google accounts');
+    if (user.provider !== 'LOCAL' || !user.password) {
+      throw operationError(403, 'Password changes are available for email sign-in accounts');
     }
 
     // Verify current password
     const isMatch = await bcrypt.compare(currentPassword, user.password);
     if (!isMatch) {
-      throw new Error('Current password is incorrect');
+      throw operationError(400, 'Current password is incorrect');
     }
 
     // Hash new password
     const hashedPassword = await bcrypt.hash(newPassword, 12);
 
     // Update password
-    await prisma.user.update({
-      where: { id: userId },
-      data: { password: hashedPassword },
-    });
-
-    return { message: 'Password changed successfully' };
+    return replacePassword(user, hashedPassword);
   }
 }
 

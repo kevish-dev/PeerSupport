@@ -88,7 +88,7 @@ class MentorProfileController {
         },
       });
       const mappedUser = mapUserWithOnboardingState(updatedUser);
-      const token = authService.generateToken(mappedUser);
+      const token = authService.generateToken(mappedUser, req.user.sessionVersion);
       res.cookie("token", token, {
         httpOnly: true,
         secure: process.env.NODE_ENV === "production",
@@ -133,7 +133,7 @@ class MentorProfileController {
         },
       });
       const mappedUser = mapUserWithOnboardingState(updatedUser);
-      const token = authService.generateToken(mappedUser);
+      const token = authService.generateToken(mappedUser, req.user.sessionVersion);
       res.cookie("token", token, {
         httpOnly: true,
         secure: process.env.NODE_ENV === "production",

@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import useAuthStore from "../../../store/useAuthStore";
 import { menteeProfileApi, resolveUploadUrl } from "../../../lib/api";
 import DocumentManager from "../../../components/mentee/DocumentManager";
+import ChangePasswordPanel from "../../../components/auth/ChangePasswordPanel";
 import MenteeExamFields, { CAT_PERCENTILES, appendMenteeExamFields, getMenteeExamError, getMenteeExamFields } from "../../../components/mentee/MenteeExamFields";
 import MenteeWorkHistory, { WorkHistoryList, appendWorkHistory, editableWorkHistory, getWorkHistoryError } from "../../../components/mentee/MenteeWorkHistory";
 import FileUpload, { PHOTO_FILE_TYPES, RESUME_FILE_TYPES } from "../../../components/ui/file-upload";
@@ -359,6 +360,7 @@ export default function MenteeProfileSettingsPage() {
           </fieldset>
         </div>
       </form>
+      <ChangePasswordPanel />
       <div className="mt-4"><DocumentManager /></div>
     </div>
   );

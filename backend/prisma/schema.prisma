@@ -115,6 +115,7 @@ model User {
 
   email    String  @unique
   password String?
+  sessionVersion Int @default(0)
 
   googleId String? @unique
 
@@ -138,6 +139,7 @@ model User {
   updatedAt DateTime  @updatedAt
   deletedAt DateTime?
   invitation UserInvitation?
+  passwordReset PasswordReset?
 
   menteeProfile MenteeProfile?
   mentorProfile MentorProfile?
@@ -1025,6 +1027,13 @@ model MentorOnboardingEvent {
   deliveredAt   DateTime?
 
   @@index([deliveredAt, nextAttemptAt])
+}
+
+model PasswordReset {
+  userId    String   @id
+  tokenHash String   @unique
+  expiresAt DateTime
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model UserInvitation {

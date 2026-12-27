@@ -10,6 +10,7 @@ import { mentorProfileApi, resolveUploadUrl } from "../../../lib/api";
 import { mentorProfilePath } from "../../../lib/seo";
 import FileUpload, { PHOTO_FILE_TYPES } from "../../../components/ui/file-upload";
 import CollegeDocumentUpload from "../../../components/mentor/CollegeDocumentUpload";
+import ChangePasswordPanel from "../../../components/auth/ChangePasswordPanel";
 import WorkspacePageHeader from "../../../components/shared/WorkspacePageHeader";
 import { OnboardingField as Field } from "../../../components/onboarding/OnboardingFlow";
 import formStyles from "../../../components/onboarding/Onboarding.module.css";
@@ -219,8 +220,8 @@ export default function MentorProfilePage() {
     </button>
   );
 
-  return (
-    <form className={styles.page} onSubmit={saveProfile} aria-busy={saving}>
+  const profileForm = (
+    <form onSubmit={saveProfile} aria-busy={saving}>
       <WorkspacePageHeader title="Profile Settings" description="Manage what mentees see and keep your account details up to date.">
         {actions}
       </WorkspacePageHeader>
@@ -358,5 +359,12 @@ export default function MentorProfilePage() {
         </fieldset>
       </div>
     </form>
+  );
+
+  return (
+    <div className={styles.page}>
+      {profileForm}
+      <ChangePasswordPanel />
+    </div>
   );
 }

@@ -56,7 +56,7 @@ class MenteeProfileController {
       });
       const mappedUser =
         authServiceModule.mapUserWithOnboardingState(updatedUser);
-      const token = authServiceModule.default.generateToken(mappedUser);
+      const token = authServiceModule.default.generateToken(mappedUser, req.user.sessionVersion);
       res.cookie("token", token, {
         httpOnly: true,
         secure: process.env.NODE_ENV === "production",
@@ -103,7 +103,7 @@ class MenteeProfileController {
       });
       const mappedUser =
         authServiceModule.mapUserWithOnboardingState(updatedUser);
-      const token = authServiceModule.default.generateToken(mappedUser);
+      const token = authServiceModule.default.generateToken(mappedUser, req.user.sessionVersion);
       res.cookie("token", token, {
         httpOnly: true,
         secure: process.env.NODE_ENV === "production",
