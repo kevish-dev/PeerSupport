@@ -1,4 +1,5 @@
 import { runCashfreeWorker } from '../services/cashfree/worker.js';
+import { runCloudinaryErasure } from '../services/CloudinaryErasureService.js';
 import { deliverOnboardingEvents } from '../observability/posthogOnboarding.js';
 import { deliverPerformanceEvents } from '../observability/posthogPerformance.js';
 /**
@@ -67,9 +68,13 @@ class CronScheduler {
     const reconcileCashfree = () => runCashfreeWorker()
       .catch((error) => console.error('[Cron] Cashfree reconciliation error:', error.code || error.statusCode || 'failed'));
     this._timers.push(setInterval(reconcileCashfree, 30_000));
+    const eraseUploads = () => runCloudinaryErasure()
+      .catch(() => console.error('[Cron] Cloudinary account cleanup failed'));
+    this._timers.push(setInterval(eraseUploads, 30_000));
     this._timers.push(setInterval(deliverOnboardingEvents, 30_000));
     this._timers.push(setInterval(deliverPerformanceEvents, 10_000));
     void reconcileCashfree();
+    void eraseUploads();
     void this._autoCompleteSessions();
     void this._sendReminders();
     void this._runOperations();

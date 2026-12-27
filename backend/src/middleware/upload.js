@@ -1,7 +1,5 @@
 import multer from 'multer';
-import { randomUUID } from 'node:crypto';
-import cloudinary, { getFolder } from '../config/cloudinary.js';
-import { prisma } from '../config/database.js';
+import { uploadAccountAsset } from '../services/AccountUploadService.js';
 import { recordExperienceError } from '../observability/userExperienceMetrics.js';
 
 // ─── Multer: memory storage (files stay as buffers, never touch disk) ────────
@@ -77,73 +75,6 @@ const menteeUploadFieldsHandler = menteeUpload.fields([
   { name: 'resume', maxCount: 1 },
 ]);
 
-// ─── Cloudinary streaming helper ─────────────────────────────────────────────
-
-/**
- * Upload a multer file buffer to Cloudinary.
- *
- * @param {Buffer} buffer        – file contents
- * @param {object} options       – Cloudinary upload options (folder, public_id, resource_type …)
- * @returns {Promise<string>}    – the secure_url of the uploaded asset
- */
-const uploadToCloudinary = (buffer, options) =>
-  new Promise((resolve, reject) => {
-    const stream = cloudinary.uploader.upload_stream(options, (error, result) => {
-      if (error) return reject(error);
-      resolve(result.secure_url);
-    });
-    stream.end(buffer);
-  });
-
-// ─── Name helpers ────────────────────────────────────────────────────────────
-
-/**
- * Sanitize a name for use in Cloudinary public_id / folder paths.
- * Lowercases, replaces spaces/special chars with underscores, collapses runs.
- */
-const sanitizeName = (name) =>
-  (name || 'unknown')
-    .toLowerCase()
-    .replace(/[^a-z0-9]/g, '_')   // replace non-alphanumeric with _
-    .replace(/_+/g, '_')          // collapse multiple underscores
-    .replace(/^_|_$/g, '')        // trim leading/trailing underscores
-    .substring(0, 40);            // keep it reasonable length
-
-/**
- * Resolve the user's folder username AND their display name for file naming.
- * Falls back gracefully if no profile exists yet (onboarding flow).
- */
-const resolveUserInfo = async (userId, role) => {
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    select: { name: true },
-  });
-
-  const displayName = sanitizeName(user?.name);
-
-  if (role === 'MENTOR') {
-    const profile = await prisma.mentorProfile.findUnique({
-      where: { userId },
-      select: { username: true },
-    });
-    return {
-      folderName: profile?.username || `mentor_${userId}`,
-      displayName,
-      prefix: 'mentor',
-    };
-  }
-
-  const profile = await prisma.menteeProfile.findUnique({
-    where: { userId },
-    select: { username: true },
-  });
-  return {
-    folderName: profile?.username || `mentee_${userId}`,
-    displayName,
-    prefix: 'mentee',
-  };
-};
-
 // ─── Middleware: Mentor profile uploads ──────────────────────────────────────
 
 const mentorProfileUpload = (req, res, next) => {
@@ -166,51 +97,23 @@ const mentorProfileUpload = (req, res, next) => {
     }
 
     try {
-      const { folderName, displayName, prefix } = await resolveUserInfo(req.user.id, 'MENTOR');
-
-      const uploads = {};
-      const uploadPromises = [];
-
-      if (profilePhoto) {
-        // e.g. mentor_john_doe_avatar
-        // A replacement needs a distinct ID. Reusing one would make cleanup
-        // of the previous URL delete the newly uploaded avatar.
-        const publicId = `${prefix}_${displayName}_avatar_${randomUUID()}`;
-        uploadPromises.push(
-          uploadToCloudinary(profilePhoto.buffer, {
-            folder: getFolder(folderName, 'avatar'),
-            public_id: publicId,
-            resource_type: 'image',
-            format: 'webp',
-            // Max quality — the default webp re-encode visibly softens avatars.
-            transformation: [{ quality: 100 }],
-          }).then((url) => {
-            uploads.profilePhotoUrl = url;
-          })
-        );
-      }
-
-      if (collegeDocument) {
-        // e.g. mentor_john_doe_college_doc
-        const publicId = `${prefix}_${displayName}_college_doc_${randomUUID()}`;
-        uploadPromises.push(
-          uploadToCloudinary(collegeDocument.buffer, {
-            folder: getFolder(folderName, 'pdfs'),
-            public_id: publicId,
-            resource_type: 'image',
-          }).then((url) => {
-            uploads.collegeDocumentUrl = url;
-          })
-        );
-      }
-
-      await Promise.all(uploadPromises);
-
-      req.uploadedFiles = uploads;
+      const [profilePhotoUrl, collegeDocumentUrl] = await Promise.all([
+        profilePhoto && uploadAccountAsset(req.user.id, profilePhoto.buffer, 'avatar', {
+          format: 'webp', transformation: [{ quality: 100 }],
+        }),
+        collegeDocument && uploadAccountAsset(req.user.id, collegeDocument.buffer, 'pdfs'),
+      ]);
+      req.uploadedFiles = {
+        ...(profilePhotoUrl && { profilePhotoUrl }),
+        ...(collegeDocumentUrl && { collegeDocumentUrl }),
+      };
       next();
     } catch (uploadError) {
       recordExperienceError(res, uploadError);
-      console.error('[Cloudinary] Upload failed:', uploadError);
+      if (uploadError.statusCode === 409) {
+        return res.status(409).json({ success: false, message: uploadError.message });
+      }
+      console.error('[Cloudinary] Mentor profile upload failed');
       return res.status(500).json({
         success: false,
         message: 'Cloud upload failed. Please try again.',
@@ -241,61 +144,23 @@ const menteeProfileUpload = (req, res, next) => {
     }
 
     try {
-      const { folderName, displayName, prefix } = await resolveUserInfo(req.user.id, 'MENTEE');
-
-      const uploads = {};
-      const uploadPromises = [];
-
-      if (profilePhoto) {
-        // e.g. mentee_jane_doe_avatar
-        const publicId = `${prefix}_${displayName}_avatar_${randomUUID()}`;
-        uploadPromises.push(
-          uploadToCloudinary(profilePhoto.buffer, {
-            folder: getFolder(folderName, 'avatar'),
-            public_id: publicId,
-            resource_type: 'image',
-            format: 'webp',
-            // Max quality — the default webp re-encode visibly softens avatars.
-            transformation: [{ quality: 100 }],
-          }).then((url) => {
-            uploads.profilePhotoUrl = url;
-          })
-        );
-      }
-
-      if (resume) {
-        // e.g. mentee_jane_doe_resume
-        // PDFs must be uploaded as resource_type 'image' on Cloudinary — this enables
-        // visual processing, thumbnail generation, and proper Content-Type handling.
-        const publicId = `${prefix}_${displayName}_resume_${randomUUID()}`;
-
-        console.log('[Upload] Uploading resume →', {
-          folder: getFolder(folderName, 'pdfs'),
-          publicId,
-          originalName: resume.originalname,
-          mimetype: resume.mimetype,
-          size: resume.size,
-        });
-
-        uploadPromises.push(
-          uploadToCloudinary(resume.buffer, {
-            folder: getFolder(folderName, 'pdfs'),
-            public_id: publicId,
-            resource_type: 'image',
-          }).then((url) => {
-            uploads.resumeUrl = url;
-            console.log('[Upload] Resume uploaded successfully →', url);
-          })
-        );
-      }
-
-      await Promise.all(uploadPromises);
-
-      req.uploadedFiles = uploads;
+      const [profilePhotoUrl, resumeUrl] = await Promise.all([
+        profilePhoto && uploadAccountAsset(req.user.id, profilePhoto.buffer, 'avatar', {
+          format: 'webp', transformation: [{ quality: 100 }],
+        }),
+        resume && uploadAccountAsset(req.user.id, resume.buffer, 'pdfs'),
+      ]);
+      req.uploadedFiles = {
+        ...(profilePhotoUrl && { profilePhotoUrl }),
+        ...(resumeUrl && { resumeUrl }),
+      };
       next();
     } catch (uploadError) {
       recordExperienceError(res, uploadError);
-      console.error('[Cloudinary] Mentee upload failed:', uploadError);
+      if (uploadError.statusCode === 409) {
+        return res.status(409).json({ success: false, message: uploadError.message });
+      }
+      console.error('[Cloudinary] Mentee profile upload failed');
       return res.status(500).json({
         success: false,
         message: 'Cloud upload failed. Please try again.',

@@ -23,10 +23,13 @@ test('admin deletion and re-registration remove the old account and its data', {
   const { default: passport } = await import('../src/config/passport.js');
   const { default: adminRoutes } = await import('../src/routes/admin.routes.js');
   const { default: authRoutes } = await import('../src/routes/auth.routes.js');
+  const { default: uploadRoutes } = await import('../src/routes/upload.routes.js');
+  const { accountUploadFolder } = await import('../src/services/CloudinaryErasureService.js');
   const app = express();
   app.use(express.json(), cookieParser());
   app.use('/admin', adminRoutes);
   app.use('/auth', authRoutes);
+  app.use('/upload', uploadRoutes);
   const server = app.listen(0, '127.0.0.1');
   await once(server, 'listening');
   t.after(() => new Promise(resolve => server.close(resolve)));
@@ -78,6 +81,9 @@ test('admin deletion and re-registration remove the old account and its data', {
     const session = await book(target.id, 'RESCHEDULE_REQUESTED');
     await expectStatus(await remove(target.id, normalAdmin.id), 403);
     await expectStatus(await remove(target.id), 409);
+    assert.equal(await prisma.cloudinaryErasure.count({
+      where: { prefixes: { has: accountUploadFolder(target.id) } },
+    }), 0);
     await prisma.booking.update({ where: { id: session.id }, data: { status: 'COMPLETED' } });
     const payment = await prisma.payment.create({ data: {
       bookingId: session.id, provider: 'CASHFREE', providerMode: 'sandbox', providerOrderId: randomUUID(),
@@ -231,5 +237,119 @@ test('admin deletion and re-registration remove the old account and its data', {
     assert.equal(await prisma.payout.count({ where: { id: payout.id } }), 0);
     assert.equal(await prisma.cashfreeEvent.count({ where: { reference: payout.cashfreeTransferId } }), 0);
     assert.ok(await prisma.user.findUnique({ where: { id: mentee.id } }));
+  });
+
+  await t.test('erases owned photos, documents and backups and retries partial provider failures', async (test) => {
+    const { default: cloudinary, getFolder } = await import('../src/config/cloudinary.js');
+    const { runCloudinaryErasure } = await import('../src/services/CloudinaryErasureService.js');
+    test.mock.method(cloudinary, 'config', () => ({
+      cloud_name: 'test-cloud', api_key: 'test-key', api_secret: 'test-secret',
+    }));
+    const owner = await person('MENTEE');
+    const unrelated = await person('MENTEE');
+    const shortId = owner.id.slice(0, 8);
+    const photo = getFolder('user_' + owner.id, 'avatar') + '/photo';
+    const resume = getFolder('mentee_' + shortId, 'pdfs') + '/resume.pdf';
+    const requested = [];
+    const found = (asset_id, public_id, resource_type = 'image', status = 'active') =>
+      ({ asset_id, public_id, resource_type, status, type: 'upload' });
+    test.mock.method(cloudinary.search, 'expression', (expression) => {
+      assert.match(expression, /status=active OR status=deleted/);
+      assert.ok(expression.includes(getFolder('user_' + owner.id, '') + '*'));
+      let cursor;
+      return {
+        max_results() { return this; },
+        next_cursor(value) { cursor = value; return this; },
+        async execute() {
+          return cursor ? { resources: [
+            found('backup', getFolder('mentor_' + owner.id, 'pdfs') + '/previous', 'image', 'deleted'),
+            found('unrelated', getFolder('user_' + unrelated.id, 'avatar') + '/photo'),
+            found('similar-prefix', getFolder('user_' + owner.id + '-other', 'avatar') + '/photo'),
+          ] } : { resources: [
+            found('photo', photo), found('resume', resume, 'raw'),
+          ], next_cursor: 'page-2' };
+        },
+      };
+    });
+    let failResumeBackup = true;
+    let resumeDestroyCount = 0;
+    test.mock.method(globalThis, 'fetch', async (input, options) => {
+      if (String(input).startsWith(address + '/')) return localFetch(input, options);
+      const request = new URL(input);
+      assert.equal(request.origin, 'https://api.cloudinary.com');
+      if (options.method === 'POST') {
+        const asset = options.body.get('asset_id');
+        assert.ok(asset === 'photo' || asset === 'resume');
+        assert.equal(request.pathname, '/v1_1/test-cloud/' + (asset === 'photo' ? 'image' : 'raw') + '/destroy');
+        assert.equal(options.body.get('invalidate'), 'true');
+        assert.ok(options.body.get('signature'));
+        requested.push(['destroy', asset]);
+        return Response.json({ result: asset === 'resume' && resumeDestroyCount++ > 0 ? 'not found' : 'ok' });
+      }
+      assert.equal(options.method, 'DELETE');
+      assert.equal(request.searchParams.get('all'), 'true');
+      const asset = request.pathname.split('/').pop();
+      assert.ok(['photo', 'resume', 'backup'].includes(asset));
+      requested.push(['backup', asset]);
+      if (asset === 'resume' && failResumeBackup) {
+        failResumeBackup = false;
+        return new Response(null, { status: 503 });
+      }
+      return new Response(null, { status: asset === 'photo' ? 404 : 204 });
+    });
+
+    const lookup = { prefixes: { has: getFolder('user_' + owner.id, '') } };
+    await expectStatus(await remove(owner.id), 200);
+    const job = await prisma.cloudinaryErasure.findFirstOrThrow({ where: lookup });
+    assert.ok(job.prefixes.includes(getFolder('mentee_' + shortId, '')));
+    assert.deepEqual(requested, []);
+    const makeDue = () => prisma.cloudinaryErasure.update({
+      where: { id: job.id }, data: { nextAttemptAt: new Date(0) },
+    });
+    await makeDue();
+    await runCloudinaryErasure();
+    const retry = await prisma.cloudinaryErasure.findUniqueOrThrow({ where: { id: job.id } });
+    assert.deepEqual(retry.prefixes, []);
+    assert.deepEqual(retry.assets.map(asset => asset.id), ['resume']);
+    assert.equal(retry.attempts, 1);
+    assert.ok(requested.some(([step, id]) => step === 'backup' && id === 'backup'));
+    await makeDue();
+    await runCloudinaryErasure();
+    assert.equal(await prisma.cloudinaryErasure.count({ where: { id: job.id } }), 0);
+    assert.equal(requested.filter(([step, id]) => step === 'backup' && id === 'resume').length, 2);
+  });
+
+  await t.test('isolates legacy folder collisions and queues a document that finishes uploading after deletion', async (test) => {
+    const { default: cloudinary, getFolder } = await import('../src/config/cloudinary.js');
+    const owner = await person('MENTEE');
+    const shortId = owner.id.slice(0, 8);
+    await person('MENTEE', { id: shortId + randomUUID().slice(8) });
+    let startUpload;
+    const started = new Promise(resolve => { startUpload = resolve; });
+    let finishUpload;
+    test.mock.method(cloudinary.uploader, 'upload_stream', (options, callback) => ({
+      end() {
+        finishUpload = () => callback(null, {
+          asset_id: 'late-document', resource_type: 'image', secure_url: 'https://example.invalid/resume.pdf',
+        });
+        startUpload(options);
+      },
+    }));
+    const form = new FormData();
+    form.append('file', new Blob(['fixture'], { type: 'application/pdf' }), 'resume.pdf');
+    const upload = fetch(address + '/upload', { method: 'POST', headers: { cookie: cookie(owner.id) }, body: form });
+    const options = await started;
+    assert.equal(options.folder, getFolder('user_' + owner.id, 'documents'));
+    assert.equal(options.overwrite, false);
+    await expectStatus(await remove(owner.id), 200);
+    const job = await prisma.cloudinaryErasure.findFirstOrThrow({
+      where: { prefixes: { has: getFolder('user_' + owner.id, '') } },
+    });
+    assert.ok(job.prefixes.every(prefix => !prefix.endsWith('_' + shortId + '/')));
+    finishUpload();
+    await expectStatus(await upload, 409);
+    assert.ok(await prisma.cloudinaryErasure.findFirst({
+      where: { prefixes: { isEmpty: true }, assets: { equals: [{ id: 'late-document', resourceType: 'image' }] } },
+    }));
   });
 });

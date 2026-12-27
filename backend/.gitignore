@@ -69,3 +69,5 @@ google-calendar-token.json
 !prisma/migrations/20261211000000_homepage_testimonials/migration.sql
 !prisma/migrations/20261211001000_admin_user_hard_delete/
 !prisma/migrations/20261211001000_admin_user_hard_delete/migration.sql
+!prisma/migrations/20261227095500_cloudinary_account_erasure/
+!prisma/migrations/20261227095500_cloudinary_account_erasure/migration.sql

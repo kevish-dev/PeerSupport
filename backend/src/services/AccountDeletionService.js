@@ -1,6 +1,7 @@
 import { createHmac } from 'node:crypto';
 import { ACTIVE_STATUSES } from '../utils/bookingStateMachine.js';
 import { operationError } from '../utils/operationError.js';
+import { queueAccountCloudinaryErasure } from './CloudinaryErasureService.js';
 
 const activePayout = { status: { in: ['REQUESTED', 'APPROVED', 'PROCESSING'] } };
 
@@ -145,6 +146,7 @@ export async function purgeAccount(tx, userId, { legacyEmail } = {}) {
       createHmac('sha256', analyticsKey).update(JSON.stringify([role, userId])).digest('hex'));
     await tx.mentorOnboardingEvent.deleteMany({ where: { distinctId: { in: ids } } });
   }
+  await queueAccountCloudinaryErasure(tx, userId);
   await tx.user.delete({ where: { id: userId } });
 
   for (const { mentorProfileId } of affectedRatings) {

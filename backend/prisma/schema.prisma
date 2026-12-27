@@ -1104,6 +1104,17 @@ model EmailDelivery {
   @@index([createdAt])
 }
 
+// Independent of User so cleanup can finish after account deletion commits.
+model CloudinaryErasure {
+  id            String   @id @default(uuid())
+  prefixes      String[]
+  assets        Json     @default("[]")
+  attempts      Int      @default(0)
+  nextAttemptAt DateTime @default(now())
+
+  @@index([nextAttemptAt])
+}
+
 model MaintenanceWindow {
   id String @id @default(uuid())
   message String

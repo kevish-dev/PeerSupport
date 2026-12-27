@@ -82,7 +82,7 @@ const operations = {
   },
   deleteUser(req, res) {
     return respond(res, {
-      message: 'Account permanently deleted',
+      message: 'Account deleted. Cloudinary cleanup queued.',
       action: () => adminUsers.deleteAccount(req.user.id, z.uuid().parse(req.params.userId)),
     });
   },
