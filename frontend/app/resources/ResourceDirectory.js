@@ -4,11 +4,13 @@ import LoadingSkeleton from "../../components/shared/LoadingSkeleton";
 import { useEffect, useState } from "react";
 import { Search } from "lucide-react";
 import BlogCard from "./BlogCard";
-import { blogs, bookmarkKey } from "../../lib/blogs";
+import { blogs, bookmarkKey, featuredBlogs, findLocalBlog } from "../../lib/blogs";
 import { contentApi } from "../../lib/api";
 import useAuthStore from "../../store/useAuthStore";
 import workspace from "../../components/shared/Workspace.module.css";
 import styles from "./Directory.module.css";
+
+const featuredOrder = new Map(featuredBlogs.map(({ slug }, index) => [slug, index]));
 
 export default function ResourceDirectory({ initialPosts }) {
   const userId = useAuthStore(state => state.user?.id);
@@ -19,8 +21,11 @@ export default function ResourceDirectory({ initialPosts }) {
   const remote = !query && initialPosts ? initialPosts : result?.query === query ? result.posts : null;
   const posts = [
     ...blogs.filter(post => [post.title, post.excerpt].join(" ").toLowerCase().includes(query)),
-    ...(remote || []).filter(post => !blogs.some(blog => blog.slug === post.slug)),
-  ].sort((a, b) => new Date(b.publishedAt || 0) - new Date(a.publishedAt || 0));
+    ...(remote || []).filter(post => !findLocalBlog(post.slug)),
+  ].sort((a, b) => (
+    (featuredOrder.get(a.slug) ?? featuredOrder.size) - (featuredOrder.get(b.slug) ?? featuredOrder.size)
+    || new Date(b.publishedAt || 0) - new Date(a.publishedAt || 0)
+  ));
 
   useEffect(() => {
     if (!userId) return;

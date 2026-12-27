@@ -20,14 +20,6 @@ const journalPosts = [
     caption: "The conversation after CAT changes: from predicting a percentile to understanding the complete application. Illustration for Peer Support.",
     artwork: "/blogs/iim-shortlisting.webp",
   },
-  // The two supplied CAT editions share the same text but have distinct covers and bookmarks.
-  {
-    ...afterCat,
-    slug: "after-cat-2",
-    publishedAt: "2026-12-20",
-    canonicalSlug: afterCat.slug,
-    artwork: "/blogs/after-cat-2.webp",
-  },
   {
     slug: "gap-years-academics-work-experience",
     publishedAt: "2026-12-02",
@@ -37,6 +29,16 @@ const journalPosts = [
     journal: "The MBA Interview Journal · GDPI Preparation",
     caption: "A profile is more than a sequence of scores and dates. It is a record of choices, circumstances and what you did next. Illustration for Peer Support.",
     artwork: "/blogs/gap-years.webp",
+  },
+  {
+    slug: "iim-final-admission-score-calculation",
+    publishedAt: "2026-12-27",
+    title: "How Do IIMs Calculate Your Final Admission Score?",
+    excerpt: "You have received the interview call. Now comes the calculation that can shape your admission outcome: how an IIM evaluates your complete candidature.",
+    description: "Understand how IIMs calculate final admission scores. Compare CAT, PI, WAT, academics, work experience and diversity weightages across leading IIMs.",
+    readingMinutes: "9–11",
+    journal: "The MBA Journal · IIM Admissions",
+    artwork: "/blogs/iim-final-admission-score.webp",
   },
 ].map(post => ({
   ...post,
@@ -58,6 +60,34 @@ const companions = [
   artwork: `/blogs/${slug}.svg`,
 }));
 
-export const blogs = [...journalPosts, ...companions];
+const whyMba = {
+  id: "why-mba-interview-question",
+  slug: "why-mba-interview-question",
+  publishedAt: "2026-12-23",
+  title: "Why MBA? The question that can make or break your interview.",
+  excerpt: "A convincing answer does more than describe a degree. It makes your past, your present and the future you want belong to the same story.",
+  authorName: "Peer Support Editorial Desk",
+  authorType: "Organization",
+  readingMinutes: "9–11",
+  journal: "The MBA Interview Journal · GDPI Preparation",
+  caption: "The interview is not a performance of certainty. It is a chance to explain the reasoning behind a consequential decision. Illustration for Peer Support.",
+  artwork: "/blogs/why-mba-interview-question.jpg",
+};
+
+export const featuredBlogs = [journalPosts[0], journalPosts[1], whyMba, ...journalPosts.slice(2)];
+export const blogs = [...featuredBlogs, ...companions];
+
+const alternateCatEdition = {
+  ...journalPosts[0],
+  id: "after-cat-2",
+  slug: "after-cat-2",
+  publishedAt: "2026-12-20",
+  canonicalSlug: afterCat.slug,
+  artwork: "/blogs/after-cat-2.webp",
+};
+
+export function findLocalBlog(slug) {
+  return slug === alternateCatEdition.slug ? alternateCatEdition : blogs.find(blog => blog.slug === slug);
+}
 
 export const bookmarkKey = (userId, slug) => `peersupport:blog:${userId}:${slug}`;

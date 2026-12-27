@@ -7,7 +7,7 @@ import { bookmarkKey } from "../../../lib/blogs";
 import useAuthStore from "../../../store/useAuthStore";
 import styles from "./Blog.module.css";
 
-export default function BlogActions({ slug, title }) {
+export default function BlogActions({ slug, title, inline = false }) {
   const router = useRouter();
   const userId = useAuthStore(state => state.user?.id);
   const fetchCurrentUser = useAuthStore(state => state.fetchCurrentUser);
@@ -20,6 +20,7 @@ export default function BlogActions({ slug, title }) {
   const actions = useRef(null);
 
   useEffect(() => {
+    if (inline) return;
     const controls = actions.current;
     const story = controls.closest("article")?.querySelector("#story");
     if (!story) return;
@@ -41,7 +42,7 @@ export default function BlogActions({ slug, title }) {
       window.removeEventListener("scroll", updateVisibility);
       window.removeEventListener("resize", updateVisibility);
     };
-  }, []);
+  }, [inline]);
 
   useEffect(() => {
     function sync() {
@@ -99,7 +100,7 @@ export default function BlogActions({ slug, title }) {
     } catch { window.prompt("Copy blog link", url); }
   }
 
-  return <div ref={actions} className={styles.actions} data-visible={visible}>
+  return <div ref={actions} className={styles.actions} data-visible={inline || visible}>
     <span role="status" className="sr-only">{message}</span>
     <button type="button" onClick={toggle} disabled={checking} aria-pressed={saved}>
       <Bookmark size={17} fill={saved ? "currentColor" : "none"}/>{saved ? "Saved" : "Save"}

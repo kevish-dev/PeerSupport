@@ -2,10 +2,13 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowDown } from "lucide-react";
 import PublicShell from "../../../components/public/PublicShell";
-import { blogs } from "../../../lib/blogs";
+import { blogs, findLocalBlog } from "../../../lib/blogs";
 import IimShortlisting from "./IimShortlisting";
 import InterviewProfile from "./InterviewProfile";
 import AfterCat from "./AfterCat";
+import WhyMbaInterview from "./WhyMbaInterview";
+import FinalAdmissionScore from "./FinalAdmissionScore";
+import scoreStyles from "./FinalAdmissionScore.module.css";
 import Companion from "./Companions";
 import BlogActions from "./BlogActions";
 import BlogCard from "../BlogCard";
@@ -23,12 +26,16 @@ const journalReaders = new Map([
   ["after-cat", AfterCat],
   ["shortlisting-business-schools", IimShortlisting],
   ["gap-years-academics-work-experience", InterviewProfile],
+  ["why-mba-interview-question", WhyMbaInterview],
+  ["iim-final-admission-score-calculation", FinalAdmissionScore],
 ]);
 
 const relatedReading = new Map([
-  ["after-cat", ["shortlisting-business-schools", "gap-years-academics-work-experience", "why-an-mba"]],
-  ["shortlisting-business-schools", ["after-cat", "gap-years-academics-work-experience", "campus-conversations"]],
-  ["gap-years-academics-work-experience", ["why-an-mba", "writing-your-sop", "shortlisting-business-schools"]],
+  ["after-cat", ["shortlisting-business-schools", "gap-years-academics-work-experience", "why-mba-interview-question"]],
+  ["shortlisting-business-schools", ["iim-final-admission-score-calculation", "after-cat", "gap-years-academics-work-experience"]],
+  ["iim-final-admission-score-calculation", ["shortlisting-business-schools", "why-mba-interview-question", "gap-years-academics-work-experience"]],
+  ["gap-years-academics-work-experience", ["why-mba-interview-question", "writing-your-sop", "shortlisting-business-schools"]],
+  ["why-mba-interview-question", ["gap-years-academics-work-experience", "shortlisting-business-schools", "writing-your-sop"]],
   ["review-a-cat-mock", ["after-cat", "shortlisting-business-schools", "why-an-mba"]],
   ["why-an-mba", ["writing-your-sop", "gap-years-academics-work-experience", "campus-conversations"]],
   ["writing-your-sop", ["why-an-mba", "gap-years-academics-work-experience", "campus-conversations"]],
@@ -44,7 +51,7 @@ function recommendedBlogs(slug) {
 }
 
 async function fetchPost(slug) {
-  const blog = blogs.find(item => item.slug === slug);
+  const blog = findLocalBlog(slug);
   if (blog) return blog;
   const data = await getPublicContent(`/content/posts/${encodeURIComponent(slug)}`, true);
   return data?.post?.status === "PUBLISHED" ? data.post : null;
@@ -58,7 +65,7 @@ export async function generateMetadata({ params }) {
     path: resourcePath(post.canonicalSlug || post.slug),
     type: "article",
     title: post.title,
-    description: summarize(post.excerpt || post.content),
+    description: post.description || summarize(post.excerpt || post.content),
     image: post.artwork || resolveUploadUrl(post.coverImageUrl) || undefined,
     publishedTime: post.publishedAt || undefined,
     modifiedTime: post.updatedAt || undefined,
@@ -72,16 +79,19 @@ export default async function BlogPage({ params }) {
   const canonicalSlug = post.canonicalSlug || post.slug;
   const path = resourcePath(canonicalSlug);
   const JournalReader = journalReaders.get(canonicalSlug);
+  const scoreGuide = JournalReader === FinalAdmissionScore;
+  const sidebarActions = scoreGuide && !!post.authorBio;
+  const actions = <BlogActions key={post.slug} slug={post.slug} title={post.title} inline={sidebarActions} />;
   const cover = post.artwork || resolveUploadUrl(post.coverImageUrl) || blogs[0].artwork;
   const recommendations = recommendedBlogs(canonicalSlug);
   const articleJsonLd = {
     "@context": "https://schema.org",
     "@type": "BlogPosting",
     headline: post.title,
-    description: summarize(post.excerpt || post.content),
+    description: post.description || summarize(post.excerpt || post.content),
     datePublished: post.publishedAt || undefined,
     dateModified: post.updatedAt || undefined,
-    author: post.authorName ? { "@type": "Person", name: post.authorName } : undefined,
+    author: post.authorName ? { "@type": post.authorType || "Person", name: post.authorName } : undefined,
     editor: post.editorName ? { "@type": "Person", name: post.editorName } : undefined,
     publisher: { "@id": ORGANIZATION_ID },
     mainEntityOfPage: absoluteUrl(path),
@@ -98,7 +108,7 @@ export default async function BlogPage({ params }) {
   return (
     <PublicShell immersive>
       <JsonLd data={articleJsonLd} />
-      <article>
+      <article className={scoreGuide ? scoreStyles.feature : undefined}>
         <header className={styles.hero}>
           <img data-motion-cover="" src={cover} alt="" fetchPriority="high" />
           <div>
@@ -108,13 +118,14 @@ export default async function BlogPage({ params }) {
           </div>
           <a href="#story" aria-label="Read blog"><ArrowDown /></a>
         </header>
-        <BlogActions key={post.slug} slug={post.slug} title={post.title} />
-        <div id="story" className={post.authorBio ? styles.readingLayout : undefined}>
+        {!sidebarActions && actions}
+        <div id="story" className={post.authorBio || JournalReader ? styles.readingLayout : undefined}>
           {post.authorBio && (
             <aside className={styles.credits} aria-label="Article credits">
               <h2>About the author</h2>
               <p>{byline} {post.authorBio}</p>
               <p className={styles.editor}>Edited by <strong>{post.editorName}</strong></p>
+              {sidebarActions && actions}
             </aside>
           )}
           <div className={styles.story}>

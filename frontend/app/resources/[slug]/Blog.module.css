@@ -177,7 +177,7 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr) 60% min(var(--gutter), 3rem);
   }
-  .readingLayout .story { width: auto; margin: 0; }
+  .readingLayout .story { grid-column: 2; width: auto; margin: 0; }
   .credits {
     margin-inline: var(--gutter) clamp(2rem, 5vw, 6rem);
     max-width: 36ch;
@@ -246,6 +246,8 @@
 }
 .story :global(.compare-card.good) { background: var(--plum-tint); border-color: var(--accent); }
 .story :global(.compare-card) h3 { font-size: 1.2rem; }
+.story :global(.compare-card) h4 { color: var(--ink); font-size: 1.2rem; font-weight: 700; margin-bottom: .55rem; }
+.story :global(.compare-card) :global(.question) { display: block; margin-top: .75rem; color: var(--accent); font-weight: 600; }
 .story :global(.compare-card) p + p { margin-top: .8rem; }
 .story :global(.profile-image) { display: block; margin: 1.5rem 0 0; max-width: 36rem; cursor: zoom-in; }
 .story :global(.profile-image) img { width: 100%; height: auto; }
