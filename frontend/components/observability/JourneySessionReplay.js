@@ -4,7 +4,6 @@ import { useLayoutEffect, useRef } from "react";
 import { API_BASE_URL } from "../../lib/apiBaseUrl";
 import { SITE_URL } from "../../lib/seo";
 import { classifyJourney } from "./journeyCoverage.mjs";
-import { maskReplayText } from "./maskReplayText.mjs";
 import { configureJourneyReplay } from "./journeyTelemetry";
 import JourneyReplayConsent from "./JourneyReplayConsent";
 import { readReplayPermission, REPLAY_PREFERENCE_EVENT, REPLAY_PREFERENCE_KEY } from "./replayPreference";
@@ -13,25 +12,23 @@ const ingestHosts = new Set(["https://us.i.posthog.com", "https://eu.i.posthog.c
 const errorRecordingMs = 60_000;
 
 function currentJourney(role) {
-  const { origin, pathname, search, hash } = window.location;
-  if (origin !== SITE_URL || search || hash) return null;
+  const { origin, pathname } = window.location;
+  // Query strings and fragments are intentionally excluded from the replay URL below,
+  // but must not prevent recording the page itself.
+  if (origin !== SITE_URL) return null;
   return classifyJourney(pathname, role);
 }
 
-function recordingOptions(privatePage, safeUrl, mayShowPublicCopy) {
+function recordingOptions(safeUrl) {
   return {
     maskAllInputs: true,
-    maskTextSelector: "*",
-    maskTextFn: privatePage ? null : (text, element) => maskReplayText(text, mayShowPublicCopy() ? element : undefined),
     blockSelector: "form, iframe, video, audio, canvas, object, embed, [contenteditable], [data-replay-private]"
-      + (privatePage ? ", img, picture, svg, table" : ""),
-    ...(privatePage ? { maskAllElementAttributes: true } : {
-      maskAttributeFn: (name, value) => {
-        if (name === "href" || name === "src") return value.split(/[?#]/, 1)[0];
-        if (name === "title" || name === "aria-label" || name === "alt" || name === "data-value") return "";
-        return value;
-      },
-    }),
+      + ", img, picture, svg, table",
+    maskAttributeFn: (name, value) => {
+      if (name === "href" || name === "src") return value.split(/[?#]/, 1)[0];
+      if (name === "title" || name === "aria-label" || name === "alt" || name === "data-value") return "";
+      return value;
+    },
     slimDOMOptions: { script: true },
     captureCanvas: { enabled: false },
     recordCrossOriginIframes: false,
@@ -146,11 +143,10 @@ export default function JourneySessionReplay({ pathname, role }) {
         const safeUrl = new URL(journey.replayPath, SITE_URL).href;
         recorder.current.set_config({
           get_current_url: () => safeUrl,
-          session_recording: recordingOptions(journey.replay === "on_error" || journey.strictMasking,
-            safeUrl, () => Boolean(eligible())),
+          session_recording: recordingOptions(safeUrl),
         });
         configured = true;
-        if (journey.replay === "public") start(false);
+        if (journey.replay !== "on_error") start(false);
       } catch {
         // Optional recording cannot interrupt the underlying user flow.
       } finally {

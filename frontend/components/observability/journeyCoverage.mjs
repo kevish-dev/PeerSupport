@@ -17,27 +17,29 @@ const menteePages = new Map([
 
 export function classifyJourney(pathname, role = null) {
   const path = pathname.replace(/\/+$/, "") || "/";
-  if (path === "/resources/mba-transition-guide") return { name: "public_discovery" };
+  if (path === "/resources/mba-transition-guide") {
+    return { name: "public_discovery", replay: "always", replayPath: path };
+  }
   if (publicPages.has(path) || /^\/resources\/[a-z0-9-]+$/.test(path)) {
-    return { name: "public_discovery", replay: "public", replayPath: path };
+    return { name: "public_discovery", replay: "always", replayPath: path };
   }
 
   const [, group, page, , action] = path.split("/");
   if (/^\/mentors\/[^/]+$/.test(path)) {
-    return { name: "public_discovery", replay: "public", replayPath: "/mentors/profile", strictMasking: true };
+    return { name: "public_discovery", replay: "always", replayPath: "/mentors/profile" };
   }
-  if (group === "mentees") return { name: "mentor_mentees" };
-  if (group === "auth") return { name: "authentication" };
-  if (group === "meeting") return { name: "meeting" };
+  if (group === "mentees") return { name: "mentor_mentees", replay: "always", replayPath: "/mentees" };
+  if (group === "auth") return { name: "authentication", replay: "always", replayPath: "/auth" };
+  if (group === "meeting") return { name: "meeting", replay: "always", replayPath: "/meeting" };
   if (group === "onboarding") {
     return {
       name: role === "MENTOR" ? "mentor_onboarding" : role === "MENTEE" ? "mentee_onboarding" : "onboarding",
-      ...(role === "MENTOR" || role === "MENTEE" ? { replay: "on_error", replayPath: "/onboarding" } : {}),
+      replay: "always", replayPath: "/onboarding",
     };
   }
 
   const name = group === "mentor" ? mentorPages.get(page) : group === "mentee" ? menteePages.get(page) : null;
-  if (!name) return null;
+  if (!name) return { name: "other", replay: "always", replayPath: "/other" };
   const journey = { name: group === "mentee" && page === "find-mentors" && action === "book" ? "mentee_booking"
     : path === "/mentor/profile/availability" ? "mentor_availability" : name };
 
@@ -45,11 +47,10 @@ export function classifyJourney(pathname, role = null) {
   const bookingPath = /^\/mentee\/book\/[^/]+$/.test(path)
     || /^\/mentee\/find-mentors\/[^/]+\/book$/.test(path);
   const mentorPreview = /^\/mentee\/find-mentors\/[^/]+$/.test(path);
-  const canReplay = role?.toLowerCase() === group && !["payment_return", "mentee_support"].includes(journey.name)
-    && (path === `/${group}/${page}` || path === "/mentor/profile/availability" || bookingPath || mentorPreview);
-  if (!canReplay) return journey;
+  const routeIsKnown = path === `/${group}/${page}` || path === "/mentor/profile/availability" || bookingPath || mentorPreview;
+  if (!routeIsKnown) return { ...journey, replay: "always", replayPath: `/${group}/${page}` };
   const replayPath = bookingPath ? "/mentee/book" : mentorPreview ? "/mentee/find-mentors/profile" : path;
-  return { ...journey, replay: "on_error", replayPath };
+  return { ...journey, replay: "always", replayPath };
 }
 
 const requests = [

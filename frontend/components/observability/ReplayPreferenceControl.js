@@ -30,7 +30,7 @@ export default function ReplayPreferenceControl() {
           className="size-4 shrink-0 accent-[var(--accent)]" aria-describedby="replay-explanation" />
         Allow optional session replay
       </label>
-      <p id="replay-explanation" className={`${workspace.muted} mt-2`}>Share recordings that show public site content and short, masked clips after errors on selected account screens. Form entries stay hidden. You can switch this off at any time.</p>
+      <p id="replay-explanation" className={`${workspace.muted} mt-2`}>Share recordings across the site to help us diagnose problems. Form entries and areas marked private stay hidden. You can switch this off at any time.</p>
       {blocked && <p className="mt-2">Your browser’s privacy preference keeps replay off.</p>}
       {error && <p role="status" className="mt-2">Your browser blocked saving this preference.</p>}
     </div>
