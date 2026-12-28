@@ -1,4 +1,3 @@
-import LoadingSkeleton from "../components/shared/LoadingSkeleton";
 import { Suspense } from "react";
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
@@ -10,7 +9,10 @@ import JourneyCards from "../components/home/JourneyCards";
 import PreparationHub from "../components/home/PreparationHub";
 import MentorShowcase from "../components/home/MentorShowcase";
 import TestimonialStories from "../components/home/TestimonialStories";
-import { JsonLd, organizationJsonLd, pageMetadata, SITE_DESCRIPTION, websiteJsonLd } from "../lib/seo";
+import { JsonLd, mentorProfilePath, organizationJsonLd, pageMetadata, SITE_DESCRIPTION, websiteJsonLd } from "../lib/seo";
+import { readPublicIndex } from "../lib/publicContent";
+import { publicMentorList } from "../lib/publicMentors";
+import { resolveUploadUrl } from "../lib/api";
 import styles from "./home.module.css";
 import brand from "./landingTheme.module.css";
 
@@ -21,6 +23,27 @@ export const metadata = pageMetadata({
 });
 
 export const dynamic = "force-dynamic";
+
+async function FeaturedMentors() {
+  const directory = publicMentorList(await readPublicIndex("/mentors?sort=rating&limit=20", true));
+  const mentors = (directory?.mentors || [])
+    .filter(mentor => mentor.hasSearchProfile && mentor.name?.trim() && mentor.profilePicture
+      && mentor.bio && mentor.startingPrice != null)
+    .slice(0, 4)
+    .map(mentor => ({
+      id: mentor.id,
+      href: mentorProfilePath(mentor.id),
+      name: mentor.name,
+      portrait: resolveUploadUrl(mentor.profilePicture),
+      college: mentor.pgCollege || mentor.ugCollege,
+      specialties: mentor.expertiseTags || [],
+      bio: mentor.bio,
+      rating: mentor.totalReviews > 0 && mentor.rating > 0 ? Number(mentor.rating).toFixed(1) : null,
+      totalSessions: mentor.totalSessions ?? 0,
+      startingPrice: mentor.startingPrice,
+    }));
+  return mentors.length ? <MentorShowcase mentors={mentors} /> : null;
+}
 
 export default function HomePage() {
   return (
@@ -74,11 +97,13 @@ export default function HomePage() {
 
         <PreparationHub />
 
-        <MentorShowcase />
+        <Suspense fallback={null}>
+          <FeaturedMentors />
+        </Suspense>
 
         <CollegeStrip />
 
-        <Suspense fallback={<LoadingSkeleton kind="reviews" count={3} className="px-[var(--gutter)] py-[var(--section-space)]" label="Loading testimonials" />}>
+        <Suspense fallback={null}>
           <TestimonialStories />
         </Suspense>
       </main>

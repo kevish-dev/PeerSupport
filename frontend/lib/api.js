@@ -1,4 +1,5 @@
 import { API_BASE_URL } from "./apiBaseUrl";
+import { publicMentor, publicMentorList } from "./publicMentors";
 import { observeJourneyRequest } from "../components/observability/journeyTelemetry";
 export const API_TRANSPORT_FAILURE_EVENT = "peersupport:api-transport-failure";
 
@@ -153,14 +154,16 @@ export const menteeBookingApi = {
 };
 
 export const publicMentorApi = {
-  listMentors(params = {}, options) {
+  async listMentors(params = {}, options) {
     const qs = new URLSearchParams(
       Object.fromEntries(Object.entries(params).filter(([, v]) => v !== '' && v !== null && v !== undefined))
     ).toString();
-    return apiRequest(`/mentors${qs ? `?${qs}` : ''}`, options);
+    const result = await apiRequest(`/mentors${qs ? `?${qs}` : ''}`, options);
+    return { ...result, data: publicMentorList(result.data) };
   },
-  getMentorProfile(mentorId) {
-    return apiRequest(`/mentors/${mentorId}`);
+  async getMentorProfile(mentorId) {
+    const result = await apiRequest(`/mentors/${mentorId}`);
+    return result.data ? { ...result, data: publicMentor(result.data) } : result;
   },
 };
 

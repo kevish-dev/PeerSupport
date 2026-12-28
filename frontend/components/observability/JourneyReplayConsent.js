@@ -37,7 +37,7 @@ export default function JourneyReplayConsent({ visibleOnPage }) {
           className={workspace.primary}>Accept</button>
         <button type="button" onClick={() => setError(!setReplayPermission(false))}
           className={workspace.secondary}>Decline</button>
-        <Link href="/cookie-policy#replay-preference" className={styles.more}>Learn more</Link>
+        <Link href="/cookie-policy#replay-preference" className={styles.more}>Cookie settings</Link>
       </div>
       {error && <p role="status" className={styles.error}>Your browser blocked saving this preference.</p>}
     </aside>

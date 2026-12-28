@@ -10,50 +10,7 @@ import styles from "./MentorShowcase.module.css";
 
 gsap.registerPlugin(useGSAP, ScrollTrigger);
 
-const sampleMentors = [
-  {
-    name: "Ananya Rao",
-    college: "IIM Bangalore",
-    portrait: "/mentor-samples/ananya.webp",
-    bio: "Helps aspirants shortlist B-schools and prepare for personal interviews.",
-    specialties: ["College selection", "Mock interviews"],
-    rating: "4.9",
-    totalSessions: 24,
-    startingPrice: 399,
-  },
-  {
-    name: "Rohan Mehta",
-    college: "IIM Calcutta",
-    portrait: "/mentor-samples/rohan.webp",
-    bio: "Works with aspirants to build a CAT study plan and review their mock scores.",
-    specialties: ["CAT preparation", "Mock analysis"],
-    rating: "4.8",
-    totalSessions: 18,
-    startingPrice: 299,
-  },
-  {
-    name: "Meera Shah",
-    college: "FMS Delhi",
-    portrait: "/mentor-samples/meera.webp",
-    bio: "Reviews application essays and helps candidates make their experience clear on a resume.",
-    specialties: ["SOP review", "Resume review"],
-    rating: "4.9",
-    totalSessions: 16,
-    startingPrice: 349,
-  },
-  {
-    name: "Arjun Menon",
-    college: "XLRI Jamshedpur",
-    portrait: "/mentor-samples/arjun.webp",
-    bio: "Practises interview answers with candidates and shares what campus life was like.",
-    specialties: ["Interview preparation", "B-school life"],
-    rating: "4.7",
-    totalSessions: 12,
-    startingPrice: 299,
-  },
-];
-
-export default function MentorShowcase() {
+export default function MentorShowcase({ mentors }) {
   const stage = useRef(null);
   const row = useRef(null);
 
@@ -100,9 +57,9 @@ export default function MentorShowcase() {
           <li>Session Details</li>
         </ul>
 
-        <ul className={styles.cards} ref={row}>
-          {sampleMentors.map((mentor) => (
-            <li className={styles.card} key={mentor.name}>
+        <ul className={styles.cards} ref={row} style={{ "--card-count": mentors.length }}>
+          {mentors.map((mentor) => (
+            <li className={styles.card} key={mentor.id} data-replay-private="">
               <div className={styles.portraitFrame}>
                 <img
                   className={styles.portrait}
@@ -116,20 +73,20 @@ export default function MentorShowcase() {
               </div>
               <div className={styles.profile}>
                 <div>
-                  <h3>{mentor.name}</h3>
-                  <p className={styles.college}>{mentor.college}</p>
+                  <h3><Link href={mentor.href}>{mentor.name}</Link></h3>
+                  {mentor.college && <p className={styles.college}>{mentor.college}</p>}
                 </div>
                 <p className={styles.bio}>{mentor.bio}</p>
                 <div className={styles.cardFooter}>
-                  <ul className={styles.specialties} aria-label="Areas of expertise">
+                  {mentor.specialties.length > 0 && <ul className={styles.specialties} aria-label="Areas of expertise">
                     {mentor.specialties.slice(0, 2).map((specialty) => <li key={specialty}>{specialty}</li>)}
-                  </ul>
+                  </ul>}
                   <div className={styles.cardStats}>
-                    <span className={styles.rating}>
+                    {mentor.rating && <span className={styles.rating}>
                       <Star size={13} aria-hidden="true" />
                       <span>{mentor.rating}<span className="sr-only"> out of 5</span></span>
-                    </span>
-                    <span>{mentor.totalSessions} sessions</span>
+                    </span>}
+                    <span>{mentor.totalSessions} {mentor.totalSessions === 1 ? "session" : "sessions"}</span>
                     <strong>From ₹{mentor.startingPrice}</strong>
                   </div>
                 </div>

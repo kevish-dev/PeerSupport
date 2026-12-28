@@ -10,6 +10,7 @@ export default function TestimonialStoryList({ children, copies }) {
   const stories = Children.toArray(children);
   const repeatedStories = Children.toArray(copies);
   const count = Math.min(layout.columns, stories.length);
+  const moving = layout.moving && stories.length >= 2 * count;
   const columns = Array.from({ length: count }, (_, index) => ({
     stories: stories.filter((_, item) => item % count === index),
     copies: repeatedStories.filter((_, item) => item % count === index),
@@ -29,7 +30,7 @@ export default function TestimonialStoryList({ children, copies }) {
   }, []);
 
   useEffect(() => {
-    if (!layout.moving || !count) return;
+    if (!moving || !count) return;
 
     const viewport = grid.current;
     const lanes = Array.from(viewport.querySelectorAll(`.${styles.column}`), (column, index) => {
@@ -132,16 +133,16 @@ export default function TestimonialStoryList({ children, copies }) {
       resize.disconnect();
       removeListeners.forEach((remove) => remove());
     };
-  }, [count, layout.moving]);
+  }, [count, moving]);
 
   return (
-    <div ref={grid} className={styles.grid} data-motion={layout.moving ? "" : undefined}
+    <div ref={grid} className={styles.grid} data-motion={moving ? "" : undefined}
       style={{ "--columns": count }}>
       {columns.map((column, index) => (
         <div className={styles.column} key={index}>
           <div className={styles.track}>
             <div className={styles.group}>{column.stories}</div>
-            {layout.moving && Array.from({ length: repeats }, (_, repeat) => (
+            {moving && Array.from({ length: repeats }, (_, repeat) => (
               <div className={styles.group} key={repeat} aria-hidden="true">{column.copies}</div>
             ))}
           </div>

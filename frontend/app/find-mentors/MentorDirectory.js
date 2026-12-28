@@ -35,7 +35,7 @@ const currency = new Intl.NumberFormat("en-IN", {
 });
 
 function MentorCard({ mentor }) {
-  const college = mentor.pgCollege || mentor.ugCollege || "B-School";
+  const college = mentor.pgCollege || mentor.ugCollege;
   const tags = (mentor.expertiseTags || []).slice(0, 3);
   const href = mentor.hasSearchProfile ? mentorProfilePath(mentor.id) : `/mentee/find-mentors/${mentor.id}`;
 
@@ -51,7 +51,7 @@ function MentorCard({ mentor }) {
         </div>
         <div className={styles.identity}>
           <h3>{mentor.name}</h3>
-          <p>{college}</p>
+          {college && <p>{college}</p>}
         </div>
       </div>
 

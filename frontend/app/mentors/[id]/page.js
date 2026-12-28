@@ -4,6 +4,7 @@ import Breadcrumbs from "../../../components/public/Breadcrumbs";
 import PublicShell from "../../../components/public/PublicShell";
 import { resolveUploadUrl } from "../../../lib/api";
 import { getPublicContent } from "../../../lib/publicContent";
+import { publicMentor } from "../../../lib/publicMentors";
 import { absoluteUrl, JsonLd, mentorProfilePath, pageMetadata, summarize } from "../../../lib/seo";
 
 import { ArrowDown, ArrowRight, Clock, Star } from "lucide-react";
@@ -16,7 +17,7 @@ async function getMentor(id) {
   if (!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id)) notFound();
   const data = await getPublicContent(`/mentors/search-profiles/${encodeURIComponent(id)}`, true);
   if (!data?.profile) notFound();
-  return data.profile;
+  return publicMentor(data.profile);
 }
 
 export async function generateMetadata({ params }) {

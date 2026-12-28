@@ -55,7 +55,8 @@
 .cards {
   position: relative;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--card-count), minmax(0, 1fr));
+  max-width: calc(var(--card-count) * 24rem);
   gap: clamp(0.7rem, 1.6vw, 1.5rem);
   width: 100%;
   margin: 0;
@@ -97,12 +98,16 @@
 
 .profile h3 {
   margin: 0;
+  overflow-wrap: anywhere;
   font-size: clamp(1rem, 1.4vw, 1.4rem);
   font-weight: 700;
   line-height: 1.15;
 }
 
+.profile a:is(:hover, :focus-visible) { text-decoration: underline; }
+
 .college {
+  overflow-wrap: anywhere;
   margin-top: 0.2rem;
   color: var(--accent);
   font-size: 0.85rem;
@@ -190,7 +195,7 @@
 }
 
 @media (max-width: 979px) {
-  .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cards { grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); }
 }
 
 @media (max-width: 490px) {

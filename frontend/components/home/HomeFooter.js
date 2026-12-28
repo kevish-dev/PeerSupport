@@ -8,7 +8,7 @@ const policies = [
   { href: "/privacy-policy", label: "Privacy" },
   { href: "/terms-of-service", label: "Terms" },
   { href: "/refund-policy", label: "Refunds" },
-  { href: "/cookie-policy#replay-preference", label: "Cookies" },
+  { href: "/cookie-policy", label: "Cookie policy" },
 ];
 
 export const mentorSignup = "/auth?mode=register&role=MENTOR";
