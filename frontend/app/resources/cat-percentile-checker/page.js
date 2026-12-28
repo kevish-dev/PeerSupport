@@ -12,6 +12,7 @@ export default function CatPercentileCheckerPage() {
     <GuideArticle guide={guide}
       answer="The published CAT 2026 percentile floors for the 2027–29 MBA intake are 85 overall at IIM Calcutta (Open) and 90 overall at IIM Lucknow (General). You also need to meet each school’s sectional cutoffs. Compare all four percentiles below."
       related={[
+        { href: "/resources/shortlisting-business-schools", label: "See how IIMs shortlist candidates who clear the cutoffs" },
         { href: editorialGuides.profileChecklist.path, label: "Review your academic and work experience profile" },
         { href: editorialGuides.interviewPreparation.path, label: "Start the seven-day IIM interview preparation plan" },
         { href: "/cat-mentorship", label: "Explore one-to-one CAT mentorship" },

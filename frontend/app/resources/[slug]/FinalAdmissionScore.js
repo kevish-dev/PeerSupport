@@ -238,7 +238,7 @@ export default function FinalAdmissionScore() {
       <p>This is not necessarily an inconsistency. It is a consequence of how IIMs design their final selection processes. The final admission decision is not simply a continuation of the CAT ranking. It is a fresh evaluation, using institute-specific weightages, assessment components and eligibility conditions.</p>
 
       <h2>Two stages, two different calculations</h2>
-      <p>An IIM does not necessarily use the same formula to decide whom to interview and whom to admit. The process generally has two distinct evaluation stages.</p>
+      <p>An IIM may use different formulas for <Link href="/resources/shortlisting-business-schools">interview shortlisting</Link> and final admission. The process generally has two distinct evaluation stages.</p>
       <div className={styles.pair}>
         <div>
           <span>Stage 01</span>
@@ -335,9 +335,9 @@ export default function FinalAdmissionScore() {
       <ol className={styles.steps}>
         <li><strong>Build command over your academic background.</strong> Revisit your graduation subjects. Understand the fundamentals and be ready to explain your academic choices.</li>
         <li><strong>Develop a coherent personal narrative.</strong> Understand your decisions, achievements, setbacks and the experiences that have shaped you.</li>
-        <li><strong>Prepare your Why MBA answer.</strong> Connect previous experiences with the capabilities you want to develop and the career direction you intend to pursue.</li>
+        <li><strong>Prepare your <Link href="/resources/why-mba-interview-question">Why MBA answer</Link>.</strong> Connect previous experiences with the capabilities you want to develop and the career direction you intend to pursue.</li>
         <li><strong>Understand your professional experience.</strong> Be able to discuss your organisation, industry, responsibilities, contributions and learning.</li>
-        <li><strong>Develop business awareness.</strong> Follow important economic, corporate, technological and public-policy developments. Explain implications rather than memorising headlines.</li>
+        <li><strong>Develop business awareness.</strong> Follow important economic, corporate, technological and public-policy developments. Use the <Link href="/resources/gdpi-wat-preparation">current affairs exercises</Link> to practise explaining what a story means for a business.</li>
         <li><strong>Practise structured communication.</strong> Articulate arguments, acknowledge different perspectives and respond thoughtfully to unfamiliar questions.</li>
       </ol>
       <p>The purpose of interview preparation is not to manufacture a perfect candidate. It is to help you communicate the substance of your existing experiences and thinking.</p>
@@ -375,7 +375,7 @@ export default function FinalAdmissionScore() {
       </div>
 
       <h2>The interview is a different kind of evaluation.</h2>
-      <p>The difference between receiving an interview call and converting it into an admission offer often lies in the quality of preparation. Learn from people who have navigated the process, understand what interview panels look for, and build the confidence to explain your journey.</p>
+      <p>The difference between receiving an interview call and converting it into an admission offer often lies in the quality of preparation. Learn from people who have navigated the process, understand <Link href="/resources/iim-interview-preparation">what interview panels look for</Link>, and build the confidence to explain your journey.</p>
       <p><Link href="/find-mentors">Explore mentorship at Peer Support →</Link></p>
 
       <section className={styles.references}>

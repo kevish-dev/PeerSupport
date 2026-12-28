@@ -2,9 +2,12 @@
 
 import LoadingSkeleton from "../../components/shared/LoadingSkeleton";
 import { useEffect, useState } from "react";
-import { Search } from "lucide-react";
+import Link from "next/link";
+import { BookOpen, Calculator, Search } from "lucide-react";
 import BlogCard from "./BlogCard";
-import { blogs, bookmarkKey, featuredBlogs, findLocalBlog } from "../../lib/blogs";
+import { blogs, bookmarkKey, featuredBlogs } from "../../lib/blogs";
+import { additionalPosts } from "../../lib/resourceCatalog";
+import { editorialGuides, resourceGuides } from "../../lib/editorialGuides";
 import { contentApi } from "../../lib/api";
 import useAuthStore from "../../store/useAuthStore";
 import workspace from "../../components/shared/Workspace.module.css";
@@ -12,20 +15,50 @@ import styles from "./Directory.module.css";
 
 const featuredOrder = new Map(featuredBlogs.map(({ slug }, index) => [slug, index]));
 
+function searchText(value) {
+  return value.toLowerCase().replace(/cut[\s-]+off/g, "cutoff").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+}
+
+function GuideCard({ guide }) {
+  const tool = guide === editorialGuides.percentileChecker;
+  const Icon = tool ? Calculator : BookOpen;
+  return (
+    <li className={`${workspace.panel} ${styles.resourceCard}`}>
+      <Link href={guide.path} className={`${styles.copy} block h-full`}>
+        <div className={styles.meta}>
+          <Icon size={16} aria-hidden="true" /> {tool ? "Free tool" : "Preparation guide"}
+        </div>
+        <h2 className="font-bold">{guide.title}</h2>
+        <p className="mt-2 text-sm leading-relaxed">{guide.description}</p>
+      </Link>
+    </li>
+  );
+}
+
 export default function ResourceDirectory({ initialPosts }) {
   const userId = useAuthStore(state => state.user?.id);
   const [saved, setSaved] = useState(new Set());
   const [search, setSearch] = useState("");
   const [result, setResult] = useState(null);
   const query = search.trim().toLowerCase();
+  const terms = searchText(query).split(" ");
+  function matches(...fields) {
+    const text = searchText(fields.join(" "));
+    return terms.every(term => text.includes(term));
+  }
+  const guides = resourceGuides.filter(guide =>
+    matches(guide.title, guide.description, guide.searchTerms)
+  ).map(guide => <GuideCard key={guide.path} guide={guide} />);
   const remote = !query && initialPosts ? initialPosts : result?.query === query ? result.posts : null;
   const posts = [
-    ...blogs.filter(post => [post.title, post.excerpt].join(" ").toLowerCase().includes(query)),
-    ...(remote || []).filter(post => !findLocalBlog(post.slug)),
+    ...blogs.filter(post => matches(post.title, post.excerpt)),
+    ...additionalPosts(remote),
   ].sort((a, b) => (
     (featuredOrder.get(a.slug) ?? featuredOrder.size) - (featuredOrder.get(b.slug) ?? featuredOrder.size)
     || new Date(b.publishedAt || 0) - new Date(a.publishedAt || 0)
   ));
+  const firstImage = posts.find(post => post.artwork || post.coverImageUrl);
+  const empty = !posts.length && !guides.length;
 
   useEffect(() => {
     if (!userId) return;
@@ -64,22 +97,25 @@ export default function ResourceDirectory({ initialPosts }) {
 
   return (
     <section id="resource-library" className={workspace.stack} aria-labelledby="blogs-heading">
-      <h1 className="sr-only" id="blogs-heading">Blogs</h1>
+      <h1 className="sr-only" id="blogs-heading">Preparation Hub</h1>
       <div className={styles.search}>
         <Search size={20} aria-hidden="true" />
-        <input type="search" aria-label="Search blogs" placeholder="Search blogs"
+        <input type="search" aria-label="Search blogs, guides and tools" placeholder="Search blogs, guides and tools"
           value={search} onChange={event => setSearch(event.target.value)} />
       </div>
-      {!posts.length && !remote ? (
-        <LoadingSkeleton kind="blogs" gridClass={styles.grid} count={3} label="Finding blogs" />
-      ) : !posts.length ? (
+      {empty && !remote ? (
+        <LoadingSkeleton kind="blogs" gridClass={styles.grid} count={3} label="Finding resources" />
+      ) : empty ? (
         <p role="status">{result?.error
-          ? "No matching local blogs. Other blogs couldn’t load." : "No blogs match your search."}</p>
+          ? "No matching resources. Some blogs couldn’t load." : "No resources match your search."}</p>
       ) : (
         <ul className={styles.grid} data-motion-grid="">
+          {query && guides}
           {posts.map(post => (
-            <BlogCard key={post.slug} post={post} saved={userId && saved.has(bookmarkKey(userId, post.slug))} />
+            <BlogCard key={post.slug} post={post} priority={post === firstImage}
+              saved={userId && saved.has(bookmarkKey(userId, post.slug))} />
           ))}
+          {!query && guides}
         </ul>
       )}
     </section>

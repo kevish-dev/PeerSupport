@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 export default function WhyMbaInterview() {
   return (<>
 
@@ -5,7 +7,7 @@ export default function WhyMbaInterview() {
 
 <p>That is where the interview begins.</p>
 
-<p>After months of preparing for CAT, a candidate may expect the Personal Interview to be a test of knowledge: current affairs, academic concepts, business awareness and confidence under pressure. Those matter. But the question “Why MBA?” asks for something less easily memorised. It asks you to interpret your own choices.</p>
+<p>After months of preparing for CAT, a candidate may expect the Personal Interview to be a test of knowledge: <Link href="/resources/gdpi-wat-preparation">current affairs</Link>, academic concepts, business awareness and confidence under pressure. Those matter. But the question “Why MBA?” asks for something less easily memorised. It asks you to interpret your own choices.</p>
 
 <p>An interviewer is not necessarily looking for one ideal career plan. Different institutions use different selection processes, and no single question has a universal scoring weight. Yet official admissions guidance from organisations such as GMAC and business schools repeatedly points candidates towards the same essentials: clear goals, a credible reason for the degree, self-awareness and a specific understanding of the programme they are applying to. <a href="https://www.gmac.com/resources/learners/how-to-apply/application-guidance/mba-interview-questions" target="_blank" rel="noopener">GMAC's interview guidance</a> explicitly connects the question to career goals and post-MBA expectations.</p>
 
@@ -32,7 +34,7 @@ export default function WhyMbaInterview() {
 
 <p>There is an important distinction here. An interviewer is not asking you to prove that an MBA is the only possible route to success. That would be difficult to defend. They are asking you to show that you understand why it is a sensible next step for you, compared with the alternatives you could pursue.</p>
 
-<h2 id="story">Your answer needs a bridge, not a slogan</h2>
+<h2 id="answer-structure">Your answer needs a bridge, not a slogan</h2>
 
 <p>Many weak answers begin with the destination and skip the journey. “I want to become a business leader” tells the interviewer very little. It does not explain what shaped that ambition, what capability is missing, or how an MBA will help develop it.</p>
 
@@ -115,7 +117,7 @@ export default function WhyMbaInterview() {
 
 <p>Interviewers may follow your answer wherever its logic leads. If you say you want to enter consulting, they may ask what consultants actually do. If you say you want to build a business, they may ask what problem you want to solve. If you say you want to lead, they may ask what leadership has meant in your own experience.</p>
 
-<p>Prepare for the questions that naturally grow out of your answer:</p>
+<p>Prepare for the <Link href="/resources/mba-interview-questions">follow-up questions</Link> that naturally grow out of your answer:</p>
 <ul>
  <li><strong>Why not continue working?</strong> Explain the specific learning or exposure you cannot easily acquire in your current role.</li>
  <li><strong>Why not a specialised master's degree?</strong> Clarify why you need broader management education rather than only deeper technical expertise.</li>
@@ -146,7 +148,7 @@ export default function WhyMbaInterview() {
 
 <p>Next, remove the phrase “I want to develop my skills.” Can you name the skills, explain where the gap comes from and connect them to a role or problem? If not, return to your experiences and goals.</p>
 
-<p>Finally, ask someone to challenge the answer rather than praise it. Ask them to interrupt, question your assumptions and follow the details. A useful mock interview is not a stage on which you perform a prepared speech. It is a test of whether your thinking survives a real conversation.</p>
+<p>Finally, ask someone to challenge the answer rather than praise it. Ask them to interrupt, question your assumptions and follow the details. A useful <Link href="/mba-mock-interviews">mock interview</Link> is not a stage on which you perform a prepared speech. It is a test of whether your thinking survives a real conversation.</p>
 
 <blockquote>Do not memorise a convincing answer to “Why MBA?” Build a reasoned answer that remains convincing when someone asks, “Why?” one more time.</blockquote>
 
@@ -158,7 +160,7 @@ export default function WhyMbaInterview() {
 
 <p>That is the real work behind this question. Not finding the perfect sentence. Understanding your own reason well enough to explain it clearly.</p>
 
-<div className="note"><div className="eyebrow">Prepare with perspective</div><p>Peer Support brings together MBA guidance, student and alumni perspectives, and interview preparation to help aspirants make informed decisions and present their journeys with clarity. Explore <a href="https://peersupport.space" target="_blank" rel="noopener">peersupport.space</a>.</p></div>
+<div className="note"><div className="eyebrow">Prepare with perspective</div><p>Peer Support brings together MBA guidance, student and alumni perspectives, and interview preparation to help aspirants make informed decisions and present their journeys with clarity. See <Link href="/resources/why-an-mba">how one applicant connects a work decision to an MBA</Link>.</p></div>
 
 <h2 id="sources">Sources and further reading</h2>
 <ol className="sources">

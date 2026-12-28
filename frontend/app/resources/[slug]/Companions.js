@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 const essays = {
   "review-a-cat-mock": {
     lead: "At the end of a mock, draw a line down a sheet of paper. On the left, put a question you got wrong. On the right, put one you got right but spent far too long solving. Cover the score. Which question would you most like to see again?",
@@ -6,6 +8,7 @@ const essays = {
     chart: "Where did the attempt go off course?",
     steps: [["Concept", "Couldn’t start", "Rebuild the rule with a worked example."], ["Execution", "Lost the units", "Write the unit beside each intermediate value."], ["Selection", "Stayed too long", "Identify the first cue to leave."]],
     close: "Give the fix a test",
+    practice: <>Use the <Link href="/cat-mock-analysis">CAT mock analysis worksheet</Link> to record the decisions you want to change. Set aside time in your <Link href="/resources/cat-study-plan">weekly CAT study plan</Link> to test them again.</>,
     action: "Before opening the solution, try the question again without a timer. Mark the first line where your reasoning changes. If you still cannot begin, the gap is probably in the concept. If the solution comes easily, look at the choices you made under pressure.",
     end: "For your next mock, choose one behaviour you can observe. Try writing ‘leave when I’ve read the set twice without finding a starting point’ at the top of your scratch sheet. Afterwards, count how often you noticed that moment. That gives you something useful to compare even when the papers vary in difficulty.",
   },
@@ -16,6 +19,7 @@ const essays = {
     chart: "An answer in three moves",
     steps: [["Then", "Delivery improved", "I measured the speed of the system."], ["Now", "Customers still left", "I need to connect behaviour to cost."], ["Next", "A product role", "I want practice making pricing decisions."]],
     close: "Make room for a follow-up",
+    practice: <>Try your <Link href="/resources/why-mba-interview-question#answer-structure">“Why MBA?” answer</Link> aloud, then ask a friend to pick a <Link href="/resources/mba-interview-questions">follow-up question</Link> you haven’t rehearsed.</>,
     action: "The next question might be ‘Why can’t you learn that on the job?’ Take it seriously. Describe what you’ve tried already, what it taught you and where you ran out of opportunities. A student can use the same approach with an internship or a college project.",
     end: "Read the programme handbook before naming a course. Pick one assignment or project you could use to revisit that original decision. Practise with a friend who interrupts halfway through. If you can return to the example without restarting your script, you know the story well enough.",
   },
@@ -26,6 +30,7 @@ const essays = {
     chart: "From an adjective to an example",
     steps: [["Observe", "The desk was empty", "What did you see?"], ["Act", "Move the collection", "What did you personally change?"], ["Reflect", "Timing mattered", "What would you do differently now?"]],
     close: "Keep the scale honest",
+    practice: <>Check your dates and responsibilities against the <Link href="/resources/mba-profile-checklist">MBA profile checklist</Link>. If the project was part of a job, practise <Link href="/resources/gap-years-academics-work-experience#work">explaining your contribution in an interview</Link>.</>,
     action: "The volunteer can write about noticing a pattern and testing an idea without claiming to have transformed the entire campaign. If you know what happened afterwards, include it. If you lack a reliable number, explain what you observed and what remains uncertain.",
     end: "Underline the verbs in your draft. Circle the actions that belong to your team and put a box around your own contribution. Then read the school’s prompt again. Keep this scene only if the lesson helps answer that particular question. Sometimes your best anecdote belongs in a different application.",
   },
@@ -36,6 +41,7 @@ const essays = {
     chart: "Three windows into a weekday",
     steps: [["Morning", "Class preparation", "What did you read the night before?"], ["Afternoon", "Group work", "How did your team divide the task?"], ["Evening", "Time off", "What could you skip on a busy day?"]],
     close: "Ask for a second Tuesday",
+    practice: <>Use your notes to explain <Link href="/resources/why-mba-interview-question#school">why this particular programme fits your goals</Link>. Once you’ve chosen a school, build your <Link href="/resources#mba-transition-guide">MBA transition plan</Link>.</>,
     action: "Find someone with different priorities. A student organising a festival and one preparing for a career switch might inhabit the same campus in very different ways. Ask both what changed during recruitment and which parts of their routine survived.",
     end: "When the conversation ends, write down one thing you would enjoy and one thing you would find difficult. Separate programme requirements from habits and preferences. If the biggest concern is a requirement, check the handbook. If it is a habit, ask how another student handles it. This small distinction can change the questions you take into your next campus visit.",
   },
@@ -61,5 +67,6 @@ export default function Companion({ slug }) {
     <h2>{essay.close}</h2>
     <p>{essay.action}</p>
     <p>{essay.end}</p>
+    <p>{essay.practice}</p>
   </>;
 }

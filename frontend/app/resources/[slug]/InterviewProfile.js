@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 export default function InterviewProfile() {
   return (<>
 
@@ -29,7 +31,7 @@ export default function InterviewProfile() {
 
 <p>Equally, learning does not require a dramatic transformation. Sometimes the lesson is practical: you learned to plan better, ask for help earlier, manage competing responsibilities or make a more informed career decision. Specific and believable reflection is more useful than claiming that every setback made you stronger.</p>
 
-<h2 id="journey-grid framework">A structure for explaining the difficult parts</h2>
+<h2 id="answer-framework">A structure for explaining the difficult parts</h2>
 <p>When candidates feel anxious, they often over-explain. They begin with a long defence, add details that were never asked for and finish without answering the original question. A simple structure can keep the response composed.</p>
 
 <div className="visual">
@@ -94,7 +96,7 @@ export default function InterviewProfile() {
 <p>Also remember that academic eligibility and interview explanation are separate matters. An institute's published criteria determine whether you meet its requirements and how academic performance is considered. A thoughtful explanation does not override a formal eligibility rule.</p>
 
 <h2 id="work">Explaining work experience: move beyond the job title</h2>
-<p>Work experience is often presented as a list: company, designation, duration and responsibilities. In an MBA interview, that is only the beginning. The panel may want to understand what you actually contributed, what you observed about organisations and why your experience has led you towards management education.</p>
+<p>Work experience is often presented as a list: company, designation, duration and responsibilities. In an MBA interview, that is only the beginning. The panel may want to understand what you actually contributed, what you observed about organisations and <Link href="/resources/why-mba-interview-question">why your experience has led you towards management education</Link>.</p>
 
 <p>A short tenure is not automatically a weakness. But if you changed jobs frequently, left a role quickly or have a period of unemployment between roles, be ready to explain the sequence accurately. Avoid criticising former managers or employers. Explain the professional context, your decision and what you would consider more carefully today.</p>
 
@@ -147,7 +149,7 @@ export default function InterviewProfile() {
  <li><strong>What did you contribute at work?</strong> Separate your actions from the team's overall result and be ready to discuss the details.</li>
 </ul>
 
-<p>Prepare the facts behind every claim. If you mention a project, know its objective, your role, the difficulty and the outcome. If you mention an improvement in academic performance, know the semesters or subjects involved. If you describe a gap, be clear about the timeline. Specificity makes an answer credible.</p>
+<p>Use the <Link href="/resources/mba-profile-checklist">MBA profile checklist</Link> to prepare the facts behind every claim. If you mention a project, know its objective, your role, the difficulty and the outcome. If you mention an improvement in academic performance, know the semesters or subjects involved. If you describe a gap, be clear about the timeline. Specificity makes an answer credible.</p>
 
 <h2 id="avoid">The mistakes that make a profile concern worse</h2>
 <p>Often, the problem is not the gap, grade or job history. It is the way a candidate responds when asked about it.</p>
@@ -173,7 +175,7 @@ export default function InterviewProfile() {
 
 <blockquote>Your past does not need to look flawless. Your explanation needs to be honest, your reflection needs to be real, and your next step needs to make sense.</blockquote>
 
-<div className="note"><div className="eyebrow">Prepare with perspective</div><p>Peer Support brings together MBA guidance, student and alumni perspectives, and interview preparation to help aspirants understand their profiles and communicate their journeys with clarity. Explore <a href="https://peersupport.space" target="_blank" rel="noopener">peersupport.space</a>.</p></div>
+<div className="note"><div className="eyebrow">Prepare with perspective</div><p>Peer Support brings together MBA guidance, student and alumni perspectives, and interview preparation to help aspirants understand their profiles and communicate their journeys with clarity. Try a <Link href="/mba-mock-interviews">mock interview with a mentor</Link>.</p></div>
 
 <h2 id="sources">Sources and further reading</h2>
 <ol className="sources">

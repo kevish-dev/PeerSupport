@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { ArrowDown } from "lucide-react";
 import PublicShell from "../../../components/public/PublicShell";
 import { blogs, findLocalBlog } from "../../../lib/blogs";
+import { editorialGuides } from "../../../lib/editorialGuides";
 import IimShortlisting from "./IimShortlisting";
 import InterviewProfile from "./InterviewProfile";
 import AfterCat from "./AfterCat";
@@ -15,7 +16,7 @@ import BlogCard from "../BlogCard";
 import RecommendationStrip from "./RecommendationStrip";
 import { resolveUploadUrl } from "../../../lib/api";
 import { getPublicContent } from "../../../lib/publicContent";
-import { absoluteUrl, JsonLd, ORGANIZATION_ID, pageMetadata, resourcePath, summarize } from "../../../lib/seo";
+import { absoluteUrl, blogBreadcrumbJsonLd, JsonLd, organizationJsonLd, pageMetadata, resourcePath, summarize } from "../../../lib/seo";
 
 import workspace from "../../../components/shared/Workspace.module.css";
 import styles from "./Blog.module.css";
@@ -43,11 +44,33 @@ const relatedReading = new Map([
 ]);
 
 function recommendedBlogs(slug) {
-  // Fill missing picks from the catalogue, skipping alternate editions of the same article.
-  const originals = new Map(blogs.filter(blog => !blog.canonicalSlug && blog.slug !== slug)
+  const originals = new Map(blogs.filter(blog => blog.slug !== slug)
     .map(blog => [blog.slug, blog]));
   const order = new Set([...(relatedReading.get(slug) || []), ...originals.keys()]);
   return [...order].map(key => originals.get(key)).filter(Boolean).slice(0, 3);
+}
+
+// CMS articles are plain text. Keep the author's copy intact and link only to known guides.
+const topicGuides = [
+  [/\b(?:percentiles?|cut[ -]?offs?|shortlists?|shortlisting)\b/i, editorialGuides.percentileChecker],
+  [/\b(?:gd|gdpi|wat|group discussions?|current affairs)\b/i, editorialGuides.gdpiWat],
+  [/\b(?:interviews?|pi)\b/i, editorialGuides.interviewQuestions],
+  [/\b(?:profile|academics|gap years?|work experience|sop)\b/i, editorialGuides.profileChecklist],
+  [/\b(?:mocks?|test series)\b/i, editorialGuides.mockAnalysis],
+  [/\b(?:cat|varc|dilr|quant|qa)\b/i, editorialGuides.studyPlan],
+];
+
+function PublishedArticle({ post }) {
+  const topics = [post.title, ...(post.tags || [])].join(" ");
+  const guide = topicGuides.find(([pattern]) => pattern.test(topics))?.[1];
+  return (
+    <>
+      {post.content.split(/\n{2,}/).filter(block => block.trim()).map((block, i) => (
+        <p key={i} className="whitespace-pre-wrap">{block.trim()}</p>
+      ))}
+      {guide && <p>Related guide · <Link href={guide.path}>{guide.title}</Link></p>}
+    </>
+  );
 }
 
 async function fetchPost(slug) {
@@ -57,16 +80,22 @@ async function fetchPost(slug) {
   return data?.post?.status === "PUBLISHED" ? data.post : null;
 }
 
+function articleCover(post) {
+  const src = post.artwork || resolveUploadUrl(post.coverImageUrl);
+  return src ? { url: absoluteUrl(src), ...post.cover } : undefined;
+}
+
 export async function generateMetadata({ params }) {
   const post = await fetchPost(params.slug);
   if (!post) notFound();
 
   return pageMetadata({
-    path: resourcePath(post.canonicalSlug || post.slug),
+    path: resourcePath(post.slug),
     type: "article",
+    blogFeed: true,
     title: post.title,
     description: post.description || summarize(post.excerpt || post.content),
-    image: post.artwork || resolveUploadUrl(post.coverImageUrl) || undefined,
+    image: articleCover(post),
     publishedTime: post.publishedAt || undefined,
     modifiedTime: post.updatedAt || undefined,
   });
@@ -76,45 +105,60 @@ export default async function BlogPage({ params }) {
   const post = await fetchPost(params.slug);
   if (!post) notFound();
 
-  const canonicalSlug = post.canonicalSlug || post.slug;
-  const path = resourcePath(canonicalSlug);
-  const JournalReader = journalReaders.get(canonicalSlug);
+  const path = resourcePath(post.slug);
+  const JournalReader = journalReaders.get(post.slug);
   const scoreGuide = JournalReader === FinalAdmissionScore;
   const sidebarActions = scoreGuide && !!post.authorBio;
   const actions = <BlogActions key={post.slug} slug={post.slug} title={post.title} inline={sidebarActions} />;
-  const cover = post.artwork || resolveUploadUrl(post.coverImageUrl) || blogs[0].artwork;
-  const recommendations = recommendedBlogs(canonicalSlug);
+  const cover = articleCover(post);
+  const { "@context": context, ...publisher } = organizationJsonLd();
+  const recommendations = recommendedBlogs(post.slug);
   const articleJsonLd = {
-    "@context": "https://schema.org",
+    "@context": context,
     "@type": "BlogPosting",
+    url: absoluteUrl(path),
+    inLanguage: "en-IN",
     headline: post.title,
     description: post.description || summarize(post.excerpt || post.content),
     datePublished: post.publishedAt || undefined,
     dateModified: post.updatedAt || undefined,
     author: post.authorName ? { "@type": post.authorType || "Person", name: post.authorName } : undefined,
     editor: post.editorName ? { "@type": "Person", name: post.editorName } : undefined,
-    publisher: { "@id": ORGANIZATION_ID },
+    publisher,
     mainEntityOfPage: absoluteUrl(path),
-    image: absoluteUrl(cover),
+    image: cover?.url,
   };
 
   const byline = post.authorHref ? (
     <Link href={post.authorHref}>{post.authorName}</Link>
   ) : post.authorName;
-  const details = [post.publishedAt && new Date(post.publishedAt).toLocaleDateString("en-IN", {
+  const formatDate = value => value && new Date(value).toLocaleDateString("en-IN", {
     day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata",
-  }), post.readingMinutes && `${post.readingMinutes} min read`].filter(Boolean).join("   ·   ");
+  });
+  const published = formatDate(post.publishedAt);
+  const updated = formatDate(post.updatedAt);
 
   return (
     <PublicShell immersive>
+      <JsonLd data={blogBreadcrumbJsonLd({ label: post.title, path })} />
       <JsonLd data={articleJsonLd} />
       <article className={scoreGuide ? scoreStyles.feature : undefined}>
         <header className={styles.hero}>
-          <img data-motion-cover="" src={cover} alt="" fetchPriority="high" />
+          {cover && (
+            <img data-motion-cover="" src={post.artwork || cover.url} alt={cover.alt || ""}
+              width={cover.width} height={cover.height} loading="eager" fetchPriority="high" />
+          )}
           <div>
             <Link href="/resources#resource-library">Blogs</Link>{post.journal && `　/　${post.journal}`}
             <h1>{post.title}</h1>
-            <p>{byline}{byline && details && "   ·   "}{details}</p>
+            <p>
+              {byline}
+              {published && <>{byline && "   ·   "}<time dateTime={post.publishedAt}>{published}</time></>}
+              {updated && updated !== published && (
+                <>{(byline || published) && "   ·   "}Updated <time dateTime={post.updatedAt}>{updated}</time></>
+              )}
+              {post.readingMinutes && <>{(byline || published || updated) && "   ·   "}{post.readingMinutes} min read</>}
+            </p>
           </div>
           <a href="#story" aria-label="Read blog"><ArrowDown /></a>
         </header>
@@ -133,9 +177,7 @@ export default async function BlogPage({ params }) {
             {post.caption && <p className="caption-small">{post.caption}</p>}
             {JournalReader ? <JournalReader /> :
               post.artwork ? <Companion slug={post.slug} /> :
-              post.content.split(/\n{2,}/).filter(block => block.trim()).map((block, i) => (
-                <p key={i} className="whitespace-pre-wrap">{block.trim()}</p>
-              ))}
+              <PublishedArticle post={post} />}
           </div>
         </div>
       </article>

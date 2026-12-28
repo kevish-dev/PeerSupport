@@ -1,10 +1,12 @@
 import { blogs } from "../lib/blogs";
+import { retiredBlogs } from "../lib/blogRedirects.mjs";
 import { absoluteUrl, PUBLIC_ROUTES, SITE_INDEXABLE, mentorProfilePath, resourcePath } from "../lib/seo";
 import { getPublicContent } from "../lib/publicContent";
 import { editorialCollections, editorialGuides } from "../lib/editorialGuides";
 
 export const revalidate = 300;
-const editorialDates = new Map(Object.values(editorialGuides).map(({ path, publishedAt, updatedAt }) => [path, updatedAt || publishedAt]));
+const guidesByPath = new Map(Object.values(editorialGuides).map(guide => [guide.path, guide]));
+const localBlogSlugs = new Set(blogs.map(({ slug }) => slug));
 
 async function listPublicEntries(path, key) {
   const entries = [];
@@ -20,10 +22,11 @@ async function listPublicEntries(path, key) {
   return entries;
 }
 
-function sitemapEntry(path, date) {
+function sitemapEntry(path, { updatedAt, publishedAt } = {}) {
+  const lastModified = Math.max(...[updatedAt, publishedAt].map(date => Date.parse(date)).filter(Number.isFinite));
   return {
     url: absoluteUrl(path),
-    ...(date && Number.isFinite(Date.parse(date)) && { lastModified: new Date(date) }),
+    ...(Number.isFinite(lastModified) && { lastModified: new Date(lastModified) }),
   };
 }
 
@@ -35,13 +38,15 @@ export default async function sitemap() {
     listPublicEntries("/content/posts", "posts"),
   ]);
   const entries = [
-    ...blogs.filter(blog => !blog.canonicalSlug).map(blog => sitemapEntry(resourcePath(blog.slug), blog.publishedAt)),
-    ...PUBLIC_ROUTES.map((path) => sitemapEntry(path, editorialDates.get(path))),
-    ...mentors.filter((mentor) => mentor.id).map((mentor) => sitemapEntry(mentorProfilePath(mentor.id), mentor.updatedAt)),
+    ...blogs.map(blog => sitemapEntry(resourcePath(blog.slug), blog)),
+    ...PUBLIC_ROUTES.map((path) => sitemapEntry(path, guidesByPath.get(path))),
+    ...mentors.filter((mentor) => mentor.id).map((mentor) => sitemapEntry(mentorProfilePath(mentor.id), mentor)),
     ...articles.filter((article) => article.slug && article.status === "PUBLISHED"
-      && !editorialDates.has(resourcePath(article.slug))
+      && !localBlogSlugs.has(article.slug)
+      && !retiredBlogs.has(article.slug)
+      && !guidesByPath.has(resourcePath(article.slug))
       && resourcePath(article.slug) !== editorialCollections.interviewExperiences.path)
-      .map((article) => sitemapEntry(resourcePath(article.slug), article.updatedAt || article.publishedAt)),
+      .map((article) => sitemapEntry(resourcePath(article.slug), article)),
     ...Object.values(editorialCollections)
       .filter(({ tag }) => articles.some((article) => article.status === "PUBLISHED" && article.tags?.includes(tag)))
       .map(({ path }) => sitemapEntry(path)),

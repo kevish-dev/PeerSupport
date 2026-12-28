@@ -1,50 +1,81 @@
 import Link from "next/link";
-import { ArrowRight, Compass, MessageSquareText, Users } from "lucide-react";
+import { Suspense } from "react";
+import { ArrowRight, ClipboardCheck, MessagesSquare, TrendingUp } from "lucide-react";
+import BlogCard from "../../app/resources/BlogCard";
+import { editorialGuides as guides } from "../../lib/editorialGuides";
+import { readPublicIndex } from "../../lib/publicContent";
+import { latestArticles } from "../../lib/resourceCatalog";
+import workspace from "../shared/Workspace.module.css";
 import HeadingReveal from "./HeadingReveal";
 import styles from "./PreparationHub.module.css";
 
-const features = [
+const groups = [
   {
-    title: "Daily Practice",
-    description: "Sharpen your interview answers with 1–2 new questions a day.",
-    tag: "Daily",
-    icon: MessageSquareText,
+    title: "Trending CAT resources",
+    icon: TrendingUp,
+    links: [
+      ["/resources/shortlisting-business-schools", "How IIMs shortlist after CAT"],
+      [guides.studyPlan.path, "CAT study plan for working professionals"],
+      [guides.mockAnalysis.path, "CAT mock analysis worksheet"],
+    ],
   },
   {
-    title: "Personalised Prep Guide",
-    description: "Get a plan built around your profile, goals and target schools.",
-    tag: "Made for you",
-    icon: Compass,
+    title: "Free admission tools",
+    icon: ClipboardCheck,
+    links: [
+      [guides.percentileChecker.path, "CAT percentile and IIM cutoff checker"],
+      [guides.profileChecklist.path, "MBA profile evaluation checklist"],
+      ["/resources#mba-transition-guide", "Personalised MBA Transition Guide"],
+    ],
   },
   {
-    title: "GD Sessions",
-    description: "Practise group discussions with fellow aspirants and speak with confidence.",
-    tag: "Weekly",
-    icon: Users,
+    title: "Interview preparation guides",
+    icon: MessagesSquare,
+    links: [
+      [guides.interviewPreparation.path, "Seven-day IIM interview preparation plan"],
+      [guides.interviewQuestions.path, "MBA PI questions and follow-ups"],
+      [guides.gdpiWat.path, "GDPI and WAT preparation"],
+    ],
   },
 ];
 
+function ArticleCards({ posts }) {
+  return latestArticles(posts).map(post => <BlogCard key={post.slug} post={post} heading="h4" />);
+}
+
+async function LatestArticles() {
+  const data = await readPublicIndex("/content/posts?limit=24");
+  return <ArticleCards posts={data?.posts} />;
+}
+
 export default function PreparationHub() {
   return (
-    <section className={styles.hub} aria-labelledby="preparation-hub-heading" data-replay-public-copy="">
+    <section className={`${styles.hub} ${workspace.palette}`} aria-labelledby="preparation-hub-heading" data-replay-public-copy="">
       <header>
         <h2 id="preparation-hub-heading"><HeadingReveal>Preparation Hub</HeadingReveal></h2>
-        <p>Small steps every day, a stronger you on interview day.</p>
       </header>
-      <ul className={styles.features}>
-        {features.map(({ title, description, tag, icon: Icon }) => (
-          <li key={title}>
-            <div className={styles.meta}>
-              <Icon size={30} strokeWidth={1.65} aria-hidden="true" />
-              <span>{tag}</span>
-            </div>
-            <h3>{title}</h3>
-            <p>{description}</p>
-          </li>
+      <div className={styles.latest}>
+        <h3>Latest MBA articles</h3>
+        <ul className={styles.features}>
+          <Suspense fallback={<ArticleCards />}>
+            <LatestArticles />
+          </Suspense>
+        </ul>
+      </div>
+      <div className={styles.features}>
+        {groups.map(({ title, icon: Icon, links }) => (
+          <div key={title} className={styles.group}>
+            <h3><Icon size={21} aria-hidden="true" />{title}</h3>
+            <ul>
+              {links.map(([href, label]) => (
+                <li key={href}><Link href={href}>{label} <ArrowRight size={16} aria-hidden="true" /></Link></li>
+              ))}
+            </ul>
+          </div>
         ))}
-      </ul>
+      </div>
       <Link href="/resources" className={styles.start}>
-        Start preparing <ArrowRight size={16} aria-hidden="true" />
+        Explore all resources <ArrowRight size={16} aria-hidden="true" />
       </Link>
     </section>
   );

@@ -40,6 +40,7 @@ export default function CatMentorshipPage() {
       { href: "/cat-mock-analysis", label: "Review your mock with a free CAT analysis worksheet" },
       { href: "/resources/cat-study-plan", label: "Build a CAT study plan around a full-time job" },
       { href: "/resources/cat-percentile-checker", label: "Check published IIM sectional and overall CAT cutoffs" },
+      { href: "/resources/after-cat", label: "Plan your next steps after the CAT results" },
       { href: "/mba-mock-interviews", label: "Preparing for interviews? Explore MBA mock interviews" },
       { href: "/resources", label: "Browse CAT and MBA preparation guides" },
     ]} />;

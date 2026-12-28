@@ -44,6 +44,7 @@ export default function MbaMockInterviewsPage() {
     related={[
       { href: "/resources/iim-interview-preparation", label: "Use the seven-day IIM interview preparation plan" },
       { href: "/resources/mba-interview-questions", label: "Practise MBA interview questions and follow-ups" },
+      { href: "/resources/why-mba-interview-question", label: "Build a personal answer to “Why MBA?”" },
       { href: "/resources/gdpi-wat-preparation", label: "Prepare current affairs and domain topics for GD, PI and WAT" },
       { href: "/resources/mba-profile-checklist", label: "Review your MBA application profile" },
       { href: "/cat-mentorship", label: "Explore one-to-one CAT mentorship" },

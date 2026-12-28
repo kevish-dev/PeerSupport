@@ -78,6 +78,7 @@
   margin-bottom: 1em;
 }
 .story h2 { margin-top: 2em; color: var(--ink); font: bold 1.75em/1.15 Georgia,serif; letter-spacing: -.025em; text-wrap: balance; }
+.story h2[id] { scroll-margin-top: var(--section-gap); }
 .story :global(.standfirst)::first-letter { float:left; font-size: 3.9em; line-height: .85; padding: .09em .1em 0 0; color: var(--accent); }
 .story :is(ul,ol) { list-style: revert; padding-left: 1.2em; }
 .story li + li { margin-top: .7rem; }
@@ -251,5 +252,4 @@
 .story :global(.compare-card) p + p { margin-top: .8rem; }
 .story :global(.profile-image) { display: block; margin: 1.5rem 0 0; max-width: 36rem; cursor: zoom-in; }
 .story :global(.profile-image) img { width: 100%; height: auto; }
-.hero img[src$="after-cat-2.webp"] { object-position: 79% center; }
 .hero img[src$="gap-years.webp"] { object-position: 30% center; }

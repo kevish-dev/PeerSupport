@@ -16,6 +16,7 @@ export default function GdpiWatPreparationPage() {
     <GuideArticle guide={guide}
       answer="Prepare for GD, PI and WAT by turning one current issue into a group discussion, a spoken answer and a short essay. Review subjects you can connect to your degree or work, and confirm the actual assessment format and time limit in your invitation."
       related={[
+        { href: "/resources/gap-years-academics-work-experience#work", label: "Explain what you contributed at work in a personal interview" },
         { href: editorialGuides.interviewPreparation.path, label: "Use the IIM interview plan and mock interview worksheet" },
         { href: editorialGuides.interviewQuestions.path, label: "Practise personal interview questions and follow-ups" },
         { href: "/mba-mock-interviews", label: "Explore MBA mock interview sessions" },

@@ -9,13 +9,14 @@ const dateFormat = new Intl.DateTimeFormat("en-IN", {
   day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata",
 });
 
-export default function BlogCard({ post, saved, heading: Heading = "h2" }) {
+export default function BlogCard({ post, saved, priority = false, heading: Heading = "h2" }) {
   const image = post.artwork || resolveUploadUrl(post.coverImageUrl);
 
   return (
     <li className={`${workspace.panel} ${styles.resourceCard}`}>
       <Link href={resourcePath(post.slug)} className="flex h-full flex-col">
-        {image && <img src={image} loading="lazy" decoding="async" alt="" />}
+        {image && <img src={image} loading={priority ? "eager" : "lazy"}
+          fetchPriority={priority ? "high" : undefined} decoding="async" alt="" />}
         <div className={styles.copy}>
           <div className={styles.meta}>
             {!!post.readingMinutes && <span className="inline-flex items-center gap-1">

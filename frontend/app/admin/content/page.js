@@ -233,16 +233,16 @@ function PostModal({ open, post, onClose, onSaved }) {
           <Input value={form.title ?? ""} onChange={set("title")} maxLength={200} />
         </Field>
 
-        <Field label="Excerpt" hint="Shown on the article card and in search results">
+        <Field label="Excerpt" hint="Answer the reader’s main question in one or two sentences. This also supplies the search description.">
           <Textarea value={form.excerpt ?? ""} onChange={set("excerpt")} rows={2} maxLength={400} />
         </Field>
 
-        <Field label="Body" required hint="Separate paragraphs with a blank line">
+        <Field label="Body" required hint="Separate paragraphs with a blank line. Include a practical example and cite the source and admissions cycle for policy claims.">
           <Textarea value={form.content ?? ""} onChange={set("content")} rows={12} />
         </Field>
 
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Cover image URL">
+          <Field label="Cover image URL" hint="Use a public landscape image at least 1,200 px wide. Aim for 16:9 with minimal text.">
             <Input value={form.coverImageUrl ?? ""} onChange={set("coverImageUrl")} placeholder="https://…" />
           </Field>
           <Field label="Tags" hint="Comma separated">

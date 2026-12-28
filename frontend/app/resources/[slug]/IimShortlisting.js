@@ -1,7 +1,9 @@
+import Link from "next/link";
+
 export default function IimShortlisting() {
   return (<>
 
-<p className="standfirst">There is a particular kind of uncertainty in the weeks before CAT results. You have completed the examination, estimated your performance and perhaps checked more percentile predictors than you intended. Now the question is no longer just how you performed. It is whether your performance, academic history and experiences will translate into an IIM interview call.</p>
+<p className="standfirst">CAT 2026 results were declared on <strong>23 December 2026</strong>. Open your scorecard from the <a href="https://iimcat.ac.in/">official CAT portal</a> alongside the admission policy for your preferred IIM. Which parts of your application will the institute use to decide who gets an interview?</p>
 <p>For one candidate, the concern is a low graduation score. For another, it is being a fresher. Someone else may have a strong overall percentile but be unsure about a sectional score. The common thread is the same: <strong>what does an IIM actually look at when it decides whom to shortlist?</strong></p>
 <p>The answer is not one universal formula. Each IIM publishes its own admission policy, defines its own eligibility filters and assigns its own weight to the components it considers. Understanding those differences is more useful than treating last year's cutoff as a promise.</p>
 <div className="note"><div className="eyebrow">A useful distinction</div><p><strong>CAT percentile is not an admission decision.</strong> It is one input into an institute-specific process. Eligibility, interview shortlisting and final selection are separate stages, and the rules can differ by programme and admission year.</p></div>
@@ -16,7 +18,7 @@ export default function IimShortlisting() {
 </div><div className="caption-small">Meeting a minimum cutoff does not guarantee an interview call. An interview call does not guarantee admission.</div></div></div>
 
 <h2>What sits behind an IIM shortlist?</h2>
-<p>Think of your application as a profile with several dimensions. An institute may use some of these dimensions in its initial screening, some in its composite score and others during final selection. The mix is not identical across IIMs.</p>
+<p>Think of your application as a profile with several dimensions. An institute may use some of these dimensions in its initial screening, some in its composite score and others during final selection. You can <Link href="/resources/iim-final-admission-score-calculation#compare-iims">compare the final score formulas for five IIMs</Link> to see how the weights differ.</p>
 <div className="visual"><div className="visual-head"><div className="tag">The candidate, in context</div><h3>Five dimensions that may shape the evaluation</h3><p>These are common policy dimensions, not a universal scoring formula. Each institute decides which ones apply and how they are measured.</p></div>
 <div className="panel"><div className="factor-grid">
  <div className="factor"><div className="ico"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M4 19V5m0 14h17M8 15l3-4 3 2 5-7"/></svg></div><div><b>CAT performance</b><small>Overall and sectional scores, scaled scores and minimum qualifying thresholds.</small></div></div>
@@ -60,9 +62,9 @@ export default function IimShortlisting() {
 <p>For example, IIM Calcutta's 2027–29 policy explicitly states that actual section-wise and overall CAT percentile cutoffs may be higher than the minimum thresholds, depending on the number of candidates called for interview. It then uses a composite score to shortlist from the eligible pool.</p>
 <div className="callout"><strong>Minimum cutoff ≠ interview-call guarantee.</strong><p>Clear the stated eligibility filters first. Then understand how the institute ranks or evaluates the eligible pool. These are two different questions.</p></div>
 
-<h2>What should you do when the CAT result arrives?</h2>
-<p>Use the result as verified input, not as a verdict on your future. Start by recording the official overall and sectional scores. Then compare your profile against each institute's published policy separately.</p>
-<div className="visual"><div className="visual-head"><div className="tag">Your next steps</div><h3>Turn uncertainty into a clear profile review</h3><p>A practical sequence for the days around the result and shortlist announcements.</p></div>
+<h2>How do you check your profile against an IIM’s criteria?</h2>
+<p>Compare the overall, VARC, DILR and QA percentiles on your scorecard with the minimums for your category and programme. You can use the <Link href="/resources/cat-percentile-checker">IIM cutoff checker</Link> for Calcutta and Lucknow. Then use the <Link href="/resources/mba-profile-checklist">MBA profile checklist</Link> to gather the academic marks and employment details you’ll need to assess the rest of your application.</p>
+<div className="visual"><div className="visual-head"><div className="tag">Your next steps</div><h3>Review each programme separately</h3><p>Keep a copy of the policy and record the next action for each application.</p></div>
 <div className="panel"><div className="journey-grid">
  <div className="journey-card"><div className="num">01</div><b>Verify your score</b><span>Use the official scorecard. Keep overall and sectional percentiles separate.</span></div>
  <div className="journey-card"><div className="num">02</div><b>Collect your records</b><span>Class 10, Class 12, graduation marksheets and employment documents.</span></div>
@@ -73,7 +75,7 @@ export default function IimShortlisting() {
 </div></div></div>
 
 <h2>Prepare for the candidate the interview panel will meet</h2>
-<p>Once the shortlist process begins, preparation needs to become more personal. You may be asked to explain your academic choices, discuss subjects from graduation, describe your work and connect your experiences to your motivation for an MBA.</p>
+<p>Start with the details you submitted in your application. Pick one academic choice, a subject from graduation and an experience at work or college. For each one, practise answering a <Link href="/resources/mba-interview-questions">personal interview question and a follow-up</Link> in your own words.</p>
 <p>Do not begin by memorising a collection of model answers. Begin by understanding your own story. What decisions brought you here? What did you learn from them? What do you want to learn through management education? What kind of work do you hope to do afterwards?</p>
 <div className="visual"><div className="visual-head"><div className="tag">The preparation desk</div><h3>Five areas worth strengthening before the call</h3></div>
 <div className="panel">
@@ -89,7 +91,7 @@ export default function IimShortlisting() {
 <p>That is why comparing yourself with a generic cutoff chart can only take you so far. The more useful work is to understand the policy, evaluate your own profile honestly and prepare for the conversations that may follow.</p>
 <p>At Peer Support, we believe excellent MBA expertise should help candidates make the most of the best B-school opportunities they receive. That means learning from people who have navigated the process, asking better questions and preparing with context rather than relying on rehearsed answers alone.</p>
 <div className="pull">Your CAT percentile is one part of your application. Your understanding, preparation and judgement shape what you do with the opportunity that follows.</div>
-<div className="note"><div className="eyebrow">Continue your MBA journey with Peer Support</div><p>Explore first-hand B-school experiences, connect with mentors and prepare for the interviews that could shape your next two years.</p><a className="cta" href="https://peersupport.space/" target="_blank" rel="noopener">Explore Peer Support ↗</a><a className="cta outline" href="https://peersupport.space/resources/" target="_blank" rel="noopener">Explore resources ↗</a></div>
+<div className="note"><div className="eyebrow">Continue your MBA journey with Peer Support</div><p>Explore first-hand B-school experiences, connect with mentors and prepare for the interviews that could shape your next two years.</p><Link className="cta" href="/find-mentors">Find a B-school mentor</Link><Link className="cta" href="/resources/iim-interview-preparation">Plan your IIM interview preparation</Link></div>
 
 <h2>Sources and further reading</h2>
 <ol className="sources">

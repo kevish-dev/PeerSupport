@@ -101,7 +101,7 @@ export default function IimInterviewGuide() {
         </section>
         <section>
           <h2 className="text-xl font-bold text-[var(--ink)]">Official admissions sources</h2>
-          <p className="mt-3">Use your programme and admissions cycle to check how shortlisting, interviews and writing assessments work. Confirm any dates or requirements against the latest instructions from the school.</p>
+          <p className="mt-3">You can <Link href="/resources/iim-final-admission-score-calculation#compare-iims" className="font-semibold text-[var(--accent)] underline underline-offset-4">compare interview weights across five IIMs</Link>. Check the latest policy for your programme and admissions cycle to confirm the dates, requirements and scoring rules.</p>
           <ul className="mt-3 list-disc space-y-2 pl-5">
             <li><a className="font-semibold text-[var(--accent)] hover:underline" href="https://iima.ac.in/academics/mba/admissions">IIM Ahmedabad MBA admissions</a></li>
             <li><a className="font-semibold text-[var(--accent)] hover:underline" href="https://www.iimb.ac.in/admissions/pgp-admissions">IIM Bangalore PGP admissions</a></li>

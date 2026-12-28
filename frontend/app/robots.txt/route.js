@@ -34,8 +34,8 @@ export function GET() {
     "",
     "# Machine-readable site information",
     `Host: ${SITE_URL}`,
-    `Context: ${absoluteUrl("/context.json")}`,
-    `LLMs: ${absoluteUrl("/llms.txt")}`,
+    `# Site context: ${absoluteUrl("/context.json")}`,
+    `# LLM overview: ${absoluteUrl("/llms.txt")}`,
   ] : ["User-agent: *", "Disallow: /"];
 
   return new Response(`${lines.join("\n")}\n`, {

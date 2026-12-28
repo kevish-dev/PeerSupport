@@ -30,16 +30,20 @@ export const absoluteUrl = (path) => new URL(path, SITE_URL).href;
 export const mentorProfilePath = (id) => `/mentors/${encodeURIComponent(id)}`;
 export const resourcePath = (slug) => `/resources/${encodeURIComponent(slug)}`;
 export const ORGANIZATION_ID = absoluteUrl("/#organization");
+export const BLOG_FEED_URL = absoluteUrl("/feed.xml");
 
 const socialTitle = (title) => `${title} | ${SITE_NAME}`;
 
-export function pageMetadata({ path, title, description, image, type = "website", robots, ...details }) {
+export function pageMetadata({ path, title, description, image, type = "website", robots, blogFeed = false, ...details }) {
   const displayTitle = path === "/" ? `${SITE_NAME} | ${title}` : socialTitle(title);
   return {
     title: path === "/" ? { absolute: displayTitle } : title,
     description,
     ...(robots && { robots }),
-    alternates: { canonical: path },
+    alternates: {
+      canonical: path,
+      ...(SITE_INDEXABLE && (blogFeed || path === "/") && { types: { "application/rss+xml": BLOG_FEED_URL } }),
+    },
     openGraph: {
       type,
       siteName: SITE_NAME,
@@ -97,6 +101,15 @@ export function breadcrumbJsonLd(items) {
       item: absoluteUrl(path),
     })),
   };
+}
+
+export function blogBreadcrumbJsonLd(article) {
+  const items = [
+    { label: "Home", path: "/" },
+    { label: "Blogs", path: "/resources" },
+  ];
+  if (article) items.push(article);
+  return breadcrumbJsonLd(items);
 }
 
 export function JsonLd({ data }) {
