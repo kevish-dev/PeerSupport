@@ -11,6 +11,7 @@ export const SITE_INDEXABLE = process.env.NEXT_PUBLIC_SITE_INDEXABLE !== "false"
 export const PUBLIC_ROUTES = [
   "/",
   "/about",
+  "/services",
   "/cat-mentorship",
   "/mba-mock-interviews",
   "/find-mentors",

@@ -1,5 +1,5 @@
 const publicPages = new Set([
-  "/", "/about", "/cat-mentorship", "/mba-mock-interviews", "/find-mentors", "/faq",
+  "/", "/about", "/services", "/cat-mentorship", "/mba-mock-interviews", "/find-mentors", "/faq",
   "/resources", "/cat-mock-analysis", "/student-stories", "/privacy-policy", "/terms-of-service", "/refund-policy",
 ]);
 

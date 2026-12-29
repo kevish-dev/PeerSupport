@@ -2,6 +2,11 @@ import { editorialGuides } from "./editorialGuides";
 
 export const publicDiscoveryPages = [
   {
+    title: "Our Services",
+    path: "/services",
+    description: "Compare MBA mentorship, SOP and resume review, college selection guidance and mock interviews.",
+  },
+  {
     title: "CAT Mentorship",
     path: "/cat-mentorship",
     description: "One-to-one guidance on mock scores, study planning and CAT preparation.",

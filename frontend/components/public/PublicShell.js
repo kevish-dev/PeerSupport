@@ -5,7 +5,7 @@ import brand from "../../app/landingTheme.module.css";
 import workspace from "../shared/Workspace.module.css";
 import styles from "./Public.module.css";
 
-export default function PublicShell({ children, title, description, wide = false, immersive = false }) {
+export default function PublicShell({ children, title, description, wide = false, immersive = false, fullWidth = false }) {
   const measure = wide ? workspace.page : `${workspace.page} ${styles.narrow}`;
 
   return (
@@ -20,7 +20,7 @@ export default function PublicShell({ children, title, description, wide = false
             </div>
           </header>
         )}
-        {immersive ? children : <div className={measure}>{children}</div>}
+        {immersive || fullWidth ? children : <div className={measure}>{children}</div>}
       </PublicMain>
 
       <HomeFooter />
