@@ -5,26 +5,10 @@
   --line: #dfd6d2;
 }
 
-.feature > header {
-  min-height: clamp(38rem, 85svh, 61rem);
-  justify-items: start;
-  padding-inline: max(6vw, var(--gutter));
-  text-align: left;
-}
-
-.feature > header::before {
-  background: linear-gradient(90deg, #140b10ed, #1c111887 45%, transparent 78%),
-    linear-gradient(0deg, #1a0f1570, transparent 45%);
-}
-
-.feature > header img { object-position: 84% 54%; }
 .feature > header h1 {
-  margin-inline: 0;
-  max-width: 14ch;
-  font-size: clamp(3.2rem, 5.55vw, 6.2rem);
-  font-weight: 400;
+  font-size: clamp(2.3rem, 4vw, 6rem);
+  margin-block: 1.35rem;
 }
-.feature > header > a { bottom: 2.2rem; left: max(6vw, var(--gutter)); margin-left: -.5rem; }
 .feature > header p { text-wrap: balance; }
 .feature aside > div[data-visible] {
   position: sticky;
@@ -232,18 +216,45 @@
 .references h2 { margin: 0 0 1rem; font-size: 1.45rem; }
 .references p { margin-top: 1.3rem; }
 
-@media (max-width: 42rem) {
-  .feature > header {
-    min-height: max(36rem, 86svh);
-    align-items: end;
-    padding: calc(var(--nav-height) + 8rem) 1.3rem 5.4rem;
-    font-size: .73rem;
-    letter-spacing: .02em;
+/* Extend the sky on narrower landscapes so both sides of the scene stay in view. */
+@media screen and (orientation: landscape) and (max-aspect-ratio: 16/9) {
+  .feature > header { background: #fff0e7; }
+  .feature > header img {
+    position: absolute;
+    bottom: 0;
+    width: 100%;
+    height: auto;
+    mask-image: linear-gradient(transparent, black 12%);
   }
-  .feature > header::before { background: linear-gradient(0deg, #150a11f5 3%, #190e15be 40%, #2716120d 80%); }
-  .feature > header img { object-position: 92% center; }
-  .feature > header h1 { font-size: clamp(2.25rem, 10.5vw, 3.8rem); margin-block: 1rem; }
-  .feature > header > a { bottom: 1rem; left: 1.3rem; }
+}
+
+/* Keep the headline in the open sky above the portrait illustration. */
+@media screen and (orientation: portrait) {
+  .feature > header {
+    padding-block: calc(var(--nav-height) + 1rem) 39dvh;
+    background: var(--paper);
+    color: var(--ink);
+  }
+  .feature > header::before { background: none; }
+  .feature > header img { object-position: center 84%; }
+  .feature > header h1 {
+    font-size: clamp(1.65rem, min(9.6vw, 6dvh), 3.8rem);
+    margin-block: 1rem;
+  }
+  .feature > header > a { bottom: 1rem; }
+}
+
+@media screen and (orientation: landscape) and (max-height: 36rem) {
+  .feature > header {
+    padding-block: calc(var(--nav-height) + .75rem) 3.5rem;
+    font-size: .75rem;
+    letter-spacing: .01em;
+  }
+  .feature > header h1 { font-size: clamp(1.75rem, 8dvh, 2.5rem); margin-block: .65rem; }
+  .feature > header > a { bottom: .5rem; }
+}
+
+@media (max-width: 42rem) {
   .pair, .factors > div { grid-template-columns: 1fr; gap: .35rem; }
   .pair > div + div { margin-top: 1.25rem; }
   .feature .comparison th:first-child { width: 6.6rem; }

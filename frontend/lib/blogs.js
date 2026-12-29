@@ -44,8 +44,9 @@ const journalPosts = [
     description: "Understand how IIMs calculate final admission scores. Compare CAT, PI, WAT, academics, work experience and diversity weightages across leading IIMs.",
     readingMinutes: "9–11",
     journal: "The MBA Journal · IIM Admissions",
-    artwork: "/blogs/iim-final-admission-score.webp",
-    cover: { width: 1536, height: 1024, alt: "A student walks under a red brick arch towards a sunlit campus." },
+    artwork: "/blogs/iim-admission-score-illustration.webp",
+    portraitArtwork: "/blogs/iim-admission-score-portrait.webp",
+    cover: { width: 1672, height: 941, alt: "An MBA applicant reviews a chart of admission score components outside an IIM campus." },
   },
 ].map(post => ({
   ...post,

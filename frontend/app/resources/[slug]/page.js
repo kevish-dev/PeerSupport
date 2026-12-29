@@ -145,8 +145,11 @@ export default async function BlogPage({ params }) {
       <article className={scoreGuide ? scoreStyles.feature : undefined}>
         <header className={styles.hero}>
           {cover && (
-            <img data-motion-cover="" src={post.artwork || cover.url} alt={cover.alt || ""}
-              width={cover.width} height={cover.height} loading="eager" fetchPriority="high" />
+            <picture className={styles.cover}>
+              {post.portraitArtwork && <source media="(orientation: portrait)" srcSet={post.portraitArtwork} />}
+              <img data-motion-cover="" src={post.artwork || cover.url} alt={cover.alt || ""}
+                width={cover.width} height={cover.height} loading="eager" fetchPriority="high" />
+            </picture>
           )}
           <div>
             <Link href="/resources#resource-library">Blogs</Link>{post.journal && `　/　${post.journal}`}
