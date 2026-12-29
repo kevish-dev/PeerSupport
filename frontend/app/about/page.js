@@ -114,7 +114,7 @@ export default function AboutPage() {
           <p className="mt-3">
             Browse the <Link className={linkStyle} href="/resources">Preparation Hub</Link> for blogs
             on shortlisting, applications and interview preparation. You can also create a
-            personalised <Link className={linkStyle} href="/resources#mba-transition-guide">MBA Transition Guide</Link>{" "}
+            personalised <Link className={linkStyle} href="/resources#mba-transition-guide" scroll={false}>MBA Transition Guide</Link>{" "}
             and save it as a PDF. Your answers stay in your browser tab.
           </p>
         </section>

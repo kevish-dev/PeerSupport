@@ -94,7 +94,7 @@ export default function AfterCat() {
 <h2 id="choice">The college decision begins before the offer</h2>
 <p>When calls arrive, the question changes. You will no longer ask only whether a college might select you. You will ask whether you should choose it.</p>
 <p>That decision deserves more than a ranking screenshot or a highest-package headline. Look at the curriculum, roles graduates enter, median compensation where reliably reported, placement participation, batch size, fees, location and living costs. Read placement reports carefully: averages can be pulled upward by a small number of high salaries, and figures are not always comparable across institutions.</p>
-<p>Ask the same questions of every institution: What will I learn? Which roles recruit? What does the median outcome say? What is the total cost, including living expenses and borrowing? What kind of peers, projects and campus culture will shape these two years? To get a clearer picture, <Link href="/resources/campus-conversations">ask a current student about a typical day on campus</Link>.</p>
+<p>Ask the same questions of every institution: What will I learn? Which roles recruit? What does the median outcome say? What is the total cost, including living expenses and borrowing? What kind of peers, projects and campus culture will shape these two years? To get a clearer picture, <Link href="/find-mentors">ask a current student about a typical day on campus</Link>.</p>
 
 <div className="visual">
  <div className="visual-head"><div className="tag">A decision framework</div><h3>Compare B-schools on more than a headline</h3><p>Use the same questions for every institution you are considering.</p></div>
@@ -117,7 +117,7 @@ export default function AfterCat() {
 
 <h2 id="setback">If the result is not what you hoped for</h2>
 <p>This is the question many candidates postpone because asking it can feel like surrender. It is not. Planning for uncertainty is a form of self-respect.</p>
-<p>If your score is lower than expected, verify the official scorecard and understand your actual position. Then examine the options without rushing: other entrance exams or admission routes, institutions whose published criteria fit your profile, or another attempt. If you consider repeating CAT, <Link href="/resources/review-a-cat-mock">review a recent mock</Link> and be honest about what would change in your preparation. A <Link href="/cat-mentorship">CAT mentor</Link> can help you decide which habits to work on first.</p>
+<p>If your score is lower than expected, verify the official scorecard and understand your actual position. Then examine the options without rushing: other entrance exams or admission routes, institutions whose published criteria fit your profile, or another attempt. If you consider repeating CAT, <Link href="/cat-mock-analysis">review a recent mock</Link> and be honest about what would change in your preparation. A <Link href="/cat-mentorship">CAT mentor</Link> can help you decide which habits to work on first.</p>
 <p>If one IIM does not call you, that is not a universal judgement on your ability. It means your profile did not meet that institution's selection conditions in that cycle. Your next decision should be based on the quality of the alternatives, the cost of waiting and the career you want—not on the need to prove something to an audience.</p>
 <blockquote>Do not let one result make a decision that belongs to the next several years of your life.</blockquote>
 
@@ -127,7 +127,7 @@ export default function AfterCat() {
 <p>That is the idea behind Peer Support. Not a promise that admission can be guaranteed, and not a formula that every candidate must follow. It is a place to learn from people who have navigated parts of the MBA journey before you—and to make better-informed decisions with their experience in view.</p>
 <p>CAT may have tested speed, accuracy and composure. The months that follow will ask for something broader: self-awareness, preparation, judgement and the ability to choose well.</p>
 <p>You have finished one examination. You have not finished becoming the candidate—and the professional—you want to be.</p>
-<div className="note"><div className="eyebrow">Continue the journey with Peer Support</div><p>Compare your options with a <Link href="/find-mentors">mentor from a target school</Link> or build your own <Link href="/resources#mba-transition-guide">MBA transition plan</Link>.</p></div>
+<div className="note"><div className="eyebrow">Continue the journey with Peer Support</div><p>Compare your options with a <Link href="/find-mentors">mentor from a target school</Link> or build your own <Link href="/resources#mba-transition-guide" scroll={false}>MBA transition plan</Link>.</p></div>
 
 <h2 id="sources">Sources and further reading</h2>
 <ol className="sources">

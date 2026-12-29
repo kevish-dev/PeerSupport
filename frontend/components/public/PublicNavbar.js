@@ -58,7 +58,7 @@ export default function PublicNavbar() {
             </Link>
           );
         })}
-        <Link href="/cookie-policy#replay-preference" className={styles.mobileCookies} onClick={closeMenu}>
+        <Link href="/cookie-policy#replay-preference" scroll={pathname === "/cookie-policy"} className={styles.mobileCookies} onClick={closeMenu}>
           Cookie settings
         </Link>
       </nav>

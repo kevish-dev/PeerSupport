@@ -68,7 +68,7 @@ export default function PreparationHub() {
             <h3><Icon size={21} aria-hidden="true" />{title}</h3>
             <ul>
               {links.map(([href, label]) => (
-                <li key={href}><Link href={href}>{label} <ArrowRight size={16} aria-hidden="true" /></Link></li>
+                <li key={href}><Link href={href} scroll={!href.includes("#")}>{label} <ArrowRight size={16} aria-hidden="true" /></Link></li>
               ))}
             </ul>
           </div>

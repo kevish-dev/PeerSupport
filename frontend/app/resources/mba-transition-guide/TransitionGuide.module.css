@@ -108,6 +108,12 @@
 
 .coverBrand, .chapterHeader p { color: var(--document-sand); }
 
+.coverBrand {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
 .cover h2 {
   margin: 0;
   font-size: clamp(2rem, 6.5vw, 3.8rem);

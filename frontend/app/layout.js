@@ -12,6 +12,13 @@ export const metadata = {
   },
   description: SITE_DESCRIPTION,
   applicationName: SITE_NAME,
+  icons: {
+    icon: [
+      { url: "/favicon.ico", type: "image/x-icon", sizes: "16x16 32x32 48x48 64x64" },
+      { url: "/brand/imperial-plum.png", type: "image/png", sizes: "192x192" },
+    ],
+    apple: { url: "/brand/imperial-plum.png", sizes: "192x192" },
+  },
   robots: SITE_INDEXABLE
     ? { index: true, follow: true, googleBot: { index: true, follow: true, "max-image-preview": "large" } }
     : { index: false, follow: false },

@@ -38,8 +38,8 @@ export default function MbaInterviewQuestionsPage() {
     <GuideArticle guide={guide}
       answer="Prepare five areas for an MBA personal interview. Cover your background, why you want an MBA, a project you can explain in detail, a concept from your degree, and why the programme fits your goals."
       related={[
-        { href: "/resources/why-an-mba", label: "See a worked example of a “Why MBA?” answer" },
-        { href: "/resources/campus-conversations", label: "Ask current students what a typical day at their B-school looks like" },
+        { href: "/resources/why-mba-interview-question#profiles", label: "See how a “Why MBA?” answer changes with your experience" },
+        { href: "/resources/engineer-vs-non-engineer-iim-interview#questions", label: "Practise interview questions for engineers and non-engineers" },
         { href: "/resources/iim-interview-preparation", label: "Use the seven-day IIM interview preparation plan" },
         { href: "/mba-mock-interviews", label: "Practise follow-ups with an MBA interview mentor" },
       ]}>

@@ -23,6 +23,10 @@
 }
 
 @layer base {
+  @media (prefers-reduced-motion: no-preference) {
+    html { scroll-behavior: smooth; }
+  }
+
   /* Default standalone controls and bordered surfaces. Utilities and modules
      can override these for avatars, grouped controls and other special cases. */
   .border:not(:where(table, tr, th, td, button, select, textarea, input, a)) {

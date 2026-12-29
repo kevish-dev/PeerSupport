@@ -3,17 +3,15 @@
 import LoadingSkeleton from "../../components/shared/LoadingSkeleton";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { BookOpen, Calculator, Search } from "lucide-react";
+import { ArrowDown, BookOpen, Calculator, Search } from "lucide-react";
 import BlogCard from "./BlogCard";
-import { blogs, bookmarkKey, featuredBlogs } from "../../lib/blogs";
+import { blogs, bookmarkKey } from "../../lib/blogs";
 import { additionalPosts } from "../../lib/resourceCatalog";
 import { editorialGuides, resourceGuides } from "../../lib/editorialGuides";
 import { contentApi } from "../../lib/api";
 import useAuthStore from "../../store/useAuthStore";
 import workspace from "../../components/shared/Workspace.module.css";
 import styles from "./Directory.module.css";
-
-const featuredOrder = new Map(featuredBlogs.map(({ slug }, index) => [slug, index]));
 
 function searchText(value) {
   return value.toLowerCase().replace(/cut[\s-]+off/g, "cutoff").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
@@ -51,12 +49,9 @@ export default function ResourceDirectory({ initialPosts }) {
   ).map(guide => <GuideCard key={guide.path} guide={guide} />);
   const remote = !query && initialPosts ? initialPosts : result?.query === query ? result.posts : null;
   const posts = [
-    ...blogs.filter(post => matches(post.title, post.excerpt)),
-    ...additionalPosts(remote),
-  ].sort((a, b) => (
-    (featuredOrder.get(a.slug) ?? featuredOrder.size) - (featuredOrder.get(b.slug) ?? featuredOrder.size)
-    || new Date(b.publishedAt || 0) - new Date(a.publishedAt || 0)
-  ));
+    ...blogs.filter(post => matches(post.title, post.excerpt, post.description)),
+    ...additionalPosts(remote).sort((a, b) => new Date(b.publishedAt || 0) - new Date(a.publishedAt || 0)),
+  ];
   const firstImage = posts.find(post => post.artwork || post.coverImageUrl);
   const empty = !posts.length && !guides.length;
 
@@ -98,10 +93,15 @@ export default function ResourceDirectory({ initialPosts }) {
   return (
     <section id="resource-library" className={workspace.stack} aria-labelledby="blogs-heading">
       <h1 className="sr-only" id="blogs-heading">Preparation Hub</h1>
-      <div className={styles.search}>
-        <Search size={20} aria-hidden="true" />
-        <input type="search" aria-label="Search blogs, guides and tools" placeholder="Search blogs, guides and tools"
-          value={search} onChange={event => setSearch(event.target.value)} />
+      <div className={styles.toolbar}>
+        <div className={styles.search}>
+          <Search size={20} aria-hidden="true" />
+          <input type="search" aria-label="Search blogs, guides and tools" placeholder="Search resources"
+            value={search} onChange={event => setSearch(event.target.value)} />
+        </div>
+        <a className={styles.guideLink} href="#mba-transition-guide">
+          MBA Transition <span>Guide <ArrowDown size={14} aria-hidden="true" /></span>
+        </a>
       </div>
       {empty && !remote ? (
         <LoadingSkeleton kind="blogs" gridClass={styles.grid} count={3} label="Finding resources" />

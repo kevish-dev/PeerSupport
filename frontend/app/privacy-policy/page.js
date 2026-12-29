@@ -63,7 +63,7 @@ export default function PrivacyPolicyPage() {
             "In connection with a merger, acquisition, or sale of assets, subject to standard confidentiality arrangements.",
           ]}
         />
-        <p>Manage optional recordings in your <Link href="/cookie-policy#replay-preference" className="font-semibold text-[var(--accent)] hover:underline">session replay preferences</Link>.</p>
+        <p>Manage optional recordings in your <Link href="/cookie-policy#replay-preference" scroll={false} className="font-semibold text-[var(--accent)] hover:underline">session replay preferences</Link>.</p>
       </LegalSection>
 
       <LegalSection title="5. Data retention">

@@ -19,7 +19,7 @@ export default function MbaProfileChecklistPage() {
       answer="Start your MBA profile review with Class 10 and 12 marksheets, your graduation transcript, and documented work dates. Check the current policy for each programme before you calculate percentages, work experience or eligibility."
       related={[
         { href: editorialGuides.percentileChecker.path, label: "Compare CAT percentiles with published IIM cutoffs" },
-        { href: "/resources/writing-your-sop", label: "Turn a project into a concrete example for your statement of purpose" },
+        { href: "/resources/engineer-vs-non-engineer-iim-interview#preparation", label: "Prepare to explain your degree and projects in an interview" },
         { href: "/resources/gap-years-academics-work-experience", label: "Explain a gap year, low grades or a short stint at work" },
         { href: editorialGuides.interviewPreparation.path, label: "Practise explaining your profile in an IIM interview" },
         { href: "/mba-mock-interviews", label: "Explore MBA mock interviews" },

@@ -18,7 +18,7 @@ export default function IimShortlisting() {
 </div><div className="caption-small">Meeting a minimum cutoff does not guarantee an interview call. An interview call does not guarantee admission.</div></div></div>
 
 <h2>What sits behind an IIM shortlist?</h2>
-<p>Think of your application as a profile with several dimensions. An institute may use some of these dimensions in its initial screening, some in its composite score and others during final selection. You can <Link href="/resources/iim-final-admission-score-calculation#compare-iims">compare the final score formulas for five IIMs</Link> to see how the weights differ.</p>
+<p>Think of your application as a profile with several dimensions. An institute may use some of these dimensions in its initial screening, some in its composite score and others during final selection. You can <Link href="/resources/iim-final-admission-score-calculation#compare-iims" scroll={false}>compare the final score formulas for five IIMs</Link> to see how the weights differ.</p>
 <div className="visual"><div className="visual-head"><div className="tag">The candidate, in context</div><h3>Five dimensions that may shape the evaluation</h3><p>These are common policy dimensions, not a universal scoring formula. Each institute decides which ones apply and how they are measured.</p></div>
 <div className="panel"><div className="factor-grid">
  <div className="factor"><div className="ico"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M4 19V5m0 14h17M8 15l3-4 3 2 5-7"/></svg></div><div><b>CAT performance</b><small>Overall and sectional scores, scaled scores and minimum qualifying thresholds.</small></div></div>

@@ -160,7 +160,7 @@ export default function WhyMbaInterview() {
 
 <p>That is the real work behind this question. Not finding the perfect sentence. Understanding your own reason well enough to explain it clearly.</p>
 
-<div className="note"><div className="eyebrow">Prepare with perspective</div><p>Peer Support brings together MBA guidance, student and alumni perspectives, and interview preparation to help aspirants make informed decisions and present their journeys with clarity. See <Link href="/resources/why-an-mba">how one applicant connects a work decision to an MBA</Link>.</p></div>
+<div className="note"><div className="eyebrow">Prepare with perspective</div><p>Peer Support brings together MBA guidance, student and alumni perspectives, and interview preparation to help aspirants make informed decisions and present their journeys with clarity. See <Link href="/resources/engineer-vs-non-engineer-iim-interview#why-mba" scroll={false}>how to connect your degree to your reasons for pursuing an MBA</Link>.</p></div>
 
 <h2 id="sources">Sources and further reading</h2>
 <ol className="sources">

@@ -1,0 +1,73 @@
+.feature > header h1 { font-size: clamp(2rem, 5vw, 5.5rem); }
+.feature > header p { text-wrap: balance; }
+.feature > header time { white-space: nowrap; }
+
+/* Both graduates sit near the edges of the landscape illustration. */
+@media screen and (orientation: portrait) {
+  .feature > header {
+    background: #fae9df;
+    color: var(--ink);
+    padding-block: calc(var(--nav-height) + 1.25rem) min(68vw, 45dvh);
+  }
+  .feature > header::before { background: none; }
+  .feature > header img {
+    position: absolute;
+    bottom: 0;
+    height: min(72vw, 48dvh);
+    mask-image: linear-gradient(transparent, black 24%);
+  }
+  .feature > header h1 {
+    font-size: clamp(1.5rem, min(7.5vw, 5.5dvh), 3.8rem);
+    margin-block: 1rem;
+  }
+  .feature > header > a {
+    bottom: 1rem;
+    border-radius: 50%;
+    background: var(--paper);
+  }
+}
+
+.policies tbody th[scope="row"] {
+  background: var(--plum-tint);
+  color: var(--ink);
+  width: 20%;
+}
+.policies td:last-child { width: 33%; }
+.policies tbody tr { border-bottom: 1px solid var(--rule); }
+
+/* Keep each institute's two explanations together on narrow screens. */
+@media (max-width: 42rem) {
+  .policies thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  .policies tbody tr { display: grid; }
+  .policies tbody th[scope="row"], .policies td:last-child { width: auto; }
+  .policies td::before {
+    content: attr(data-label);
+    color: var(--ink);
+    display: block;
+    font-weight: 700;
+  }
+}
+
+.steps li::marker { color: var(--accent); font-weight: bold; }
+.steps span { display: block; }
+.checklist, .faq { font: 1rem/1.6 system-ui, sans-serif; border-bottom: 1px solid var(--rule); }
+.checklist > div, .faq details { border-top: 1px solid var(--rule); }
+.checklist > div {
+  display: grid;
+  grid-template-columns: 30% 1fr;
+  gap: 1.25rem;
+  padding-block: 1rem;
+}
+.checklist dt, .faq summary { color: var(--ink); font-weight: 700; }
+.faq summary { cursor: pointer; padding-block: 1rem; }
+.faq summary::marker { color: var(--accent); }
+.faq summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.faq p { padding-bottom: 1.25rem; }
+
+@media print {
+  .faq details::details-content { display: block; content-visibility: visible; }
+}
+
+@media (max-width: 36rem) {
+  .checklist > div { grid-template-columns: 1fr; gap: .25rem; }
+}

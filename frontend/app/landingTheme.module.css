@@ -26,27 +26,41 @@
   --display: "DrukWide", "Unbounded", "Arial Black", sans-serif;
 }
 
-.wordmark {
+.wordmark,
+.stackedLogo {
   display: inline-flex;
   justify-self: start;
   align-items: center;
-  gap: 0.55rem;
-  font-size: 1.05rem;
-  font-weight: 700;
-  letter-spacing: -0.035em;
-  white-space: nowrap;
+  min-height: 2.75rem;
+  max-width: 100%;
+  /* Let the warm paper show through the white ground of the supplied artwork. */
+  mix-blend-mode: multiply;
 }
 
-.brandMark {
-  border-radius: var(--control-radius);
-  display: grid;
-  place-items: center;
-  width: 2.25rem;
-  aspect-ratio: 1;
-  background: var(--ink);
-  color: var(--paper);
-  font-family: var(--display);
-  font-size: 0.8rem;
-  font-weight: 900;
-  letter-spacing: -0.08em;
+.wordmark {
+  gap: 0.5rem;
+  min-width: 2.75rem;
+}
+
+.emblem {
+  width: clamp(2.25rem, 4vw, 2.75rem);
+  height: auto;
+  flex: none;
+}
+
+.lettering {
+  width: clamp(7.25rem, 12vw, 8.875rem);
+  min-width: 0;
+  height: auto;
+}
+
+.stackedLogo {
+  width: 8rem;
+  vertical-align: top;
+}
+
+.wordmark:focus-visible,
+.stackedLogo:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
 }

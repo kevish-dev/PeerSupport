@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
 
@@ -15,6 +15,17 @@ function reveal(elements, { y, duration, stagger = 0 }) {
 
 export default function PublicMain({ children, className }) {
   const main = useRef(null);
+
+  // Cross-page section links opt out of Next's instant scroll. Once their
+  // destination mounts, let the browser use the same motion as a local anchor.
+  useEffect(() => {
+    const id = window.location.hash.slice(1);
+    if (!id) return;
+    const target = document.getElementById(id);
+    if (!target || !main.current?.contains(target)) return;
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({ block: "start" });
+  }, []);
 
   useGSAP(() => {
     const root = main.current;

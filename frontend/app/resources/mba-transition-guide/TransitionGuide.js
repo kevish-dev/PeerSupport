@@ -55,7 +55,9 @@ export default function TransitionGuide() {
   const moved = useRef(false);
 
   useEffect(() => {
-    if (moved.current) viewHeading.current?.focus();
+    if (!moved.current) return;
+    viewHeading.current?.focus({ preventScroll: true });
+    document.getElementById("mba-transition-guide")?.scrollIntoView({ block: "start" });
   }, [result]);
 
   function generate(event) {
@@ -80,7 +82,7 @@ export default function TransitionGuide() {
   }
 
   return (
-    <section id="mba-transition-guide" aria-label="MBA Transition Guide" className={styles.guide} data-replay-private="">
+    <section id="mba-transition-guide" tabIndex={-1} aria-label="MBA Transition Guide" className={styles.guide} data-replay-private="">
       <div hidden={Boolean(result)}>
         <h2 ref={result ? null : viewHeading} tabIndex={-1} className={workspace.title}>MBA Transition Guide</h2>
         <p className={`${workspace.muted} mt-3 max-w-2xl`}>

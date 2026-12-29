@@ -7,9 +7,9 @@ const nextConfig = {
   // while the dev server is open must not replace its active compiler cache.
   distDir: process.env.NODE_ENV === "development" ? ".next-dev" : ".next",
   async redirects() {
-    const blogRedirects = Array.from(retiredBlogs, ([oldSlug, currentSlug]) => ({
+    const blogRedirects = Array.from(retiredBlogs, ([oldSlug, destination]) => ({
       source: `/resources/${oldSlug}`,
-      destination: `/resources/${currentSlug}`,
+      destination,
       permanent: true,
     }));
     if (process.env.VERCEL_ENV === "preview" || process.env.NEXT_PUBLIC_SITE_INDEXABLE === "false") return blogRedirects;

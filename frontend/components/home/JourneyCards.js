@@ -142,7 +142,9 @@ export default function JourneyCards() {
     if (root.hasAttribute("data-scroll")) {
       const { top, height } = root.getBoundingClientRect();
       const distance = height - stage.current.offsetHeight;
-      window.scrollTo({ top: window.scrollY + top + distance * value, behavior: "instant" });
+      // The scroll listener keeps the callout and wave in sync during the move.
+      window.scrollTo({ top: window.scrollY + top + distance * value, behavior: "smooth" });
+      return;
     }
     progress.set(value);
     setActive(index);
@@ -197,10 +199,6 @@ export default function JourneyCards() {
                 </li>
               ))}
             </ol>
-          </div>
-          <div className={styles.counter} aria-hidden="true">
-            <span>{active + 1} / {cards.length} steps</span>
-            <progress className={styles.stepMeter} max={cards.length} value={active + 1} />
           </div>
         </div>
 

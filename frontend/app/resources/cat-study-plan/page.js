@@ -24,7 +24,6 @@ export default function CatStudyPlanPage() {
       answer="A workable CAT study plan starts with the hours you can protect each week. Give all three sections a regular slot, leave time to review timed practice, and change the plan when your mock results show a recurring weakness."
       related={[
         { href: "/cat-mock-analysis", label: "Download the CAT mock-analysis worksheet" },
-        { href: "/resources/review-a-cat-mock", label: "Choose one change to test in your next CAT mock" },
         { href: "/cat-mentorship", label: "Get one-to-one feedback on your CAT plan" },
       ]}>
       <section>

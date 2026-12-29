@@ -18,9 +18,9 @@ export default function HomeFooter() {
     <footer id="footer" className={`${brand.theme} ${styles.footer}`} data-replay-public-copy="">
       <div className={styles.content}>
         <div className={styles.brand}>
-          <SiteWordmark />
-          <small className={styles.copyright}>© {new Date().getFullYear()} PeerSupport</small>
+          <SiteWordmark stacked />
           <p>One-to-one guidance for CAT preparation, MBA admissions, and choosing a B-school.</p>
+          <small className={styles.copyright}>© {new Date().getFullYear()} PeerSupport</small>
         </div>
 
         <nav className={styles.directory} aria-label="Footer navigation">

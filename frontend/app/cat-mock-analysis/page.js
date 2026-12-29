@@ -19,7 +19,6 @@ export default function CatMockAnalysisPage() {
     <GuideArticle guide={guide}
       answer="Review a CAT mock in three passes. Find the marks you lost on questions you understood, review the choices that cost you time, and choose one change per section to test in the next mock."
       related={[
-        { href: "/resources/review-a-cat-mock", label: "See how to review a correct answer that took too long" },
         { href: "/cat-mentorship", label: "Get feedback on your mocks with a CAT mentor" },
         { href: "/resources/cat-study-plan", label: "Turn your mock review into a weekly CAT study plan" },
       ]}>

@@ -51,7 +51,7 @@ export default async function ServiceOverview({ path, title, description, topic,
             <ul className={`${styles.cards} mt-4`} data-motion-grid="">
               {offers.map((offer) => (
                 <li key={offer.id} className={`${workspace.panel} ${workspace.panelPadding} ${workspace.stack}`}>
-                  <Link href={`${mentorProfilePath(offer.mentorProfile.id)}#sessions`} className="font-semibold text-[var(--accent)] hover:underline">
+                  <Link href={`${mentorProfilePath(offer.mentorProfile.id)}#sessions`} scroll={false} className="font-semibold text-[var(--accent)] hover:underline">
                     {offer.title || "Mentoring session"} with {offer.mentorProfile.user.name}
                   </Link>
                   <p className="mt-1 text-sm text-[var(--muted)]">{offer.durationMinutes} minutes · {formatInr.format(offer.price)}</p>

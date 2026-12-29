@@ -26,6 +26,10 @@
   overflow: auto;
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .content { scroll-behavior: smooth; }
+}
+
 .page {
   width: 100%;
   max-width: 90rem;

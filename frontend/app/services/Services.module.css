@@ -50,7 +50,6 @@
 @media (prefers-reduced-motion: no-preference) {
   .button { transition: background-color .2s, transform .2s; }
   .button:hover { transform: translateY(-1px); }
-  :global(html):has(.page) { scroll-behavior: smooth; }
 }
 
 .hero {

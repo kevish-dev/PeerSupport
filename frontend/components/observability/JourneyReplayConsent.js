@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import brand from "../../app/landingTheme.module.css";
 import workspace from "../shared/Workspace.module.css";
@@ -10,6 +11,7 @@ import {
 } from "./replayPreference";
 
 export default function JourneyReplayConsent({ visibleOnPage }) {
+  const pathname = usePathname();
   const [show, setShow] = useState(false);
   const [error, setError] = useState(false);
 
@@ -37,7 +39,7 @@ export default function JourneyReplayConsent({ visibleOnPage }) {
           className={workspace.primary}>Accept</button>
         <button type="button" onClick={() => setError(!setReplayPermission(false))}
           className={workspace.secondary}>Decline</button>
-        <Link href="/cookie-policy#replay-preference" className={styles.more}>Cookie settings</Link>
+        <Link href="/cookie-policy#replay-preference" scroll={pathname === "/cookie-policy"} className={styles.more}>Cookie settings</Link>
       </div>
       {error && <p role="status" className={styles.error}>Your browser blocked saving this preference.</p>}
     </aside>

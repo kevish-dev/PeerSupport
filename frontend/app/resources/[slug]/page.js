@@ -10,7 +10,8 @@ import AfterCat from "./AfterCat";
 import WhyMbaInterview from "./WhyMbaInterview";
 import FinalAdmissionScore from "./FinalAdmissionScore";
 import scoreStyles from "./FinalAdmissionScore.module.css";
-import Companion from "./Companions";
+import AcademicBackground from "./AcademicBackground";
+import backgroundStyles from "./AcademicBackground.module.css";
 import BlogActions from "./BlogActions";
 import BlogCard from "../BlogCard";
 import RecommendationStrip from "./RecommendationStrip";
@@ -29,18 +30,16 @@ const journalReaders = new Map([
   ["gap-years-academics-work-experience", InterviewProfile],
   ["why-mba-interview-question", WhyMbaInterview],
   ["iim-final-admission-score-calculation", FinalAdmissionScore],
+  ["engineer-vs-non-engineer-iim-interview", AcademicBackground],
 ]);
 
 const relatedReading = new Map([
   ["after-cat", ["shortlisting-business-schools", "gap-years-academics-work-experience", "why-mba-interview-question"]],
   ["shortlisting-business-schools", ["iim-final-admission-score-calculation", "after-cat", "gap-years-academics-work-experience"]],
   ["iim-final-admission-score-calculation", ["shortlisting-business-schools", "why-mba-interview-question", "gap-years-academics-work-experience"]],
-  ["gap-years-academics-work-experience", ["why-mba-interview-question", "writing-your-sop", "shortlisting-business-schools"]],
-  ["why-mba-interview-question", ["gap-years-academics-work-experience", "shortlisting-business-schools", "writing-your-sop"]],
-  ["review-a-cat-mock", ["after-cat", "shortlisting-business-schools", "why-an-mba"]],
-  ["why-an-mba", ["writing-your-sop", "gap-years-academics-work-experience", "campus-conversations"]],
-  ["writing-your-sop", ["why-an-mba", "gap-years-academics-work-experience", "campus-conversations"]],
-  ["campus-conversations", ["shortlisting-business-schools", "why-an-mba", "after-cat"]],
+  ["gap-years-academics-work-experience", ["why-mba-interview-question", "engineer-vs-non-engineer-iim-interview", "shortlisting-business-schools"]],
+  ["why-mba-interview-question", ["gap-years-academics-work-experience", "engineer-vs-non-engineer-iim-interview", "shortlisting-business-schools"]],
+  ["engineer-vs-non-engineer-iim-interview", ["why-mba-interview-question", "gap-years-academics-work-experience", "iim-final-admission-score-calculation"]],
 ]);
 
 function recommendedBlogs(slug) {
@@ -93,7 +92,7 @@ export async function generateMetadata({ params }) {
     path: resourcePath(post.slug),
     type: "article",
     blogFeed: true,
-    title: post.title,
+    title: post.seoTitle || post.title,
     description: post.description || summarize(post.excerpt || post.content),
     image: articleCover(post),
     publishedTime: post.publishedAt || undefined,
@@ -107,8 +106,9 @@ export default async function BlogPage({ params }) {
 
   const path = resourcePath(post.slug);
   const JournalReader = journalReaders.get(post.slug);
-  const scoreGuide = JournalReader === FinalAdmissionScore;
-  const sidebarActions = scoreGuide && !!post.authorBio;
+  const featureClass = JournalReader === FinalAdmissionScore ? scoreStyles.feature
+    : JournalReader === AcademicBackground ? backgroundStyles.feature : undefined;
+  const sidebarActions = JournalReader === FinalAdmissionScore && !!post.authorBio;
   const actions = <BlogActions key={post.slug} slug={post.slug} title={post.title} inline={sidebarActions} />;
   const cover = articleCover(post);
   const { "@context": context, ...publisher } = organizationJsonLd();
@@ -142,7 +142,7 @@ export default async function BlogPage({ params }) {
     <PublicShell immersive>
       <JsonLd data={blogBreadcrumbJsonLd({ label: post.title, path })} />
       <JsonLd data={articleJsonLd} />
-      <article className={scoreGuide ? scoreStyles.feature : undefined}>
+      <article className={featureClass}>
         <header className={styles.hero}>
           {cover && (
             <picture className={styles.cover}>
@@ -152,7 +152,7 @@ export default async function BlogPage({ params }) {
             </picture>
           )}
           <div>
-            <Link href="/resources#resource-library">Blogs</Link>{post.journal && `　/　${post.journal}`}
+            <Link href="/resources#resource-library" scroll={false}>Blogs</Link>{post.journal && `　/　${post.journal}`}
             <h1>{post.title}</h1>
             <p>
               {byline}
@@ -160,7 +160,7 @@ export default async function BlogPage({ params }) {
               {updated && updated !== published && (
                 <>{(byline || published) && "   ·   "}Updated <time dateTime={post.updatedAt}>{updated}</time></>
               )}
-              {post.readingMinutes && <>{(byline || published || updated) && "   ·   "}{post.readingMinutes} min read</>}
+              {post.readingMinutes && <>{(byline || published || updated) && "   ·   "}<span className="whitespace-nowrap">{post.readingMinutes} min read</span></>}
             </p>
           </div>
           <a href="#story" aria-label="Read blog"><ArrowDown /></a>
@@ -178,9 +178,7 @@ export default async function BlogPage({ params }) {
           <div className={styles.story}>
             {post.excerpt && <p className={styles.deck}>{post.excerpt}</p>}
             {post.caption && <p className="caption-small">{post.caption}</p>}
-            {JournalReader ? <JournalReader /> :
-              post.artwork ? <Companion slug={post.slug} /> :
-              <PublishedArticle post={post} />}
+            {JournalReader ? <JournalReader /> : <PublishedArticle post={post} />}
           </div>
         </div>
       </article>

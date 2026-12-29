@@ -45,7 +45,7 @@ export default function GuideArticle({ guide, answer, related, children }) {
           <h2 className={`${workspace.sectionTitle} mb-2`}>Related resources</h2>
           <ul className="space-y-2">
             {related.map(({ href, label }) => (
-              <li key={href}><Link href={href} className="font-semibold text-[var(--accent)] hover:underline">{label}</Link></li>
+              <li key={href}><Link href={href} scroll={!href.includes("#")} className="font-semibold text-[var(--accent)] hover:underline">{label}</Link></li>
             ))}
           </ul>
         </aside>

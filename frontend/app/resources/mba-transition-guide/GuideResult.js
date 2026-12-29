@@ -162,7 +162,10 @@ export default function GuideResult({ answers, isSample }) {
     <article className={styles.document} aria-labelledby="transition-guide-title">
       <div className={styles.coverPage}>
         <header className={styles.cover}>
-          <p className={styles.coverBrand}>PeerSupport{isSample && " · Sample"}</p>
+          <p className={styles.coverBrand}>
+            <img src="/brand/ivory.webp" width={36} height={36} alt="" />
+            PeerSupport{isSample && " · Sample"}
+          </p>
           <div>
             <h2 id="transition-guide-title">The MBA<br />Transition<br />Guide</h2>
             <p className={styles.coverSubtitle}>A personalised guide from your last entrance exam to your first day at B-school.</p>

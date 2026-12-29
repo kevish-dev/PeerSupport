@@ -1,18 +1,31 @@
-const afterCat = {
-  slug: "after-cat",
-  publishedAt: "2026-12-24",
-  updatedAt: "2026-12-28",
-  title: "CAT is over. But your MBA journey has just begun.",
-  excerpt: "After CAT 2026, check your overall and sectional percentiles against each school’s cutoffs, record application deadlines and start interview practice.",
-  readingMinutes: "8–9",
-  journal: "The Post-CAT Journal · CAT 2026–27",
-  artwork: "/blogs/after-cat.jpg",
-  cover: { width: 1400, height: 717, alt: "A student looks across a campus courtyard framed by arches." },
+const journalByline = {
+  authorName: "Akshit Chawla",
+  authorHref: "/find-mentors",
+  authorBio: "is an MBA graduate from IIT Madras whose work spans finance, technology and business strategy. He has worked across product marketing, financial research and competitive intelligence, examining how businesses create value, compete and evolve.",
+  editorName: "Sandeep Singh",
 };
 
-const journalPosts = [
-  afterCat,
+const editorialDesk = {
+  authorName: "Peer Support Editorial Desk",
+  authorType: "Organization",
+};
+
+// The Preparation Hub displays the originals in this order.
+export const blogs = [
   {
+    ...journalByline,
+    slug: "after-cat",
+    publishedAt: "2026-12-24",
+    updatedAt: "2026-12-28",
+    title: "CAT is over. But your MBA journey has just begun.",
+    excerpt: "After CAT 2026, check your overall and sectional percentiles against each school’s cutoffs, record application deadlines and start interview practice.",
+    readingMinutes: "8–9",
+    journal: "The Post-CAT Journal · CAT 2026–27",
+    artwork: "/blogs/after-cat.jpg",
+    cover: { width: 1400, height: 717, alt: "A student looks across a campus courtyard framed by arches." },
+  },
+  {
+    ...journalByline,
     slug: "shortlisting-business-schools",
     publishedAt: "2026-12-22",
     updatedAt: "2026-12-28",
@@ -25,6 +38,20 @@ const journalPosts = [
     cover: { width: 1983, height: 793, alt: "An applicant approaches a business school beneath symbols for academics, test scores and work experience." },
   },
   {
+    ...editorialDesk,
+    slug: "why-mba-interview-question",
+    publishedAt: "2026-12-23",
+    updatedAt: "2026-12-27",
+    title: "Why MBA? The question that can make or break your interview.",
+    excerpt: "To answer “Why MBA?”, connect a decision from your past to a skill you need, the role you want and a specific opportunity at your target school.",
+    readingMinutes: "9–11",
+    journal: "The MBA Interview Journal · GDPI Preparation",
+    caption: "The interview is not a performance of certainty. It is a chance to explain the reasoning behind a consequential decision. Illustration for Peer Support.",
+    artwork: "/blogs/why-mba-interview-question.jpg",
+    cover: { width: 1500, height: 1000, alt: "An MBA applicant speaks with two interviewers across a table." },
+  },
+  {
+    ...journalByline,
     slug: "gap-years-academics-work-experience",
     publishedAt: "2026-12-02",
     updatedAt: "2026-12-24",
@@ -37,6 +64,7 @@ const journalPosts = [
     cover: { width: 1983, height: 793, alt: "A student looks through three windows showing a journey, a stack of books and a workplace." },
   },
   {
+    ...journalByline,
     slug: "iim-final-admission-score-calculation",
     publishedAt: "2026-12-27",
     title: "How Do IIMs Calculate Your Final Admission Score?",
@@ -48,46 +76,21 @@ const journalPosts = [
     portraitArtwork: "/blogs/iim-admission-score-portrait.webp",
     cover: { width: 1672, height: 941, alt: "An MBA applicant reviews a chart of admission score components outside an IIM campus." },
   },
-].map(post => ({
-  ...post,
-  id: post.slug,
-  authorName: "Akshit Chawla",
-  authorHref: "/find-mentors",
-  authorBio: "is an MBA graduate from IIT Madras whose work spans finance, technology and business strategy. He has worked across product marketing, financial research and competitive intelligence, examining how businesses create value, compete and evolve.",
-  editorName: "Sandeep Singh",
-}));
-
-const companions = [
-  ["review-a-cat-mock", "The second life of a CAT mock", "Review a CAT mock by comparing one wrong answer with a correct answer that took too long. Look for the decision that cost you marks or time.", "2026-11-30", "Concentric circles around a sun above green hills."],
-  ["why-an-mba", "What sits behind ‘Why an MBA?’", "Start your MBA interview answer with a decision you struggled to make. Explain which skill you needed and how you would use it in your next role.", "2026-11-28", "An open arch casts a path of light across a hillside."],
-  ["writing-your-sop", "The small scene that makes an SOP yours", "For your MBA statement of purpose, pick one decision. Describe what you noticed, how you acted and what you learned from the result.", "2026-11-26", "Overlapping sheets of paper against a sunset."],
-  ["campus-conversations", "Ask about an ordinary Tuesday", "Ask a current MBA student to describe a typical weekday. Find out which classes, club meetings and recruiting commitments shape their schedule.", "2026-11-24", "A sunset seen through four campus arches."],
-].map(([slug, title, excerpt, publishedAt, alt]) => ({
-  id: slug, slug, title, excerpt, publishedAt, readingMinutes: 2,
-  authorName: "PeerSupport Editorial Desk",
-  authorType: "Organization",
-  artwork: `/blogs/${slug}.svg`,
-  cover: { width: 1600, height: 900, alt },
-}));
-
-const whyMba = {
-  id: "why-mba-interview-question",
-  slug: "why-mba-interview-question",
-  publishedAt: "2026-12-23",
-  updatedAt: "2026-12-27",
-  title: "Why MBA? The question that can make or break your interview.",
-  excerpt: "To answer “Why MBA?”, connect a decision from your past to a skill you need, the role you want and a specific opportunity at your target school.",
-  authorName: "Peer Support Editorial Desk",
-  authorType: "Organization",
-  readingMinutes: "9–11",
-  journal: "The MBA Interview Journal · GDPI Preparation",
-  caption: "The interview is not a performance of certainty. It is a chance to explain the reasoning behind a consequential decision. Illustration for Peer Support.",
-  artwork: "/blogs/why-mba-interview-question.jpg",
-  cover: { width: 1500, height: 1000, alt: "An MBA applicant speaks with two interviewers across a table." },
-};
-
-export const featuredBlogs = [journalPosts[0], journalPosts[1], whyMba, ...journalPosts.slice(2)];
-export const blogs = [...featuredBlogs, ...companions];
+  {
+    ...editorialDesk,
+    slug: "engineer-vs-non-engineer-iim-interview",
+    publishedAt: "2026-12-29",
+    title: "Engineer vs Non-Engineer: How Academic Background Shapes Your Interview",
+    seoTitle: "Engineer vs Non-Engineer: How Academic Background Shapes Your IIM Interview",
+    excerpt: "Your degree may influence the questions an interview panel asks. It does not determine the quality of the answers you can give.",
+    description: "Do engineers have an advantage in IIM interviews? Understand how academic background shapes PI questions, academic diversity and MBA interview preparation for engineers and non-engineers.",
+    readingMinutes: "8–10",
+    journal: "The MBA Journal · Interview Preparation",
+    caption: "Different academic journeys. One shared question: how do you think?",
+    artwork: "/blogs/engineer-vs-non-engineer-iim-interview.webp",
+    cover: { width: 1672, height: 941, alt: "Editorial illustration of an engineering graduate and a non-engineering graduate facing an MBA interview panel, with an IIM-inspired campus in the background" },
+  },
+].map(post => ({ ...post, id: post.slug }));
 
 export function findLocalBlog(slug) {
   return blogs.find(blog => blog.slug === slug);
