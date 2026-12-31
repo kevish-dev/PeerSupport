@@ -1,0 +1,62 @@
+name: Verify production SMTP
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: verify-production-smtp
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Check deployed SMTP login without sending email
+        uses: appleboy/ssh-action@029f5b4aeeeb58fdfe1410a5d17f967dacf36262 # v1.0.3
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          password: ${{ secrets.SSH_PASSWORD }}
+          port: ${{ secrets.SSH_PORT || 22 }}
+          script: |
+            set -e
+            export NVM_DIR="$HOME/.nvm"
+            [ -s "$NVM_DIR/nvm.sh" ] && . "$NVM_DIR/nvm.sh"
+            export PATH="$PATH:$HOME/.npm-global/bin:/usr/local/bin:/usr/bin"
+            cd "$HOME/apps/peersupport-backend"
+
+            # Load only the deployed transport. Never start the server or the queue.
+            node --input-type=module - <<'NODE'
+            import 'dotenv/config';
+            import nodemailer from 'nodemailer';
+            import { transporter } from './src/config/mailer.js';
+
+            if (!transporter?.options.auth?.user || !transporter.options.auth.pass) {
+              console.error('SMTP check: missing mail settings');
+              process.exit(1);
+            }
+            const options = transporter.options;
+            const gmail = options.host.toLowerCase() === 'smtp.gmail.com';
+            console.log(gmail ? 'SMTP provider: Gmail' : 'SMTP provider: other');
+            // verify() can succeed without authentication if AUTH is not advertised.
+            const probe = nodemailer.createTransport({
+              ...options, requireTLS: true, forceAuth: true, logger: false, debug: false,
+            });
+            try {
+              await probe.verify();
+              console.log('SMTP check: sign-in accepted, no message submitted');
+            } catch (error) {
+              // Never print provider responses, credentials, addresses or connection options.
+              const codes = ['EAUTH', 'ETIMEDOUT', 'ECONNECTION', 'EDNS', 'ETLS', 'ESOCKET'];
+              const reason = codes.includes(error.code) ? error.code : 'OTHER';
+              const status = Number.isInteger(error.responseCode) ? error.responseCode : 'none';
+              console.error('SMTP check: failed', reason, status);
+              process.exitCode = 1;
+            } finally {
+              probe.close();
+            }
+            NODE
