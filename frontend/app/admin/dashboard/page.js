@@ -7,6 +7,7 @@ import { ArrowRight, CalendarCheck, Coins, IndianRupee, Users } from "lucide-rea
 import { adminApi, resolveUploadUrl } from "../../../lib/api";
 import { useMaintenanceStore } from "../../../store/useMaintenanceStore";
 import DashboardDateFilter, { dateKey, rollingRange } from "../../../components/admin/DashboardDateFilter";
+import HomepageLink from "../../../components/shared/HomepageLink";
 import { AccessRequest } from "../../../components/admin/devclub/access-request";
 import FinanceCandles from "../../../components/admin/finance/FinanceCandles";
 
@@ -124,7 +125,10 @@ export default function AdminDashboardPage() {
   return (
     <div className="mx-auto max-w-6xl space-y-5 pt-6">
       <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
-        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Dashboard</h1>
+        <div className="flex flex-wrap items-center justify-between gap-3 max-lg:w-full">
+          <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Dashboard</h1>
+          <HomepageLink className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-zinc-200 bg-white px-3 text-sm font-semibold hover:bg-zinc-50 focus-visible:outline-2 focus-visible:outline-indigo-500 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:bg-zinc-800" />
+        </div>
         <DashboardDateFilter range={range} onChange={setRange} />
       </header>
 

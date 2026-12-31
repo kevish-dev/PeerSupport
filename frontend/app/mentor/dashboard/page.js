@@ -7,6 +7,7 @@ import { mentorBookingApi } from "../../../lib/api";
 import { toast } from "sonner";
 import { format, isToday, isTomorrow, addDays } from "date-fns";
 import Link from "next/link";
+import HomepageLink from "../../../components/shared/HomepageLink";
 import WorkspacePageHeader from "../../../components/shared/WorkspacePageHeader";
 import styles from "../../../components/shared/Workspace.module.css";
 
@@ -84,7 +85,9 @@ export default function MentorDashboardPage() {
 
   return (
     <div className={styles.page}>
-      <WorkspacePageHeader title="Home" />
+      <WorkspacePageHeader title="Home">
+        <HomepageLink className={styles.secondary} />
+      </WorkspacePageHeader>
 
       {loadFailed ? <p className={styles.notice} role="alert">We couldn’t load your dashboard.</p> : (
         <div className={styles.stack}>

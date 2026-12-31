@@ -9,6 +9,7 @@ import { canJoinSession, joinDisabledReason } from "../../../lib/sessionUtils";
 import Link from "next/link";
 import { format } from "date-fns";
 
+import HomepageLink from "../../../components/shared/HomepageLink";
 import WorkspacePageHeader from "../../../components/shared/WorkspacePageHeader";
 import styles from "../../../components/shared/Workspace.module.css";
 
@@ -135,7 +136,9 @@ export default function MenteeDashboardPage() {
   if (isLoading || error || !dashboardData) {
     return (
       <div className={styles.page}>
-        <WorkspacePageHeader title="Home" />
+        <WorkspacePageHeader title="Home">
+          <HomepageLink className={styles.secondary} />
+        </WorkspacePageHeader>
         {isLoading ? <LoadingSkeleton kind="dashboard" count={3} label="Loading your dashboard" /> : <p className={styles.notice} role="alert">{error || "Dashboard unavailable."}</p>}
       </div>
     );
@@ -146,7 +149,10 @@ export default function MenteeDashboardPage() {
   return (
     <div className={styles.page}>
       <WorkspacePageHeader title="Home" description="Check your upcoming bookings and find a mentor for your next session.">
-        <Link href="/mentee/find-mentors" className={styles.primary}>Explore Mentors</Link>
+        <div className={styles.actions}>
+          <HomepageLink className={styles.secondary} />
+          <Link href="/mentee/find-mentors" className={styles.primary}>Explore Mentors</Link>
+        </div>
       </WorkspacePageHeader>
       <section className={`${styles.metricGrid} mb-4`} aria-label="Learning overview">
         <StatCard icon={BookOpen} value={stats.totalSessions || 0} label="Total sessions" />

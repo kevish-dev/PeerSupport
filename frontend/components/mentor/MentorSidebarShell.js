@@ -16,6 +16,7 @@ import {
 
 import brand from "../../app/landingTheme.module.css";
 import styles from "../shared/Workspace.module.css";
+import HomepageLink from "../shared/HomepageLink";
 import WorkspaceNavigation from "../shared/WorkspaceNavigation";
 import { rememberFeedbackLink, takeFeedbackLink } from "../../lib/feedbackReturn";
 
@@ -97,7 +98,10 @@ export default function MentorSidebarShell({ children }) {
             <section className={`${styles.panel} ${styles.panelPadding} ${styles.stack}`}>
               <h1 className={styles.title}>{approvalMeta.title}</h1>
               <p className={styles.muted}>{approvalMeta.description}</p>
-              <div><Link href="/mentor/profile" className={styles.primary}>Open Profile</Link></div>
+              <div className={styles.actions}>
+                <HomepageLink className={styles.secondary} />
+                <Link href="/mentor/profile" className={styles.primary}>Open Profile</Link>
+              </div>
             </section>
           </div>
         ) : (

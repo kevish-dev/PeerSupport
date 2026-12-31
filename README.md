@@ -114,14 +114,14 @@ The temporary `LOW_VALUE_SERVICES_ENABLED` switch defaults to true. Mentors can 
 
 1. Keep local development in sandbox. For production use the protected `BACKEND_ENV` secret with `CASHFREE_ENV=production`, `CASHFREE_LIVE_ENABLED=true`, `CASHFREE_CHECKOUT_ENABLED=true`, `CASHFREE_REFUNDS_ENABLED=true` and `CASHFREE_PAYOUTS_ENABLED=true`. Configure separate production PG and Payout credentials from the environment template, verify the HTTPS `FRONTEND_URL` and register the domain in Cashfree. The deployment configuration report checks presence and flags only.
 
-   The deployment also accepts repository Actions secrets in dotenv format, leaving `BACKEND_ENV` intact.
+   The deployment also accepts repository Actions secrets, leaving `BACKEND_ENV` intact.
 
-   - `CASHFREE_LIVE_SETTINGS` contains the five switches above and optionally `LOW_VALUE_SERVICES_ENABLED`.
-   - `CASHFREE_LIVE_CREDENTIALS` needs only `CASHFREE_PG_CLIENT_ID` and `CASHFREE_PG_CLIENT_SECRET` for checkout and refunds. Include `CASHFREE_PG_WEBHOOK_SECRET` if configured. With no payout pair, withdrawals stay disabled.
+   - `CASHFREE_LIVE_SETTINGS` contains the five settings above in dotenv format and optionally `LOW_VALUE_SERVICES_ENABLED`. Without it, deployment keeps the base configuration.
+   - Provide `CASHFREE_PG_CLIENT_ID` and `CASHFREE_PG_CLIENT_SECRET` as individual Actions secrets, or include both in one dotenv secret named `CASHFREE_LIVE_CREDENTIALS`. Use one source only. Webhook verification defaults to the PG client secret. If a separate signing secret is configured, supply `CASHFREE_PG_WEBHOOK_SECRET` through the same source.
    - Add `CASHFREE_PAYOUT_CREDENTIALS` later with `CASHFREE_PAYOUT_CLIENT_ID` and `CASHFREE_PAYOUT_CLIENT_SECRET`. Include the production payout webhook secret and fund source if configured. Existing installations can keep all credentials together in `CASHFREE_LIVE_CREDENTIALS`. Supply payout keys in only one place.
 
    Use only fresh production credentials. Redeploy after changing a secret. To pause a live override, set its live switch to false and redeploy. Remove the override only after reconciling open transactions.
-2. Configure signed PG and Payout webhooks at `/api/payments/cashfree/webhook` and `/api/payouts/cashfree/webhook` on the API host. Link the verified production beneficiary to the approved mentor. Confirm the payout approval setting before testing.
+2. Configure signed PG and Payout webhooks at `/api/payments/cashfree/webhook` and `/api/payouts/cashfree/webhook` on the API host. Match the dashboard environment to the deployed mode and PG key pair. Check the non-secret configuration report in Backend Deploy. A GET returns 404 and unsigned POSTs return 401 by design. For a failed test, check the delivery status in Cashfree's webhook logs. Never log signing keys, signatures or payment bodies. Link the verified production beneficiary to the approved mentor. Confirm the payout approval setting before testing.
 3. Book a ₹10 service as a mentee and confirm ₹8.70 pending after the 13% fee. Complete the meeting, submit mentor feedback and check the mentee's copy. The booking must remain ineligible until both feedback and the earnings hold are satisfied. The hold defaults to 48 hours from completion. Avoid changing the global hold for a single test.
 4. Request at least ₹1 from eligible funds. Confirm approval and Cashfree's final transfer status before reconciling the wallet. A ₹1 booking earns ₹0.87 and must accumulate with other earnings.
 

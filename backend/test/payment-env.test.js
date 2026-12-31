@@ -1,9 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { createHmac } from 'node:crypto';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'dotenv';
 import { preparePaymentEnv } from '../scripts/prepare-payment-env.js';
+import { verifyCashfreeWebhook } from '../src/config/cashfree.js';
 
 const source = `FRONTEND_URL=https://example.invalid
 EXISTING="multi-line
@@ -26,9 +31,69 @@ const keys = gateway + '\n' + payouts;
 
 test('does not promote the existing environment without separate credentials', () => {
   assert.equal(preparePaymentEnv(source, '', keys), source);
+  assert.equal(preparePaymentEnv(source, '', '', '', parse(gateway)), source);
   assert.deepEqual(parse(preparePaymentEnv(source, flags, '')), {
     ...parse(source), LOW_VALUE_SERVICES_ENABLED: 'true',
   });
+});
+
+test('individual PG secrets reach the deployment script and clear any sandbox signing key', t => {
+  const cwd = mkdtempSync(join(tmpdir(), 'ps-payment-env-'));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  const sandbox = source + '\nCASHFREE_PG_WEBHOOK_SECRET=old-test-signing-key';
+  writeFileSync(join(cwd, '.env'), sandbox);
+  const report = execFileSync(process.execPath, [
+    fileURLToPath(new URL('../scripts/prepare-payment-env.js', import.meta.url)),
+  ], {
+    cwd, encoding: 'utf8',
+    env: {
+      CASHFREE_LIVE_SETTINGS: flags, CASHFREE_LIVE_CREDENTIALS: '',
+      ...parse(gateway), CASHFREE_PG_WEBHOOK_SECRET: '', CASHFREE_PAYOUT_CREDENTIALS: '',
+    },
+  });
+  const result = parse(readFileSync(join(cwd, '.env')));
+  assert.deepEqual(result, parse(preparePaymentEnv(sandbox, flags, gateway)));
+  assert.equal(result.CASHFREE_ENV, 'production');
+  assert.equal(result.CASHFREE_PG_WEBHOOK_SECRET, '');
+  assert.equal(result.CASHFREE_PAYOUTS_ENABLED, 'false');
+  assert.doesNotMatch(report, /fixture|old-test-signing-key/);
+
+  // Verify the key selected by the actual webhook verifier without using the host environment.
+  const body = Buffer.from('{"type":"PAYMENT_SUCCESS_WEBHOOK","data":{"order":{"order_id":"fixture"}}}');
+  const timestamp = '1785401067911';
+  const sign = key => createHmac('sha256', key).update(timestamp).update(body).digest('base64');
+  const liveSignature = sign(parse(gateway).CASHFREE_PG_CLIENT_SECRET);
+  const original = process.env;
+  t.after(() => { process.env = original; });
+  process.env = parse(sandbox);
+  assert.equal(verifyCashfreeWebhook('pg', body, timestamp, liveSignature), false);
+  process.env = result;
+  assert.equal(verifyCashfreeWebhook('pg', body, timestamp, liveSignature), true);
+  assert.equal(verifyCashfreeWebhook('pg', body, timestamp, sign('old-test-signing-key')), false);
+  assert.equal(verifyCashfreeWebhook('pg', body, timestamp, undefined), false);
+});
+
+test('separate PG inputs preserve explicit switches, optional signer and independent payout settings', () => {
+  const paused = flags.replace('CASHFREE_LIVE_ENABLED=true', 'CASHFREE_LIVE_ENABLED=false');
+  const pg = { ...parse(gateway), CASHFREE_PG_WEBHOOK_SECRET: 'fixture#signing' };
+  const result = parse(preparePaymentEnv(source, paused, '', payouts, pg));
+  assert.deepEqual(result, {
+    ...parse(source), ...parse(paused), ...pg, ...parse(payouts),
+    CASHFREE_PAYOUT_WEBHOOK_SECRET: '', CASHFREE_PAYOUT_FUNDSOURCE_ID: '',
+  });
+});
+
+test('partial, duplicate, sandbox and malformed individual inputs fail closed', () => {
+  const pg = parse(gateway);
+  assert.throws(() => preparePaymentEnv(source, flags, gateway, '', pg), /either individual/);
+  for (const invalid of [
+    { CASHFREE_PG_CLIENT_ID: pg.CASHFREE_PG_CLIENT_ID },
+    { CASHFREE_PG_CLIENT_SECRET: pg.CASHFREE_PG_CLIENT_SECRET },
+    { CASHFREE_PG_WEBHOOK_SECRET: 'signing-only' },
+    { ...pg, CASHFREE_PG_CLIENT_ID: 'previous' },
+    { ...pg, CASHFREE_PG_CLIENT_SECRET: 'sandbox-secret' },
+    { ...pg, CASHFREE_PG_CLIENT_SECRET: 'fixture\nOTHER=bad' },
+  ]) assert.throws(() => preparePaymentEnv(source, flags, '', '', invalid));
 });
 
 test('applies the selected live settings without inheriting sandbox webhook keys', () => {

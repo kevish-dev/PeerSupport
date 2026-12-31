@@ -7,6 +7,7 @@ const switches = [
   'CASHFREE_REFUNDS_ENABLED', 'CASHFREE_PAYOUTS_ENABLED',
 ];
 const gatewayPair = ['CASHFREE_PG_CLIENT_ID', 'CASHFREE_PG_CLIENT_SECRET'];
+const gatewayFields = [...gatewayPair, 'CASHFREE_PG_WEBHOOK_SECRET'];
 const payoutPair = ['CASHFREE_PAYOUT_CLIENT_ID', 'CASHFREE_PAYOUT_CLIENT_SECRET'];
 const payoutFields = [...payoutPair, 'CASHFREE_PAYOUT_WEBHOOK_SECRET', 'CASHFREE_PAYOUT_FUNDSOURCE_ID'];
 
@@ -29,9 +30,8 @@ function readPair(live, base, names) {
   return pair;
 }
 
-// Keep the original combined secret working. A separate payout secret lets
-// operators add payouts later without copying or replacing the gateway keys.
-export function preparePaymentEnv(source, settings, credentials, payoutCredentials) {
+// Never assemble one pair from multiple sources or inherit a sandbox signing key.
+export function preparePaymentEnv(source, settings, credentials, payoutCredentials, gateway = {}) {
   if (!source.trim()) throw new Error('Missing base environment');
   if (!settings?.trim()) return source;
   const base = parse(source);
@@ -47,12 +47,17 @@ export function preparePaymentEnv(source, settings, credentials, payoutCredentia
   if (flags.LOW_VALUE_SERVICES_ENABLED !== undefined) {
     overrides.LOW_VALUE_SERVICES_ENABLED = flags.LOW_VALUE_SERVICES_ENABLED;
   }
-  if (payoutCredentials?.trim() && !credentials?.trim()) {
+  const individual = gatewayFields.some(name => gateway[name]?.trim());
+  if (individual && credentials?.trim()) {
+    throw new Error('Supply either individual Cashfree PG secrets or CASHFREE_LIVE_CREDENTIALS, not both');
+  }
+  const hasGateway = individual || credentials?.trim();
+  if (payoutCredentials?.trim() && !hasGateway) {
     throw new Error('Payout credentials require a live gateway configuration');
   }
-  if (credentials?.trim()) {
-    const live = parse(credentials);
-    validateNames(live, [...gatewayPair, 'CASHFREE_PG_WEBHOOK_SECRET', ...payoutFields]);
+  if (hasGateway) {
+    const live = individual ? gateway : parse(credentials);
+    validateNames(live, individual ? gatewayFields : [...gatewayFields, ...payoutFields]);
     if (!/^https:\/\//i.test(base.FRONTEND_URL || '')) throw new Error('Live checkout requires HTTPS');
     Object.assign(overrides, flags, readPair(live, base, gatewayPair));
     overrides.CASHFREE_PG_WEBHOOK_SECRET = live.CASHFREE_PG_WEBHOOK_SECRET?.trim() || '';
@@ -92,6 +97,7 @@ export function preparePaymentEnv(source, settings, credentials, payoutCredentia
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const next = preparePaymentEnv(readFileSync('.env', 'utf8'),
     process.env.CASHFREE_LIVE_SETTINGS, process.env.CASHFREE_LIVE_CREDENTIALS,
-    process.env.CASHFREE_PAYOUT_CREDENTIALS);
+    process.env.CASHFREE_PAYOUT_CREDENTIALS,
+    Object.fromEntries(gatewayFields.map(name => [name, process.env[name]])));
   writeFileSync('.env', next, { mode: 0o600 });
 }
