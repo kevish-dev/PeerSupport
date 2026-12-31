@@ -33,12 +33,16 @@ export function cashfreeCheckoutError(error, requestId) {
   }
 
   return Object.assign(checkoutError, {
+    ...(error.checkoutClosed && { checkoutClosed: true }),
     checkoutProvider: { provider: 'Cashfree', status, ...(code && { code }) },
   });
 }
 
 export function checkoutErrorDetails(error) {
-  if (error.checkoutProvider) return { providerError: error.checkoutProvider };
+  if (error.checkoutClosed || error.checkoutProvider) return {
+    ...(error.checkoutClosed && { checkoutClosed: true }),
+    ...(error.checkoutProvider && { providerError: error.checkoutProvider }),
+  };
   if (error.name === 'ZodError') {
     return {
       validationErrors: error.issues.map(({ path, message }) => ({ field: path.join('.'), message })),

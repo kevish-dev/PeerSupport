@@ -7,7 +7,14 @@ import { observePostgresQuery } from '../observability/systemRuntimeMetrics.js';
 dotenv.config();
 
 const connectionString = process.env.DATABASE_URL;
-const databasePool = new pg.Pool({ connectionString });
+const databasePool = new pg.Pool({
+  connectionString,
+  // Bound connection establishment and waiting for a pool slot, not running transactions.
+  connectionTimeoutMillis: 4_000,
+});
+databasePool.on('error', (error) => {
+  console.error('Idle database connection lost', error.code);
+});
 const adapter = new PrismaPg(databasePool, { disposeExternalPool: true });
 const observeQueries = process.env.GRAFANA_METRICS_ENABLED === 'true';
 

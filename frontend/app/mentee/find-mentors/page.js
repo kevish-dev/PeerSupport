@@ -1,7 +1,7 @@
 "use client";
 
 import LoadingSkeleton from "../../../components/shared/LoadingSkeleton";
-import { useEffect, useState, useCallback } from "react";
+import { useRef, useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import {
   Star,
@@ -258,15 +258,18 @@ export default function ExploreMentorsPage() {
     }
   }, [search, school, specialization, maxPrice, minRating, availability, experience, sort]);
 
-  // Debounce
+  // Load on entry immediately. Only debounce changes to search and price.
+  const lastFilters = useRef({ search, maxPrice });
   useEffect(() => {
+    const changed = lastFilters.current.search !== search || lastFilters.current.maxPrice !== maxPrice;
+    lastFilters.current = { search, maxPrice };
     const controller = new AbortController();
-    const timer = setTimeout(() => void fetchMentors(controller.signal), 400);
+    const timer = setTimeout(() => void fetchMentors(controller.signal), changed ? 300 : 0);
     return () => {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [fetchMentors]);
+  }, [fetchMentors, search, maxPrice]);
 
   const clearAllFilters = () => {
     setSchool("");

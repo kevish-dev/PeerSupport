@@ -3,6 +3,7 @@ import { latestPublicRefund } from './cashfree/refunds.js';
 import cancellationService from './CancellationService.js';
 import bookingServiceV2 from './v2/BookingService.js';
 import { prisma } from '../config/database.js';
+import { paidBookingWhere, visibleBookingWhere } from '../utils/paidBooking.js';
 import {
   createBookingSchema,
   cancelBookingSchema,
@@ -153,13 +154,11 @@ class BookingService {
       throw createServiceError(400, `Slot duration must be ${service.durationMinutes} minutes for this service`);
     }
 
-    const checkout = await beginCashfreeCheckout({
+    return beginCashfreeCheckout({
       ...data, menteeId, startTime: startTimeUtc, endTime: endTimeUtc,
     }, service.price, data.checkoutRequestId, (db) => bookingServiceV2.assertSlotAvailable({
       mentorProfileId: data.mentorProfileId, mentorService: service, startTimeUtc, endTimeUtc, db,
     }));
-    const booking = await prisma.booking.findUnique({ where: { id: checkout.bookingId }, include: bookingInclude });
-    return { ...checkout, booking: mapBooking(booking) };
   }
 
   /**
@@ -177,7 +176,7 @@ class BookingService {
 
   /**
    * GET — Get mentee's sessions (upcoming + past).
-   * Two parallel DB queries with DB-side filtering & sorting.
+   * Return sessions separately from the private checkout refresh signal.
    * Uses select (not include) to pull only what the frontend needs.
    */
   async getMenteeSessions(menteeId) {
@@ -221,12 +220,13 @@ class BookingService {
       },
     };
 
-    const [upcomingRaw, pastRaw] = await prisma.$transaction([
+    const [upcomingRaw, pastRaw, holds] = await prisma.$transaction([
       // Upcoming: confirmed + future, ascending
       prisma.booking.findMany({
         where: {
           menteeId,
-          status: { in: ['CONFIRMED', 'PAYMENT_PENDING', 'IN_PROGRESS'] },
+          ...paidBookingWhere,
+          status: { in: ['CONFIRMED', 'IN_PROGRESS'] },
           endTime: { gt: now },
         },
         select: sessionSelect,
@@ -236,6 +236,7 @@ class BookingService {
       prisma.booking.findMany({
         where: {
           menteeId,
+          ...paidBookingWhere,
           OR: [
             { status: { in: [
               'COMPLETED', 'CANCELLED_BY_MENTOR', 'CANCELLED_BY_MENTEE',
@@ -246,6 +247,11 @@ class BookingService {
         },
         select: sessionSelect,
         orderBy: { startTime: 'desc' },
+      }),
+      // Even a first-time mentee with an empty list needs confirmation updates.
+      prisma.checkoutHold.findMany({
+        where: { menteeId, payment: { paymentStatus: 'PENDING', checkoutExpiresAt: { gt: now } } },
+        select: { mentorProfileId: true }, distinct: ['mentorProfileId'],
       }),
     ], { isolationLevel: 'RepeatableRead' });
 
@@ -278,6 +284,7 @@ class BookingService {
     return {
       upcoming: upcomingRaw.map(mapSession),
       past: pastRaw.map(mapSession),
+      checkoutMentorIds: holds.map(h => h.mentorProfileId),
     };
   }
 
@@ -288,7 +295,7 @@ class BookingService {
     const { bookingId: validId } = bookingIdParamSchema.parse({ bookingId });
 
     const booking = await prisma.booking.findUnique({
-      where: { id: validId },
+      where: { id: validId, ...visibleBookingWhere(userId) },
       include: bookingInclude,
     });
 

@@ -9,6 +9,7 @@
  */
 
 import { prisma } from '../config/database.js';
+import { visibleBookingWhere } from '../utils/paidBooking.js';
 
 const createServiceError = (statusCode, message) => {
   const error = new Error(message);
@@ -155,7 +156,7 @@ class MenteeDocumentService {
    */
   async getSharedDocuments(userId, bookingId) {
     const booking = await prisma.booking.findUnique({
-      where: { id: bookingId },
+      where: { id: bookingId, ...visibleBookingWhere(userId) },
       select: {
         id: true,
         menteeId: true,

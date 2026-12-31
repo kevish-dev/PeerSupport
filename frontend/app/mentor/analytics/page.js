@@ -1,7 +1,7 @@
 "use client";
 
+import { useWorkspaceData, WorkspaceError } from "../../../components/shared/WorkspaceRequest";
 import LoadingSkeleton from "../../../components/shared/LoadingSkeleton";
-import { useState, useEffect } from "react";
 import {
   BarChart3,
   Calendar,
@@ -20,7 +20,6 @@ import {
   Activity,
 } from "lucide-react";
 import { mentorBookingApi } from "../../../lib/api";
-import { toast } from "sonner";
 import { resolveUploadUrl } from "../../../lib/api";
 import WorkspacePageHeader from "../../../components/shared/WorkspacePageHeader";
 import styles from "../../../components/shared/Workspace.module.css";
@@ -220,30 +219,21 @@ function StatMini({ icon: Icon, value, label, subtitle }) {
 // MAIN PAGE
 // ═══════════════════════════════════════════════════════════════════════════
 
+async function loadAnalytics(options) {
+  const { data } = await mentorBookingApi.getAnalytics(options);
+  return data?.analytics;
+}
+
 export default function MentorAnalyticsPage() {
-  const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const { data, loading, error, retry } = useWorkspaceData(loadAnalytics);
 
-  useEffect(() => {
-    const fetch = async () => {
-      try {
-        const res = await mentorBookingApi.getAnalytics();
-        setData(res.data?.analytics);
-      } catch (e) {
-        console.error(e);
-        toast.error("Failed to load analytics");
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetch();
-  }, []);
-
-  if (loading || !data) {
+  if (loading || error) {
     return (
       <div className={styles.page}>
         <WorkspacePageHeader title="Analytics" />
-        {loading ? <LoadingSkeleton kind="analytics" label="Loading analytics" /> : <p className={styles.notice}>No analytics data available.</p>}
+        {loading ? <LoadingSkeleton kind="analytics" count={2} label="Loading your analytics" /> : (
+          <WorkspaceError name="analytics" error={error} retry={retry} />
+        )}
       </div>
     );
   }

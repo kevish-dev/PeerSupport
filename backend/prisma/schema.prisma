@@ -454,10 +454,27 @@ model Booking {
 // PAYMENTS
 // ============================================================
 
+/// A Cashfree order can reserve time without a Booking. Discard the private
+/// details on release, retaining only the reference needed for reconciliation.
+model CheckoutHold {
+  id              String   @id @default(uuid())
+  paymentId       String   @unique
+  menteeId        String
+  mentorProfileId String
+  mentorServiceId String
+  startTime       DateTime
+  endTime         DateTime
+  details         Json?
+  payment         Payment  @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+
+  @@index([mentorProfileId, startTime, endTime])
+  @@index([menteeId])
+}
+
 model Payment {
   id String @id @default(uuid())
 
-  bookingId String @unique
+  bookingId String? @unique
 
   razorpayOrderId   String?
   razorpayPaymentId String? @unique
@@ -504,7 +521,8 @@ model Payment {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  booking Booking? @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  checkout CheckoutHold?
 
   invoice Invoice?
   refunds PaymentRefund[]

@@ -1,27 +1,9 @@
 import jwt from "jsonwebtoken";
 import { prisma } from "../config/database.js";
 import { ApiError } from "../utils/apiError.js";
-import { getRoleProfileState } from "../utils/mentorApproval.js";
-import { ADMIN_ROLES, STAFF_ROLES } from "../utils/staffRoles.js";
+import { sessionAccount, mapUserWithOnboardingState } from "../services/SessionAccount.js";
+import { ADMIN_ROLES } from "../utils/staffRoles.js";
 import { recordExperienceError } from "../observability/userExperienceMetrics.js";
-
-const mapRequestUser = (user) => {
-  const hasMenteeProfile = Boolean(user.menteeProfile);
-  const hasMentorProfile = Boolean(user.mentorProfile);
-
-  const onboardingCompleted =
-    (user.role === "MENTEE" && hasMenteeProfile) ||
-    (user.role === "MENTOR" && hasMentorProfile) ||
-    STAFF_ROLES.includes(user.role);
-
-  const { menteeProfile, mentorProfile, ...safeUser } = user;
-
-  return {
-    ...safeUser,
-    onboardingCompleted,
-    ...getRoleProfileState(user),
-  };
-};
 
 // JWT Authentication Middleware
 const authenticateJWT = async (req, res, next) => {
@@ -46,20 +28,10 @@ const authenticateJWT = async (req, res, next) => {
     // JWTs are intentionally short-lived credentials, not the source of truth
     // for account state. Re-read authorization-critical fields so suspension,
     // role changes, and deactivation take effect immediately.
-    const user = await prisma.user.findUnique({
-      where: { id: decoded.id },
-      select: {
-        id: true,
-        name: true,
-        role: true,
-        isActive: true,
-        deletedAt: true,
-        sessionVersion: true,
-        autoApproveMentorProfile: true,
-        mentorProfile: { select: { approvalStatus: true, isVerified: true, id: true } },
-        menteeProfile: { select: { id: true } },
-      },
-    });
+    if (typeof decoded.id !== "string" || !decoded.id) {
+      return res.status(401).json(new ApiError(401, "Invalid token"));
+    }
+    const user = await sessionAccount(decoded.id);
 
     if (!user || user.deletedAt || !user.isActive) {
       return res
@@ -77,15 +49,8 @@ const authenticateJWT = async (req, res, next) => {
       return res.status(401).json({ success: false, message: 'Your session expired. Sign in again.' });
     }
 
-    req.user = {
-      ...decoded,
-      id: user.id,
-      name: user.name,
-      role: user.role,
-      isActive: user.isActive,
-      sessionVersion: user.sessionVersion,
-      ...getRoleProfileState(user),
-    };
+    req.user = mapUserWithOnboardingState(user);
+    res.set("Cache-Control", "private, no-store");
     next();
   } catch (error) {
     recordExperienceError(res, error);
@@ -99,6 +64,10 @@ const authenticateJWT = async (req, res, next) => {
             "Your authentication token has expired",
           ),
         );
+    }
+
+    if (!(error instanceof jwt.JsonWebTokenError)) {
+      return res.status(503).json({ success: false, message: "Unable to check your session. Please try again." });
     }
 
     return res

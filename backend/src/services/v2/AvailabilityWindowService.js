@@ -7,6 +7,7 @@
  */
 
 import { prisma } from '../../config/database.js';
+import { activeHolds } from '../../utils/conflictGuard.js';
 import {
   availabilityWindowIdParamSchema,
   availabilityDateParamSchema,
@@ -124,45 +125,7 @@ class AvailabilityWindowService {
     });
 
     if (existingWindows.length > 0) {
-      // Find all PENDING/CONFIRMED bookings for this mentor
-      const activeBookings = await prisma.booking.findMany({
-        where: {
-          mentorProfileId: profileId,
-          status: { in: ['PAYMENT_PENDING', 'CONFIRMED', 'IN_PROGRESS', 'RESCHEDULE_REQUESTED'] },
-        },
-        select: {
-          id: true,
-          startTime: true,
-          endTime: true,
-          status: true,
-                  },
-      });
-
-      if (activeBookings.length > 0) {
-        // Check if any active booking falls inside a window being removed/changed.
-        // We compare each booking against the NEW windows to see if it would still be valid.
-        const orphanedBookings = activeBookings.filter((booking) => {
-          // A booking is orphaned if no incoming window covers its time range
-          return !incoming.some((w) => {
-            return this._bookingFitsWindow(booking, w);
-          });
-        });
-
-        if (orphanedBookings.length > 0) {
-          throw createServiceError(
-            409,
-            `Cannot update availability: ${orphanedBookings.length} active booking(s) would be orphaned. Cancel them first.`,
-            {
-              conflictingBookings: orphanedBookings.map((b) => ({
-                bookingId: b.id,
-                startTime: b.startTime,
-                endTime: b.endTime,
-                status: b.status,
-              })),
-            }
-          );
-        }
-      }
+      await this._assertNoOrphanedBookings(profileId, incoming);
     }
 
     // Perform the atomic replace
@@ -703,15 +666,17 @@ class AvailabilityWindowService {
         startTime: true,
         endTime: true,
         status: true,
-              },
+      },
     });
 
-    if (activeBookings.length === 0) return;
-
-    const orphanedBookings = activeBookings.filter((booking) => {
-      return !windowDefs.some((w) => this._bookingFitsWindow(booking, w));
+    const holds = await prisma.checkoutHold.findMany({
+      where: activeHolds(profileId), select: { startTime: true, endTime: true },
     });
-
+    const uncovered = (slot) => !windowDefs.some((w) => this._bookingFitsWindow(slot, w));
+    const orphanedBookings = activeBookings.filter(uncovered);
+    if (holds.some(uncovered) || orphanedBookings.some((booking) => booking.status === 'PAYMENT_PENDING')) {
+      throw createServiceError(409, 'A time slot is temporarily reserved. Try again in a few minutes.');
+    }
     if (orphanedBookings.length > 0) {
       throw createServiceError(
         409,

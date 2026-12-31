@@ -1,7 +1,8 @@
 "use client";
 
+import { useWorkspaceData, WorkspaceError } from "../../../components/shared/WorkspaceRequest";
+import { useState } from "react";
 import LoadingSkeleton from "../../../components/shared/LoadingSkeleton";
-import { useEffect, useState } from "react";
 import {
   BarChart3, Calendar, Clock, CheckCircle2, Circle, Target,
   Users, Award, MessageSquare, TrendingUp, Star,
@@ -228,32 +229,21 @@ function CardHeader({ children }) {
   return <div className={`${styles.panelPadding} border-b border-[var(--rule)] bg-[var(--tint)]`}>{children}</div>;
 }
 
+async function loadAnalytics(options) {
+  const { data } = await menteeAnalyticsApi.getAnalytics(options);
+  return data;
+}
+
 export default function MenteeAnalyticsPage() {
-  const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const { data, loading, error, retry } = useWorkspaceData(loadAnalytics);
   const [mockGoal, setMockGoal] = useState(6);
 
-  useEffect(() => {
-    (async () => {
-      try {
-        setLoading(true);
-        const res = await menteeAnalyticsApi.getAnalytics();
-        setData(res.data);
-      } catch (err) {
-        setError(err?.message || 'Failed to load analytics');
-      } finally {
-        setLoading(false);
-      }
-    })();
-  }, []);
-
-  if (loading || error || !data) {
+  if (loading || error) {
     return (
       <div className={styles.page}>
         <WorkspacePageHeader title="Analytics" />
         {loading ? <LoadingSkeleton kind="analytics" count={2} label="Loading your analytics" /> : (
-          <p className={styles.notice} role="alert">{error || "Analytics unavailable."}</p>
+          <WorkspaceError name="analytics" error={error} retry={retry} />
         )}
       </div>
     );

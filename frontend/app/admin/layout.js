@@ -1,5 +1,6 @@
 "use client";
 
+import SessionError from "../../components/shared/SessionError";
 import RouteSkeleton from "../../components/shared/RouteSkeleton";
 import React, { useState, useEffect, useRef } from "react";
 import { usePathname, useRouter } from "next/navigation";
@@ -15,7 +16,7 @@ import AdminShortcutsModal from "../../components/admin/AdminShortcutsModal";
 export default function AdminLayout({ children }) {
   const router = useRouter();
   const pathname = usePathname();
-  const { user, hasCheckedSession, fetchCurrentUser } = useAuthStore();
+  const { user, hasCheckedSession, sessionError, fetchCurrentUser } = useAuthStore();
   const role = user?.role;
   const accessPath = pathname === "/admin/payouts" ? "/admin/payments" : pathname;
   const allowed = adminNavItems(role).some(({ href }) => accessPath === href || accessPath.startsWith(`${href}/`));
@@ -134,6 +135,8 @@ export default function AdminLayout({ children }) {
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [allowed, role, router, toggleTheme]);
+
+  if (sessionError) return <SessionError message={sessionError} onRetry={fetchCurrentUser} />;
 
   if (!hasCheckedSession || !allowed) {
     return (

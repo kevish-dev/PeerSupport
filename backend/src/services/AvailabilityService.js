@@ -1,4 +1,5 @@
 import { prisma } from '../config/database.js';
+import { activeHolds } from '../utils/conflictGuard.js';
 import {
   upsertAvailabilitySchema,
   dateParamSchema,
@@ -179,11 +180,18 @@ class AvailabilityService {
         mentorProfileId: profile.id,
         status: { in: ['PAYMENT_PENDING', 'CONFIRMED', 'IN_PROGRESS', 'RESCHEDULE_REQUESTED'] },
       },
-      select: { id: true, startTime: true },
+      select: { status: true, startTime: true },
     });
 
     const conflicting = activeBookings.filter((b) => utcToIstDateString(b.startTime) === date);
 
+    const holds = await prisma.checkoutHold.findMany({
+      where: activeHolds(profile.id), select: { startTime: true },
+    });
+    if (holds.some((h) => utcToIstDateString(h.startTime) === date) ||
+        conflicting.some((b) => b.status === 'PAYMENT_PENDING')) {
+      throw createServiceError(409, 'A time slot is temporarily reserved. Try again in a few minutes.');
+    }
     if (conflicting.length > 0) {
       throw createServiceError(
         409,

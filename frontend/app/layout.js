@@ -1,8 +1,12 @@
+import "@fontsource-variable/space-grotesk";
 import "./globals.css";
+import { API_BASE_URL } from "../lib/apiBaseUrl";
 import AppToaster from "../components/ui/AppToaster";
 import MaintenanceBanner from "../components/ui/MaintenanceBanner";
 import UserExperienceTelemetry from "../components/observability/UserExperienceTelemetry";
 import { SITE_NAME, SITE_URL, SITE_DESCRIPTION, SITE_INDEXABLE } from "../lib/seo";
+
+const apiOrigin = /^https?:\/\//.test(API_BASE_URL) ? new URL(API_BASE_URL).origin : null;
 
 export const metadata = {
   metadataBase: new URL(SITE_URL),
@@ -37,6 +41,9 @@ export const viewport = {
 export default function RootLayout({ children }) {
   return (
     <html lang="en">
+      <head>
+        {apiOrigin && <link rel="preconnect" href={apiOrigin} crossOrigin="use-credentials" />}
+      </head>
       <body>
         <UserExperienceTelemetry />
         <MaintenanceBanner />

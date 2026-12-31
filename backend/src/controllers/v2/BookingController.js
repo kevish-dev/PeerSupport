@@ -16,7 +16,7 @@ class BookingController {
   createBooking(req, res) {
     return respond(res, {
       statusCode: 201,
-      message: 'Booking created',
+      message: 'Checkout ready',
       action: () => bookingService.createBooking(req.user.id, req.body),
       error: { extras: (error) => ({ ...conflictDetails(error), ...checkoutErrorDetails(error) }) },
     });

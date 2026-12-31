@@ -24,8 +24,14 @@ function loadCashfree() {
   return checkoutSdk;
 }
 
+const checkoutStorageKey = (details) => "peersupport:checkout:" + JSON.stringify(details);
+
+export function forgetClosedCheckout(...bookingDetails) {
+  window.sessionStorage.removeItem(checkoutStorageKey(bookingDetails));
+}
+
 export function checkoutRequestKey(...bookingDetails) {
-  const key = "peersupport:checkout:" + JSON.stringify(bookingDetails);
+  const key = checkoutStorageKey(bookingDetails);
   const saved = window.sessionStorage.getItem(key);
   if (saved) {
     const { id, expires } = JSON.parse(saved);
@@ -43,9 +49,10 @@ export function checkoutMobileNumber(value) {
 
 export async function openCashfreeCheckout(order) {
   try {
-    if (!order?.bookingId) throw new Error("Checkout could not be started");
+    const checkoutId = order?.checkoutId || order?.bookingId;
+    if (!checkoutId) throw new Error("Checkout could not be started");
     if (order.status === "PAID") {
-      window.location.assign("/mentee/payments/return?bookingId=" + encodeURIComponent(order.bookingId));
+      window.location.assign("/mentee/payments/return?checkoutId=" + encodeURIComponent(checkoutId));
       return;
     }
     if (!order.paymentSessionId) throw new Error("Cashfree did not return a checkout session");

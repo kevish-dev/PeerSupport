@@ -414,7 +414,7 @@ export function paymentReceiptEmail({ menteeName, mentorName, serviceName, amoun
   };
 }
 
-export function refundUpdateEmail({ recipientName, recipientRole, status: refundStatus, amount, currency, bookingId }) {
+export function refundUpdateEmail({ recipientName, recipientRole, status: refundStatus, amount, currency, bookingId, checkoutId }) {
   const isMentor = recipientRole === 'MENTOR';
   const details = {
     PENDING: {
@@ -436,14 +436,17 @@ export function refundUpdateEmail({ recipientName, recipientRole, status: refund
     },
   }[refundStatus];
   const amountLabel = formatCurrency(amount, currency);
-  const path = isMentor && refundStatus === 'SUCCEEDED' ? '/mentor/wallet' : sessionPath(recipientRole);
-  const linkLabel = isMentor && refundStatus === 'SUCCEEDED' ? 'View payouts' : 'View bookings';
+  const reference = checkoutId || bookingId;
+  const label = checkoutId ? 'Checkout ID' : 'Booking ID';
+  const path = checkoutId ? '/mentee/payments/return?checkoutId=' + encodeURIComponent(checkoutId)
+    : isMentor && refundStatus === 'SUCCEEDED' ? '/mentor/wallet' : sessionPath(recipientRole);
+  const linkLabel = checkoutId ? 'Check refund' : isMentor && refundStatus === 'SUCCEEDED' ? 'View payouts' : 'View bookings';
   const body = message({
-    eyebrow: 'Booking refund',
+    eyebrow: checkoutId ? 'Payment refund' : 'Booking refund',
     heading: details.title,
     intro: `Hi <strong>${safeText(recipientName, 'there')}</strong>. ${escapeHtml(details.summary)}`,
     children: `${detailCard([
-      row('Booking ID', safeText(bookingId)),
+      row(label, safeText(reference)),
       row(isMentor ? 'Customer refund amount' : 'Refund amount', escapeHtml(amountLabel)),
       row('Status', status(details.title, details.tone), true),
     ])}${button(path, linkLabel)}`,
@@ -451,6 +454,6 @@ export function refundUpdateEmail({ recipientName, recipientRole, status: refund
   return {
     subject: `${details.title} · PeerSupport`,
     html: layout({ title: details.title, preheader: details.summary, content: body }),
-    text: `${details.summary}\nBooking ID: ${bookingId}\nRefund amount: ${amountLabel}\n${linkLabel}: ${safeUrl(path)}`,
+    text: `${details.summary}\n${label}: ${reference}\nRefund amount: ${amountLabel}\n${linkLabel}: ${safeUrl(path)}`,
   };
 }

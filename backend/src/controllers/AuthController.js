@@ -27,31 +27,9 @@ class AuthController {
   // Get currently authenticated user
   async getMe(req, res) {
     try {
-      const { prisma } = await import("../config/database.js");
-      const authServiceModule = await import("../services/AuthService.js");
-
-      const updatedUser = await prisma.user.findUnique({
-        where: { id: req.user.id },
-        include: {
-          mentorProfile: {
-            select: { id: true, approvalStatus: true, isVerified: true },
-          },
-          menteeProfile: { select: { id: true } },
-        },
-      });
-
-      if (!updatedUser) {
-        return res.status(404).json(new ApiError(404, "User not found"));
-      }
-      if (updatedUser.sessionVersion !== req.user.sessionVersion) {
-        return res.status(401).json(new ApiError(401, "Your session expired. Sign in again."));
-      }
-
-      const mappedUser =
-        authServiceModule.mapUserWithOnboardingState(updatedUser);
-
-      // Refresh the token in case their approval status or other state changed
-      const token = authServiceModule.default.generateToken(mappedUser, req.user.sessionVersion);
+      // authenticateJWT already checked the current account and session version.
+      const mappedUser = req.user;
+      const token = authService.generateToken(mappedUser, req.user.sessionVersion);
       res.cookie("token", token, {
         httpOnly: true,
         secure: process.env.NODE_ENV === "production",
@@ -127,7 +105,9 @@ class AuthController {
         .status(200)
         .json(new ApiResponse(200, "Login successful", { user: result.user }));
     } catch (error) {
-      res.status(401).json(new ApiError(401, "Login failed", error.message));
+      const status = error.statusCode ?? (error.name === "ZodError" ? 400 : 503);
+      const message = status === 401 ? error.message : status === 400 ? "Check your email and password." : "Sign-in is temporarily unavailable. Try again.";
+      res.status(status).json({ success: false, statusCode: status, message });
     }
   }
 
@@ -169,7 +149,7 @@ class AuthController {
       }
 
       const frontendUrl = process.env.FRONTEND_URL || "http://localhost:3000";
-      const path = await authService.getPostAuthRedirectPath(req.user.id);
+      const path = authService.getPostAuthRedirectPath(req.user);
       const destination = new URL(path, frontendUrl);
       destination.searchParams.set("success", "true");
       await auditStaffLogin(req.user, "google");

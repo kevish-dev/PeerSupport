@@ -8,6 +8,7 @@
 import agoraToken from 'agora-token';
 const { RtcTokenBuilder, RtcRole } = agoraToken;
 import { prisma } from '../config/database.js';
+import { paidBookingWhere } from '../utils/paidBooking.js';
 import emailService from '../services/EmailService.js';
 import attendanceService, { MINIMUM_SHARED_ATTENDANCE_MINUTES } from '../services/AttendanceService.js';
 import walletService from '../services/WalletService.js';
@@ -34,6 +35,7 @@ function userIdToUid(userId) {
 
 export const MEETING_WRAP_UP_MS = 3 * 60 * 1000;
 const ACTIVE_STATUSES = ['CONFIRMED', 'IN_PROGRESS'];
+const meetingWhere = (id) => ({ id, ...paidBookingWhere, meetingLink: { not: null } });
 
 const getMeetingWindow = (booking) => ({
   opensAt: new Date(booking.startTime.getTime() - 5 * 60 * 1000),
@@ -50,7 +52,7 @@ const participantRole = (booking, userId) => {
 class MeetingService {
   async getState(userId, bookingId) {
     const booking = await prisma.booking.findUnique({
-      where: { id: bookingId },
+      where: meetingWhere(bookingId),
       select: { status: true, menteeId: true, mentorProfile: { select: { userId: true } } },
     });
     participantRole(booking, userId);
@@ -59,7 +61,7 @@ class MeetingService {
 
   async getStatus(userId, bookingId) {
     const booking = await prisma.booking.findUnique({
-      where: { id: bookingId },
+      where: meetingWhere(bookingId),
       include: {
         mentee: { select: { name: true, profilePicture: true } },
         mentorProfile: {
@@ -100,11 +102,11 @@ class MeetingService {
   }
 
   async getToken(userId, bookingId) {
+    const room = await this.getStatus(userId, bookingId);
     if (!AGORA_APP_ID || !AGORA_APP_CERTIFICATE) {
       throw createServiceError(500, 'Agora credentials not configured');
     }
 
-    const room = await this.getStatus(userId, bookingId);
     const now = Date.now();
     this.assertJoinWindow(room.status, room.booking, now);
 
@@ -129,7 +131,7 @@ class MeetingService {
 
   async joinMeeting(userId, bookingId) {
     const booking = await prisma.booking.findUnique({
-      where: { id: bookingId },
+      where: meetingWhere(bookingId),
       select: {
         status: true, startTime: true, endTime: true, menteeId: true,
         mentorProfile: { select: { userId: true } },
@@ -150,7 +152,7 @@ class MeetingService {
   async completeBooking(booking, mentorFinishedAt) {
     const completed = await prisma.$transaction(async (tx) => {
       const updated = await tx.booking.updateMany({
-        where: { id: booking.id, endTime: booking.endTime, status: { in: ACTIVE_STATUSES } },
+        where: { ...meetingWhere(booking.id), endTime: booking.endTime, status: { in: ACTIVE_STATUSES } },
         data: { status: 'COMPLETED' },
       });
       if (updated.count && mentorFinishedAt) {
@@ -198,7 +200,7 @@ class MeetingService {
 
   async closeExpiredMeeting(userId, bookingId) {
     const booking = await prisma.booking.findUnique({
-      where: { id: bookingId },
+      where: meetingWhere(bookingId),
       select: {
         id: true, status: true, startTime: true, endTime: true, menteeId: true,
         mentorProfile: { select: { userId: true } },
@@ -227,7 +229,7 @@ class MeetingService {
   /** Complete the booking on the mentor's confirmation. */
   async finishMeeting(userId, bookingId) {
     const booking = await prisma.booking.findUnique({
-      where: { id: bookingId },
+      where: meetingWhere(bookingId),
       include: {
         mentorProfile: { select: { userId: true } },
         attendance: true,

@@ -3,12 +3,13 @@ import { razorpayInstance } from '../../config/razorpay.js';
 import { prisma } from '../../config/database.js';
 import { cashfreeEnabled, cashfreeMode, verifyCashfreeWebhook } from '../../config/cashfree.js';
 import { getMaintenanceStatus } from '../MaintenanceService.js';
-import { reconcileOrder } from './checkout.js';
+import { expireCheckouts, reconcileOrder } from './checkout.js';
 import { eligibleEarnings, releaseCashfreeEarnings, scheduleUnscheduledEarnings } from './earnings.js';
 import { processCashfreePayout, reconcilePayout } from './payouts.js';
 import { processQueuedRefund, reconcileRefund } from './refunds.js';
 
 const MINUTE = 60000;
+const orderEvents = new Set(['PAYMENT_SUCCESS_WEBHOOK', 'PAYMENT_FAILED_WEBHOOK', 'PAYMENT_USER_DROPPED_WEBHOOK']);
 const safeId = (value) => typeof value === 'string' && /^[A-Za-z0-9_-]{1,90}$/.test(value);
 const payoutEvents = new Set(['TRANSFER_ACKNOWLEDGED', 'TRANSFER_SUCCESS', 'TRANSFER_FAILED', 'TRANSFER_REVERSED', 'TRANSFER_REJECTED']);
 let running = false;
@@ -30,7 +31,7 @@ export const receiveCashfreeWebhook = (rail) => async (req, res, next) => {
   let orderReference;
   if (rail === 'payout' && payoutEvents.has(type)) {
     reference = data?.transfer_id;
-  } else if (rail === 'pg' && type === 'PAYMENT_SUCCESS_WEBHOOK') {
+  } else if (rail === 'pg' && orderEvents.has(type)) {
     reference = data?.order?.order_id;
   } else if (rail === 'pg' && ['REFUND_STATUS_WEBHOOK', 'AUTO_REFUND_STATUS_WEBHOOK'].includes(type)) {
     reference = data?.refund?.refund_id || data?.refund?.cf_refund_id;
@@ -68,6 +69,7 @@ export async function runCashfreeWorker() {
     const canRefund = !maintenance && cashfreeEnabled('refund');
     const canPayout = !maintenance && cashfreeEnabled('payout');
     const olderThan = (minutes) => new Date(+now - minutes * MINUTE);
+    await expireCheckouts();
 
     const events = await prisma.cashfreeEvent.findMany({
       where: { mode, processedAt: null, nextCheckAt: { lte: now } },
@@ -148,10 +150,13 @@ export async function runCashfreeWorker() {
 }
 
 async function reconcileEvent(event) {
-  if (event.kind === 'PAYMENT_SUCCESS_WEBHOOK') {
+  if (orderEvents.has(event.kind)) {
     const payment = await prisma.payment.findFirst({ where: { providerOrderId: event.reference, providerMode: event.mode } });
     if (!payment || payment.providerPaymentId) return true;
     await reconcileOrder(payment);
+    // A failed or dropped attempt can be retried while the order is ACTIVE.
+    // Only the provider order read above can close it or verify a capture.
+    if (event.kind !== 'PAYMENT_SUCCESS_WEBHOOK') return true;
     return Boolean((await prisma.payment.findUnique({ where: { id: payment.id } }))?.providerPaymentId);
   }
   if (payoutEvents.has(event.kind)) {

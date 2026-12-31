@@ -27,7 +27,7 @@ function WebVitals() {
     void fetch(`${API_BASE_URL}/telemetry/web-vitals`, {
       method: "POST",
       credentials: "omit",
-      headers: { "Content-Type": "application/json" },
+      priority: "low",
       keepalive: true,
       body: JSON.stringify({ ...documentContext.current, metric: name, value }),
     }).catch(() => {});

@@ -1,52 +1,39 @@
 "use client";
 
+import { useWorkspaceData, WorkspaceError } from "../../../components/shared/WorkspaceRequest";
 import LoadingSkeleton from "../../../components/shared/LoadingSkeleton";
 import { IndianRupee, Calendar, Users, Star, Video, ArrowRight } from "lucide-react";
-import { useState, useEffect } from "react";
 import { mentorBookingApi } from "../../../lib/api";
-import { toast } from "sonner";
+import useAuthStore from "../../../store/useAuthStore";
+import useSocket from "../../../lib/useSocket";
 import { format, isToday, isTomorrow, addDays } from "date-fns";
 import Link from "next/link";
 import HomepageLink from "../../../components/shared/HomepageLink";
 import WorkspacePageHeader from "../../../components/shared/WorkspacePageHeader";
 import styles from "../../../components/shared/Workspace.module.css";
 
-export default function MentorDashboardPage() {
-  const [stats, setStats] = useState(null);
-  const [upcomingSessions, setUpcomingSessions] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [loadFailed, setLoadFailed] = useState(false);
+async function loadDashboard(options) {
+  const [overview, sessions] = await Promise.all([
+    mentorBookingApi.getDashboardStats(options),
+    mentorBookingApi.getUpcomingSessions(options),
+  ]);
+  if (!overview.data?.stats || !Array.isArray(sessions.data?.upcomingSessions)) {
+    throw new Error("Incomplete dashboard response");
+  }
+  const now = new Date();
+  const nextWeek = addDays(now, 7);
+  const upcomingSessions = sessions.data.upcomingSessions.filter(session => {
+    const date = new Date(session.startTime);
+    return ["CONFIRMED", "IN_PROGRESS"].includes(session.status) && date >= now && date <= nextWeek;
+  });
+  return { stats: overview.data.stats, upcomingSessions };
+}
 
-  useEffect(() => {
-    const fetchData = async () => {
-      try {
-        const [statsRes, sessionsRes] = await Promise.all([
-          mentorBookingApi.getDashboardStats(),
-          mentorBookingApi.getSessions()
-        ]);
-        
-        setStats(statsRes.data?.stats);
-        
-        // Filter sessions within next 7 days
-        const now = new Date();
-        const next7Days = addDays(now, 7);
-        const sessions = sessionsRes.data?.upcomingSessions || [];
-        const next7DaysSessions = sessions.filter(session => {
-          const sessionDate = new Date(session.startTime);
-          return sessionDate >= now && sessionDate <= next7Days;
-        });
-        
-        setUpcomingSessions(next7DaysSessions);
-      } catch (e) {
-        setLoadFailed(true);
-        toast.error("Failed to load dashboard data");
-        console.error(e);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchData();
-  }, []);
+export default function MentorDashboardPage() {
+  const { data, loading, error, retry, refresh } = useWorkspaceData(loadDashboard);
+  const mentorProfileId = useAuthStore(state => state.user?.mentorProfileId);
+  useSocket(mentorProfileId, refresh, refresh, { fallbackMs: 30_000 });
+  const { stats, upcomingSessions } = data || {};
 
   const getSessionDateLabel = (dateString) => {
     const date = new Date(dateString);
@@ -89,7 +76,7 @@ export default function MentorDashboardPage() {
         <HomepageLink className={styles.secondary} />
       </WorkspacePageHeader>
 
-      {loadFailed ? <p className={styles.notice} role="alert">We couldn’t load your dashboard.</p> : (
+      {error ? <WorkspaceError name="dashboard" error={error} retry={retry} /> : (
         <div className={styles.stack}>
           {loading ? <LoadingSkeleton kind="metrics" label="Loading your mentoring overview" /> : (
             <section aria-label="Mentoring overview" className={styles.metricGrid}>
@@ -122,7 +109,7 @@ export default function MentorDashboardPage() {
                     <time className="font-bold" dateTime={session.startTime}>
                       {getSessionDateLabel(session.startTime)} · {format(new Date(session.startTime), "h:mm a")}
                     </time>
-                    <Link href={`/meeting/${session.id}`} className={styles.primary}><Video size={16} aria-hidden="true" /> Join</Link>
+                    {session.meetingLink && <Link href={`/meeting/${session.id}`} className={styles.primary}><Video size={16} aria-hidden="true" /> Join</Link>}
                   </li>
                 ))}
               </ul>

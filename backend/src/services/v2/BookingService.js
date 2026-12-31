@@ -8,6 +8,7 @@
  */
 
 import { prisma } from '../../config/database.js';
+import { visibleBookingWhere } from '../../utils/paidBooking.js';
 import {
   createBookingSchema,
   cancelBookingSchema,
@@ -95,7 +96,7 @@ class BookingServiceV2 {
   /**
    * POST /bookings
    *
-   * Creates a booking with SELECT FOR UPDATE conflict guard.
+   * Reserves a checkout slot. Only a verified payment creates a booking.
    * Times are received in IST, converted to UTC for storage.
    */
   async createBooking(menteeId, payload) {
@@ -146,13 +147,11 @@ class BookingServiceV2 {
       throw createServiceError(400, 'You cannot book your own session');
     }
 
-    const checkout = await beginCashfreeCheckout({
+    return beginCashfreeCheckout({
       ...data, menteeId, startTime: startTimeUtc, endTime: endTimeUtc,
     }, mentorService.price, data.checkoutRequestId, (db) => this.assertSlotAvailable({
       mentorProfileId: data.mentorProfileId, mentorService, startTimeUtc, endTimeUtc, db,
     }));
-    const booking = await prisma.booking.findUnique({ where: { id: checkout.bookingId }, include: bookingInclude });
-    return { ...checkout, booking: mapBooking(booking) };
   }
 
   /**
@@ -197,8 +196,9 @@ class BookingServiceV2 {
       if (+newEndUtc - +newStartUtc !== +existing.endTime - +existing.startTime) {
         throw createServiceError(400, 'The new slot must match the original session duration');
       }
-      const conflicts = await checkConflictWithLock(tx, existing.mentorProfileId, newStartUtc, newEndUtc, validId);
-      if (conflicts.length) throw createServiceError(409, 'The new time slot was just taken. Choose another time.');
+      if (await checkConflictWithLock(tx, existing.mentorProfileId, newStartUtc, newEndUtc, validId)) {
+        throw createServiceError(409, 'The new time slot was just taken. Choose another time.');
+      }
       await this.assertSlotAvailable({
         mentorProfileId: existing.mentorProfileId,
         mentorService: slotQueryService.rescheduleService(existing),
@@ -238,14 +238,11 @@ class BookingServiceV2 {
         },
       });
 
-      // 3. Transfer payment reference to child if it exists
-      if (existing.payment) {
-        await tx.payment.update({
-          where: { id: existing.payment.id, bookingId: existing.id },
-          data: { bookingId: child.id },
-        });
-
-      }
+      // Transfer the verified payment before issuing a replacement meeting.
+      await tx.payment.update({
+        where: { id: existing.payment.id, bookingId: existing.id },
+        data: { bookingId: child.id },
+      });
 
       const meetingLink = `/meeting/${child.id}`;
       await tx.booking.update({
@@ -309,7 +306,7 @@ class BookingServiceV2 {
     const { id: validId } = bookingIdParamSchema.parse({ id: bookingId });
 
     const booking = await prisma.booking.findUnique({
-      where: { id: validId },
+      where: { id: validId, ...visibleBookingWhere(userId) },
       include: bookingInclude,
     });
 

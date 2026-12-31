@@ -29,6 +29,7 @@ app.use(
   cors({
     origin: process.env.FRONTEND_URL || "http://localhost:3000",
     credentials: true,
+    maxAge: 600,
     exposedHeaders: ["X-Request-Id"],
   }),
 );
@@ -36,7 +37,7 @@ const webhookBody = express.raw({ type: "application/json", limit: "256kb" });
 app.use("/api", countApiResponses);
 app.post("/api/payments/cashfree/webhook", webhookBody, receiveCashfreeWebhook("pg"));
 app.post("/api/payouts/cashfree/webhook", webhookBody, receiveCashfreeWebhook("payout"));
-app.post("/api/telemetry/web-vitals", express.json({ limit: "1kb" }), recordWebVital);
+app.post("/api/telemetry/web-vitals", express.json({ type: ["application/json", "text/plain"], limit: "1kb" }), recordWebVital);
 app.post("/api/telemetry/navigation", express.json({ type: "text/plain", limit: "1kb" }), recordWebNavigation);
 app.get("/api/telemetry/replay-config", publicReplayConfig);
 app.post("/api/telemetry/exceptions", express.json({ type: "text/plain", limit: "4kb" }), recordBrowserException);

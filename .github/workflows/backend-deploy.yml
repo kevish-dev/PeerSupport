@@ -69,6 +69,11 @@ jobs:
           CASHFREE_PAYOUT_CREDENTIALS: ${{ secrets.CASHFREE_PAYOUT_CREDENTIALS }}
         run: node scripts/prepare-payment-env.js
 
+      - name: Apply optional Gmail app password
+        env:
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+        run: node scripts/prepare-mail-env.js
+
       - name: Report payment configuration without credentials
         run: node scripts/check-payment-config.js
 
@@ -125,6 +130,21 @@ jobs:
             mkdir -p "$APP_DIR"
             cd "$APP_DIR"
 
+            # Use installed dependencies to check a changed login before touching
+            # the live files. An unchanged login never blocks an unrelated release.
+            if [ -f .env ] && [ -d node_modules/nodemailer ]; then
+              (
+                umask 077
+                stage="$(mktemp -d "$APP_DIR/.smtp-check.XXXXXXXX")"
+                trap 'rm -rf -- "$stage"' EXIT
+                tar -xzf backend.tar.gz -C "$stage" ./.env ./package.json ./scripts/check-smtp.js ./src/config/mailer.js
+                cd "$stage"
+                node scripts/check-smtp.js ../.env
+              )
+            else
+              CHECK_NEW_INSTALL=1
+            fi
+
             # Clear tracked source so renamed/deleted files don't linger.
             # Keep: node_modules, .env, google-*.json, public/uploads
             rm -rf src prisma scripts public \
@@ -135,6 +155,9 @@ jobs:
             rm -f backend.tar.gz
 
             npm ci --omit=dev
+            if [ "${CHECK_NEW_INSTALL:-0}" = 1 ]; then
+              node scripts/check-smtp.js
+            fi
 
             # Start / refresh the local Postgres only if the compose file is used.
             if [ -f docker-compose.yml ]; then

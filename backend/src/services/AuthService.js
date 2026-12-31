@@ -5,7 +5,7 @@ import { prisma } from '../config/database.js';
 import emailService from './EmailService.js';
 import { recordOnboardingSignup } from '../observability/posthogOnboarding.js';
 import { shouldAutoApproveNewMentor } from './MentorApprovalSettingsService.js';
-import { getRoleProfileState } from '../utils/mentorApproval.js';
+import { mapUserWithOnboardingState, passwordAccount } from './SessionAccount.js';
 import { ADMIN_ROLES, STAFF_ROLES } from '../utils/staffRoles.js';
 import { operationError } from '../utils/operationError.js';
 import { purgeAccount } from './AccountDeletionService.js';
@@ -45,30 +45,7 @@ export async function createRegisteredUser(data, previouslyDeleted) {
   }
 }
 
-export const mapUserWithOnboardingState = (user) => {
-  const hasMenteeProfile = Boolean(user.menteeProfile);
-  const hasMentorProfile = Boolean(user.mentorProfile);
-
-  const onboardingCompleted =
-    (user.role === 'MENTEE' && hasMenteeProfile) ||
-    (user.role === 'MENTOR' && hasMentorProfile) ||
-    STAFF_ROLES.includes(user.role);
-
-  return {
-    id: user.id,
-    email: user.email,
-    name: user.name,
-    profilePicture: user.profilePicture || null,
-    provider: user.provider,
-    sessionVersion: user.sessionVersion,
-    role: user.role,
-    isVerified: user.isVerified,
-    isActive: user.isActive !== false,
-    createdAt: user.createdAt,
-    onboardingCompleted,
-    ...getRoleProfileState(user),
-  };
-};
+export { mapUserWithOnboardingState };
 
 class AuthService {
   // Generate JWT Token
@@ -80,24 +57,7 @@ class AuthService {
     );
   }
 
-  async getPostAuthRedirectPath(userId) {
-    const user = await prisma.user.findUnique({
-      where: { id: userId },
-      include: {
-        mentorProfile: {
-          select: {
-            id: true,
-            isVerified: true,
-          },
-        },
-        menteeProfile: {
-          select: {
-            id: true,
-          },
-        },
-      },
-    });
-
+  getPostAuthRedirectPath(user) {
     if (!user) {
       return '/auth?mode=login';
     }
@@ -173,38 +133,21 @@ class AuthService {
     // Validate input using Zod
     const { email, password } = loginSchema.parse(data);
 
-    // Find user
-    const user = await prisma.user.findUnique({
-      where: { email },
-      include: {
-        mentorProfile: {
-          select: {
-            approvalStatus: true,
-            id: true,
-            isVerified: true,
-          },
-        },
-        menteeProfile: {
-          select: {
-            id: true,
-          },
-        },
-      },
-    });
+    const user = await passwordAccount(email);
 
     if (!user?.isActive || user.deletedAt) {
-      throw new Error('Invalid email or password');
+      throw operationError(401, 'Invalid email or password');
     }
 
     // Check if user registered with Google
     if (user.provider === 'GOOGLE' || !user.password) {
-      throw new Error('Please sign in with Google');
+      throw operationError(401, 'Please sign in with Google');
     }
 
     // Verify password
     const isMatch = await bcrypt.compare(password, user.password);
     if (!isMatch) {
-      throw new Error('Invalid email or password');
+      throw operationError(401, 'Invalid email or password');
     }
 
     // Return user without password

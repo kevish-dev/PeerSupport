@@ -131,7 +131,7 @@ class EmailService {
         bookingId, startTime, endTime, serviceName, meetingLink,
         recipientName: menteeName, recipientEmail: menteeEmail, counterpartName: mentorName || 'your mentor',
       }),
-    }]], db);
+    }]], db, { dedupeKey: bookingId });
   }
 
   /**
@@ -168,7 +168,7 @@ class EmailService {
         bookingId, startTime, endTime, serviceName, meetingLink,
         recipientName: mentorName, recipientEmail: mentorEmail, counterpartName: menteeName || 'your mentee',
       }),
-    }]], db);
+    }]], db, { dedupeKey: bookingId });
   }
 
   async sendBookingRescheduledEmails({ mentee, mentor, ...session }, db) {
@@ -194,15 +194,15 @@ class EmailService {
   // ─── Booking Cancelled ──────────────────────────────────────────────────
 
   /**
-   * Send cancellation emails to both mentor and mentee.
+   * Only notify the mentor about a session they were invited to.
    */
   async sendBookingCancelledEmails({
     menteeEmail, menteeName, mentorEmail, mentorName, hasInvite, ...session
   }, db) {
     const participants = [
       { email: menteeEmail, name: menteeName, counterpartName: mentorName, role: 'MENTEE' },
-      { email: mentorEmail, name: mentorName, counterpartName: menteeName, role: 'MENTOR' },
     ];
+    if (hasInvite) participants.push({ email: mentorEmail, name: mentorName, counterpartName: menteeName, role: 'MENTOR' });
     return this._send('BOOKING_CANCELLED', participants.map(({ email, name, counterpartName, role }) => {
       const details = { ...session, recipientName: name, recipientEmail: email, recipientRole: role, counterpartName };
       return [email, {
@@ -276,10 +276,10 @@ class EmailService {
       SUCCEEDED: 'REFUND_SUCCEEDED',
       FAILED: 'REFUND_FAILED',
     }[details.status];
-    const mentor = mentorProfile.user;
+    const mentor = mentorProfile?.user;
     return this._send(event, [
       [mentee.email, refundUpdateEmail({ ...details, recipientName: mentee.name, recipientRole: 'MENTEE' })],
-      [mentor.email, refundUpdateEmail({ ...details, recipientName: mentor.name, recipientRole: 'MENTOR' })],
+      ...(mentor ? [[mentor.email, refundUpdateEmail({ ...details, recipientName: mentor.name, recipientRole: 'MENTOR' })]] : []),
     ], db);
   }
 

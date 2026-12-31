@@ -1,7 +1,7 @@
 "use client";
 
 import LoadingSkeleton from "../../components/shared/LoadingSkeleton";
-import { useCallback, useEffect, useState } from "react";
+import { useRef, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, BookOpen, CalendarDays, ChevronDown, Clock, Filter, Search, Star, X } from "lucide-react";
 import PublicMain from "../../components/public/PublicMain";
@@ -139,8 +139,11 @@ export default function MentorDirectory({ initialResults, initialSearch, initial
     }
   }, [search, college, specialization, maxPrice, minRating, sort]);
 
-  // Debounce search
+  // Load on entry immediately. Only debounce changes to search and price.
+  const lastFilters = useRef({ search, maxPrice });
   useEffect(() => {
+    const changed = lastFilters.current.search !== search || lastFilters.current.maxPrice !== maxPrice;
+    lastFilters.current = { search, maxPrice };
     const isInitialFilter = search === initialSearch && specialization === initialSpecialization &&
       college === "All Colleges" && maxPrice === 3000 && minRating === 0 && sort === "rating";
     if (initialResults && isInitialFilter) {
@@ -151,7 +154,7 @@ export default function MentorDirectory({ initialResults, initialSearch, initial
       return;
     }
     const controller = new AbortController();
-    const timer = setTimeout(() => fetchMentors(controller.signal), 400);
+    const timer = setTimeout(() => fetchMentors(controller.signal), changed ? 300 : 0);
     return () => {
       clearTimeout(timer);
       controller.abort();

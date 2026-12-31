@@ -1,5 +1,7 @@
 "use client";
 
+import { MenteeDashboardContext, useMenteeDashboard } from "./MenteeDashboardData";
+import SessionError from "../shared/SessionError";
 import RouteSkeleton from "../shared/RouteSkeleton";
 import { isStaff, staffHome } from "../../lib/staffRoles";
 import { usePathname, useRouter } from "next/navigation";
@@ -70,6 +72,7 @@ export default function MenteeSidebarShell({ children }) {
   const {
     user,
     hasCheckedSession,
+    sessionError,
     fetchCurrentUser,
   } = useAuthStore();
 
@@ -110,6 +113,12 @@ export default function MenteeSidebarShell({ children }) {
   }, [hasCheckedSession, user, router, pathname]);
 
   const normalizedPath = normalizeMenteePath(pathname);
+  const dashboard = useMenteeDashboard(
+    pathname === "/mentee/dashboard" && !sessionError && (!hasCheckedSession || user?.role === "MENTEE"),
+    user,
+  );
+
+  if (sessionError) return <SessionError message={sessionError} onRetry={fetchCurrentUser} />;
 
   if (!user || user.role !== "MENTEE") {
     return <RouteSkeleton />;
@@ -120,7 +129,7 @@ export default function MenteeSidebarShell({ children }) {
       <WorkspaceNavigation role="Mentee" items={navigation} activePath={normalizedPath} homeHref="/mentee/dashboard" />
 
       <main className={styles.content} id="mentee-content">
-        {children}
+        <MenteeDashboardContext.Provider value={dashboard}>{children}</MenteeDashboardContext.Provider>
       </main>
     </div>
   );

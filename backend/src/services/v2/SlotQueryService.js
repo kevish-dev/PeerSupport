@@ -13,12 +13,14 @@
  */
 
 import { prisma } from '../../config/database.js';
+import { visibleBookingWhere } from '../../utils/paidBooking.js';
 import { activeMentorAccount } from '../../utils/mentorApproval.js';
 import { activeRefundStatuses } from '../cashfree/refunds.js';
 import { CASHFREE_CHECKOUT_MINUTES } from '../../config/cashfree.js';
 import { slotsQuerySchema, mentorIdParamSchema } from '../../validators/v2.validator.js';
 import { generateSlots } from '../../utils/slotGenerator.js';
 import { ACTIVE_STATUSES } from '../../utils/bookingStateMachine.js';
+import { activeHolds } from '../../utils/conflictGuard.js';
 import { dateTimeToTimeString, getDayOfWeekFromDate } from '../../utils/timeUtils.js';
 import { istTimeAndDateToUtc, istToUtc, utcToIst } from '../../utils/timezoneUtils.js';
 
@@ -77,7 +79,7 @@ class SlotQueryService {
 
   async getReschedulableBooking(userId, bookingId, db = prisma) {
     const booking = await db.booking.findUnique({
-      where: { id: bookingId },
+      where: { id: bookingId, ...visibleBookingWhere(userId) },
       include: {
         mentee: { select: { name: true, email: true } },
         mentorProfile: { select: { userId: true, user: { select: { name: true, email: true } } } },
@@ -93,9 +95,9 @@ class SlotQueryService {
     if (booking.status !== 'CONFIRMED' || booking.startTime <= new Date()) {
       throw createServiceError(409, 'Only confirmed sessions that have not started can be rescheduled');
     }
-    if (booking.payment?.refunds.length || booking.payment?.disputed || booking.payment?.needsRefundReview ||
-        booking.payment?.paymentStatus === 'REFUNDED' ||
-        (booking.payment && !['SUCCESS', 'PARTIALLY_REFUNDED'].includes(booking.payment.paymentStatus))) {
+    const { payment } = booking;
+    if (!payment || payment.lateCharge || payment.refunds.length || payment.disputed || payment.needsRefundReview ||
+        !['SUCCESS', 'PARTIALLY_REFUNDED'].includes(payment.paymentStatus)) {
       throw createServiceError(409, 'Resolve the payment or refund before rescheduling this session');
     }
     return booking;
@@ -150,19 +152,22 @@ class SlotQueryService {
     const dateStart = istToUtc(`${date}T00:00:00`);
     const dateEnd = new Date(dateStart.getTime() + 24 * 60 * 60 * 1000);
 
-    const existingBookings = await db.booking.findMany({
-      where: {
-        mentorProfileId,
-        status: { in: ACTIVE_STATUSES },
-        startTime: { lt: dateEnd },
-        endTime: { gt: dateStart },
-        ...(excludeBookingId && { id: { not: excludeBookingId } }),
-      },
-      select: {
-        startTime: true,
-        endTime: true,
-      },
-    });
+    const overlap = { startTime: { lt: dateEnd }, endTime: { gt: dateStart } };
+    const times = { startTime: true, endTime: true };
+    const [existingBookings, holds] = await Promise.all([
+      db.booking.findMany({
+        where: {
+          mentorProfileId, status: { in: ACTIVE_STATUSES }, ...overlap,
+          ...(excludeBookingId && { id: { not: excludeBookingId } }),
+        },
+        select: times,
+      }),
+      db.checkoutHold.findMany({
+        where: { ...activeHolds(mentorProfileId), ...overlap },
+        select: times,
+      }),
+    ]);
+    const unavailable = [...existingBookings, ...holds];
 
     // 6. Generate slots from each window
     const allSlots = [];
@@ -182,7 +187,7 @@ class SlotQueryService {
       const slots = generateSlots(
         { startTime: windowStart, endTime: windowEnd },
         mentorService.durationMinutes,
-        existingBookings,
+        unavailable,
         {
           bufferMinutes: mentorService.bufferMinutes,
           now,

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { rupees, serviceError, toMinor } from '../config/cashfree.js';
 import { assertTransition, CANCELLED_STATUSES } from '../utils/bookingStateMachine.js';
+import { visibleBookingWhere } from '../utils/paidBooking.js';
 import { bookingParticipants, notifyBookingSlot, queueCancellationEmail } from './bookingCalendar.js';
 import { financialTransaction } from './cashfree/ledger.js';
 import { activeRefundStatuses, queueRefund, startRefundSubmission } from './cashfree/refunds.js';
@@ -26,7 +27,7 @@ class CancellationService {
     const explanation = cancellationReason.parse(reason) || null;
     const { booking, role, request, percentage, changed } = await financialTransaction(async (tx) => {
       const booking = await tx.booking.findUnique({
-        where: { id: bookingId },
+        where: { id: bookingId, ...(admin ? {} : visibleBookingWhere(userId)) },
         include: {
           ...bookingParticipants,
           payment: { include: { refunds: { orderBy: { createdAt: 'desc' }, take: 1 } } },

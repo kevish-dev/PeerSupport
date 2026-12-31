@@ -87,5 +87,8 @@ jobs:
       - name: Verify permanent account deletion and re-registration
         run: ACCOUNT_TEST_DATABASE_URL="$DATABASE_URL" node --test test/account-deletion.test.js
 
+      - name: Check dashboard summaries, session errors and optional recommendations
+        run: ACCOUNT_TEST_DATABASE_URL="$DATABASE_URL" node --test test/dashboard-loading.test.js
+
       # - name: Build Project
       #   run: npm run build

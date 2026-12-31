@@ -1,5 +1,6 @@
 import { prisma } from "../config/database.js";
 import { CANCELLED_STATUSES } from "../utils/bookingStateMachine.js";
+import { paidBookingWhere } from "../utils/paidBooking.js";
 import { RATES } from "../utils/financialCalculator.js";
 
 const createServiceError = (statusCode, message) => {
@@ -18,6 +19,7 @@ class MentorAnalyticsService {
       throw createServiceError(404, "Mentor profile not found");
 
     const now = new Date();
+    const sessions = { mentorProfileId, ...paidBookingWhere };
 
     // ── Date boundaries ──
     const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
@@ -57,44 +59,41 @@ class MentorAnalyticsService {
       // ─── Session Analytics ───
       prisma.booking.count({
         where: {
-          mentorProfileId,
+          ...sessions,
           status: { in: ["COMPLETED", "CONFIRMED", "IN_PROGRESS"] },
         },
       }),
       prisma.booking.count({
         where: {
-          mentorProfileId,
+          ...sessions,
           status: { in: ["COMPLETED", "CONFIRMED", "IN_PROGRESS"] },
           startTime: { gte: monthStart },
         },
       }),
       prisma.booking.count({
-        where: { mentorProfileId, status: "COMPLETED" },
+        where: { ...sessions, status: "COMPLETED" },
       }),
       prisma.booking.count({
         where: {
-          mentorProfileId,
+          ...sessions,
           status: { in: CANCELLED_STATUSES },
         },
       }),
       prisma.booking.count({
         where: {
-          mentorProfileId,
+          ...sessions,
           status: { in: ["NO_SHOW_MENTOR", "NO_SHOW_MENTEE"] },
         },
       }),
       prisma.booking.count({
         where: {
-          mentorProfileId,
-          status: { in: ["CONFIRMED", "PAYMENT_PENDING"] },
+          ...sessions,
+          status: "CONFIRMED",
           startTime: { gte: now, lte: sevenDaysFromNow },
         },
       }),
       prisma.booking.findMany({
-        where: {
-          mentorProfileId,
-          status: { notIn: ["PAYMENT_PENDING"] },
-        },
+        where: sessions,
         select: {
           id: true,
           mentorServiceId: true,
@@ -106,6 +105,7 @@ class MentorAnalyticsService {
       prisma.payment.aggregate({
         where: {
           paymentStatus: "SUCCESS",
+          lateCharge: false,
           booking: { mentorProfileId },
         },
         _sum: { mentorAmount: true, amount: true },
@@ -114,6 +114,7 @@ class MentorAnalyticsService {
       prisma.payment.aggregate({
         where: {
           paymentStatus: "SUCCESS",
+          lateCharge: false,
           booking: { mentorProfileId, startTime: { gte: monthStart } },
         },
         _sum: { mentorAmount: true, amount: true },
@@ -121,6 +122,7 @@ class MentorAnalyticsService {
       prisma.payment.findMany({
         where: {
           paymentStatus: "SUCCESS",
+          lateCharge: false,
           booking: { mentorProfileId, startTime: { gte: sixMonthsAgo } },
         },
         select: {
@@ -161,8 +163,8 @@ class MentorAnalyticsService {
       // ─── Demand Insights ───
       prisma.booking.findMany({
         where: {
-          mentorProfileId,
-          status: { notIn: ["PAYMENT_PENDING", ...CANCELLED_STATUSES] },
+          ...sessions,
+          status: { notIn: CANCELLED_STATUSES },
         },
         select: {
           id: true,
@@ -188,7 +190,7 @@ class MentorAnalyticsService {
         select: { cancellationCount: true, year: true },
       }),
       prisma.booking.findMany({
-        where: { mentorProfileId },
+        where: sessions,
         select: { id: true, status: true, startTime: true, endTime: true },
       }),
     ]);
@@ -390,9 +392,7 @@ class MentorAnalyticsService {
       (b) => new Date(b.startTime) >= thirtyDaysAgo
     );
     const bookedSlots30d = bookingsLast30d.filter(
-      (b) =>
-        !CANCELLED_STATUSES.includes(b.status) &&
-        b.status !== "PAYMENT_PENDING"
+      (b) => !CANCELLED_STATUSES.includes(b.status)
     ).length;
 
     const slotUtilisationRate =
@@ -401,9 +401,7 @@ class MentorAnalyticsService {
         : 0;
 
     // Cancellation rate
-    const totalBookingsForRate = allBookingsForUtil.filter(
-      (b) => b.status !== "PAYMENT_PENDING"
-    ).length;
+    const totalBookingsForRate = allBookingsForUtil.length;
     const totalCancelled = allBookingsForUtil.filter((b) =>
       CANCELLED_STATUSES.includes(b.status)
     ).length;

@@ -1,4 +1,5 @@
 import { prisma } from '../config/database.js';
+import { paidBookingWhere } from '../utils/paidBooking.js';
 
 const createServiceError = (statusCode, message) => {
   const error = new Error(message);
@@ -27,6 +28,7 @@ class PublicMenteeService {
       const hasBookingRelationship = await prisma.booking.findFirst({
         where: {
           menteeId,
+          ...paidBookingWhere,
           mentorProfile: { userId: requester.id },
         },
         select: { id: true },

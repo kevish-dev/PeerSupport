@@ -97,8 +97,8 @@ export async function queueRefund(tx, payment, {
       requestedSpeed: cashfree ? (speeds.has(configuredSpeed) ? configuredSpeed : 'STANDARD') : 'STANDARD',
     },
   });
-  const cancel = cancelBooking || (amount === remaining && ['CONFIRMED', 'RESCHEDULE_REQUESTED', 'IN_PROGRESS'].includes(payment.booking.status));
-  if (cancel) {
+  const cancel = cancelBooking || (amount === remaining && ['CONFIRMED', 'RESCHEDULE_REQUESTED', 'IN_PROGRESS'].includes(payment.booking?.status));
+  if (cancel && payment.bookingId) {
     await tx.booking.update({
       where: { id: payment.bookingId },
       data: { status: 'REFUND_INITIATED', cancelledReason: reason || 'Refund requested' },
@@ -138,14 +138,14 @@ export async function requestRefund(paymentId, { amount, reason, requestId } = {
       amountMinor: amount === undefined ? undefined : toMinor(amount),
       reason,
       key,
-      ...(payment.booking.cancelledBy && { mentorDebitMinor: payment.mentorAmountMinor ?? toMinor(payment.mentorAmount) }),
+      ...(payment.booking?.cancelledBy && { mentorDebitMinor: payment.mentorAmountMinor ?? toMinor(payment.mentorAmount) }),
       requireSubmissionEnabled: true,
     });
     const paidMinor = payment.amountMinor ?? toMinor(payment.amount);
     const refundedMinor = payment.refundedMinor ?? toMinor(payment.refundedAmount || 0);
     const isFullRefund = (request.status === 'SUCCEEDED' ? refundedMinor : refundedMinor + request.amountMinor) === paidMinor;
     const booking = payment.booking;
-    if (['CONFIRMED', 'RESCHEDULE_REQUESTED', 'IN_PROGRESS'].includes(booking.status)) {
+    if (['CONFIRMED', 'RESCHEDULE_REQUESTED', 'IN_PROGRESS'].includes(booking?.status)) {
       const cancelled = await tx.booking.updateMany({
         where: { id: booking.id, status: 'REFUND_INITIATED' }, data: { cancelledBy: 'ADMIN' },
       });
@@ -300,7 +300,7 @@ async function finalizeRefund(refund, { succeeded, failed, providerId, providerS
   await financialTransaction(async (tx) => {
     const current = await tx.paymentRefund.findUnique({
       where: { id: refund.id },
-      include: { payment: { include: { booking: { include: {
+      include: { payment: { include: { checkout: { select: { id: true, menteeId: true } }, booking: { include: {
         mentee: { select: { name: true, email: true } },
         mentorProfile: { select: { user: { select: { name: true, email: true } } } },
       } } } } },
@@ -319,10 +319,13 @@ async function finalizeRefund(refund, { succeeded, failed, providerId, providerS
       },
     });
     if (current.status !== status) {
-      await emailService.sendRefundUpdate({
-        mentee: payment.booking.mentee,
-        mentorProfile: payment.booking.mentorProfile,
-        bookingId: payment.bookingId,
+      const mentee = payment.booking?.mentee || (payment.checkout && await tx.user.findUnique({
+        where: { id: payment.checkout.menteeId }, select: { name: true, email: true },
+      }));
+      if (mentee) await emailService.sendRefundUpdate({
+        mentee,
+        mentorProfile: payment.lateCharge ? null : payment.booking?.mentorProfile,
+        bookingId: payment.bookingId, checkoutId: payment.checkout?.id,
         amount: rupees(current.amountMinor),
         currency: payment.currency,
         status,
@@ -343,7 +346,7 @@ async function finalizeRefund(refund, { succeeded, failed, providerId, providerS
 
     const total = (payment.refundedMinor ?? toMinor(payment.refundedAmount || 0)) + (succeeded ? current.amountMinor : 0);
     const paidMinor = payment.amountMinor ?? toMinor(payment.amount);
-    const cancelled = payment.booking.status === 'REFUND_INITIATED';
+    const cancelled = payment.booking?.status === 'REFUND_INITIATED';
     await tx.payment.update({
       where: { id: payment.id },
       data: {

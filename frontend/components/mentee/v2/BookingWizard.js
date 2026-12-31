@@ -6,7 +6,7 @@ import { useMaintenanceStore } from "../../../store/useMaintenanceStore";
 import { useEffect, useId, useRef, useState } from "react";
 import { menteeProfileApi, v2Api } from "../../../lib/api";
 import useAuthStore from "../../../store/useAuthStore";
-import { checkoutMobileNumber, checkoutRequestKey, openCashfreeCheckout } from "../../../lib/cashfreeCheckout";
+import { checkoutMobileNumber, checkoutRequestKey, forgetClosedCheckout, openCashfreeCheckout } from "../../../lib/cashfreeCheckout";
 import { toast } from "sonner";
 import BookingExtras from "../BookingExtras";
 import {
@@ -231,10 +231,11 @@ export default function BookingWizard({ mentor, service, date, slot, onBack, cre
       setStep(2);
       return;
     }
+    const requestDetails = [accountId, mentor?.id, service?.id || service?.serviceId, service?.price, slot.startTime, slot.endTime];
     setLoading(true);
     try {
       const res = await createBooking({
-        checkoutRequestId: checkoutRequestKey(mentor?.id, service?.id || service?.serviceId, slot.startTime, slot.endTime),
+        checkoutRequestId: checkoutRequestKey(...requestDetails),
         mentorProfileId: mentor?.id,
         mentorServiceId: service?.id || service?.serviceId,
         startTime: slot.startTime,
@@ -250,6 +251,7 @@ export default function BookingWizard({ mentor, service, date, slot, onBack, cre
 
       await openCashfreeCheckout(res?.data?.order);
     } catch (error) {
+      if (error.payload?.checkoutClosed) forgetClosedCheckout(...requestDetails);
       toast.error(error.message || "Booking failed");
     } finally {
       setLoading(false);

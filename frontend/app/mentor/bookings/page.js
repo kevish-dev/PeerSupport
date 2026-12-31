@@ -68,7 +68,6 @@ function generateCalendarDays(year, month) {
 
 const SESSION_STATUSES = {
   CONFIRMED: { label: "Scheduled" },
-  PAYMENT_PENDING: { label: "Payment pending", tone: "warning" },
   IN_PROGRESS: { label: "In progress" },
   COMPLETED: { label: "Completed", tone: "success" },
   RESCHEDULE_REQUESTED: { label: "Reschedule requested", tone: "warning" },
@@ -129,12 +128,9 @@ function UpcomingSessionCard({ session, onViewDetails }) {
         </div>
       </div>
       <div className="flex flex-wrap gap-2">
-        <button
+        {session.meetingLink && <button
           disabled={!canJoinSession(session.startTime, session.endTime)}
-          onClick={() => {
-            if (session.meetingLink) router.push(`/meeting/${session.id}`);
-            else toast.info("Meeting link will be available soon.");
-          }}
+          onClick={() => router.push(`/meeting/${session.id}`)}
           className={`flex-1 border border-[var(--rule)] px-3 py-2 text-xs font-bold text-white motion-safe:transition-colors ${
             canJoinSession(session.startTime, session.endTime)
               ? "bg-[var(--ink)] cursor-pointer"
@@ -143,7 +139,7 @@ function UpcomingSessionCard({ session, onViewDetails }) {
           title={!canJoinSession(session.startTime, session.endTime) ? joinDisabledReason(session.startTime) : ""}
         >
           {canJoinSession(session.startTime, session.endTime) ? "Join" : joinDisabledReason(session.startTime)}
-        </button>
+        </button>}
         <button
           onClick={() => onViewDetails(session)}
           className="flex-1 border border-[var(--rule)] bg-[var(--surface)] px-3 py-2 text-xs font-bold text-[var(--ink)] motion-safe:transition-colors cursor-pointer"
@@ -205,13 +201,10 @@ function DaySessionCard({ session, onViewDetails, onWriteFeedback }) {
           <button type="button" className={styles.primary} onClick={() => onWriteFeedback(session.id)}>
             {session.feedbackSubmitted ? "View feedback" : "Write feedback"}
           </button>
-        ) : (
+        ) : session.meetingLink && ["CONFIRMED", "IN_PROGRESS"].includes(session.status) && (
           <button
             disabled={!canJoinSession(session.startTime, session.endTime)}
-            onClick={() => {
-              if (session.meetingLink) router.push(`/meeting/${session.id}`);
-              else toast.info("Meeting link will be available soon.");
-            }}
+            onClick={() => router.push(`/meeting/${session.id}`)}
             className={styles.primary}
             title={!canJoinSession(session.startTime, session.endTime) ? joinDisabledReason(session.startTime) : ""}
           >
@@ -256,8 +249,8 @@ export default function MentorSessionsPage() {
     try {
       const res = await mentorBookingApi.getSessions({ month: calMonth + 1, year: calYear, signal });
       if (signal.aborted) return;
-      setCalendarSessions(res.data?.calendarSessions || []);
-      setUpcomingSessions(res.data?.upcomingSessions || []);
+      setCalendarSessions((res.data?.calendarSessions || []).filter(s => s.status !== "PAYMENT_PENDING"));
+      setUpcomingSessions((res.data?.upcomingSessions || []).filter(s => ["CONFIRMED", "IN_PROGRESS"].includes(s.status)));
     } catch (e) {
       if (signal.aborted) return;
       if (!background) toast.error("Failed to load sessions");
@@ -308,7 +301,7 @@ export default function MentorSessionsPage() {
     };
   }, [fetchSessions, refreshSessions]);
 
-  useSocket(mentorProfileId, refreshSessions, refreshSessions);
+  useSocket(mentorProfileId, refreshSessions, refreshSessions, { fallbackMs: 30_000 });
 
   /* ── calendar nav (same pattern as AvailabilityCalendar) ─────── */
 

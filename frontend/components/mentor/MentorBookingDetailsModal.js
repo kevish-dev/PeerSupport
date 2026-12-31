@@ -35,7 +35,7 @@ export default function MentorBookingDetailsModal({ session, mentee, onClose, on
     };
   }, [session.id]);
 
-  const canCancel = ["PAYMENT_PENDING", "CONFIRMED"].includes(session.status);
+  const canCancel = session.status === "CONFIRMED";
   const canReschedule = session.status === "CONFIRMED" && Date.parse(session.startTime) > Date.now() &&
     !session.paymentUnderReview && !["REQUESTED", "PENDING"].includes(session.latestRefund?.status);
   const canLeaveFeedback = session.status === "COMPLETED";

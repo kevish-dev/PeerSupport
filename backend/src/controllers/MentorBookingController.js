@@ -60,6 +60,10 @@ class MentorBookingController {
 
   async getSessions(req, res) {
     try {
+      if (req.query.view === 'upcoming') {
+        const upcomingSessions = await mentorBookingService.getUpcomingSessions(req.user.mentorProfileId);
+        return res.status(200).json(new ApiResponse(200, 'Upcoming sessions fetched', { upcomingSessions }));
+      }
       const { month, year } = req.query;
       const data = await mentorBookingService.getSessions(
         req.user.mentorProfileId,

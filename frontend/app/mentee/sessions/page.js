@@ -37,7 +37,6 @@ import styles from "../../../components/shared/Workspace.module.css";
 /* ─── Status Badge ──────────────────────────────────────────── */
 const statusConfig = {
   CONFIRMED: { label: "Confirmed", icon: CheckCircle, tone: "success" },
-  PAYMENT_PENDING: { label: "Payment Pending", icon: Clock, tone: "warning" },
   IN_PROGRESS: { label: "In Progress", icon: Video, tone: "success" },
   COMPLETED: { label: "Completed", icon: CheckCircle },
   RESCHEDULE_REQUESTED: { label: "Reschedule Requested", icon: Clock, tone: "warning" },
@@ -52,7 +51,7 @@ const statusConfig = {
 };
 
 function StatusBadge({ status, refundStatus }) {
-  const cfg = statusConfig[status] || statusConfig.PAYMENT_PENDING;
+  const cfg = statusConfig[status] || { label: "Session", icon: CalendarIcon };
   const label = (status === "REFUND_INITIATED" && refundStatusLabel(refundStatus)) || cfg.label;
   const failed = status === "REFUND_INITIATED" && refundStatus === "FAILED";
   const Icon = failed ? AlertTriangle : cfg.icon;
@@ -162,8 +161,7 @@ function SessionCard({ session, isUpcoming, onFeedbackClick, onSessionUpdated })
   const [showReschedule, setShowReschedule] = useState(false);
   const latestRefund = session.payment?.refunds?.[0];
 
-  const canCancel = ['PAYMENT_PENDING', 'CONFIRMED'].includes(session.status);
-  const cashfreePending = session.payment?.provider === "CASHFREE" && session.status === "PAYMENT_PENDING";
+  const canCancel = session.status === "CONFIRMED";
   const canReschedule = session.status === "CONFIRMED" && Date.parse(session.startTime) > Date.now() &&
     !session.payment?.needsRefundReview && !isRefundActive(latestRefund);
   const meetingWindowOpen = canJoinSession(session.startTime, session.endTime);
@@ -322,12 +320,6 @@ function SessionCard({ session, isUpcoming, onFeedbackClick, onSessionUpdated })
                   {session.payment.refundedAmount > 0 && (
                     <p className="mt-1 text-xs text-[var(--muted)]">Refunded ₹{session.payment.refundedAmount.toFixed(2)}</p>
                   )}
-                  {cashfreePending && (
-                    <Link href={`/mentee/payments/return?bookingId=${encodeURIComponent(session.id)}`}
-                      className={`${styles.secondary} mt-3`}>
-                      Check payment status
-                    </Link>
-                  )}
                 </div>
               </div>
             )}
@@ -349,9 +341,7 @@ function SessionCard({ session, isUpcoming, onFeedbackClick, onSessionUpdated })
                 {showCancelConfirm ? (
                   <div className="border border-red-200 bg-red-50 p-4 space-y-3 ">
                     <p className="text-sm font-bold text-red-700">Are you sure you want to cancel this session?</p>
-                    <p className="text-xs text-red-600">{session.status === "PAYMENT_PENDING"
-                      ? "This closes your checkout. If a payment is already on its way, it will be refunded once confirmed."
-                      : "Full refund more than 24 hours before the session, 50% from 12 to 24 hours, and no refund under 12 hours."}</p>
+                    <p className="text-xs text-red-600">Full refund more than 24 hours before the session, 50% from 12 to 24 hours, and no refund under 12 hours.</p>
                     <textarea
                       value={cancelReason}
                       onChange={(e) => setCancelReason(e.target.value)}
@@ -427,7 +417,7 @@ function EmptyState({ icon: Icon, title, subtitle }) {
 
 /* ─── Main Page ─────────────────────────────────────────────── */
 export default function MenteeSessionsPage() {
-  const [sessionsData, setSessionsData] = useState({ upcoming: [], past: [] });
+  const [sessionsData, setSessionsData] = useState({ upcoming: [], past: [], checkoutMentorIds: [] });
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
   const [feedbackBookingId, setFeedbackBookingId] = useState(null);
@@ -440,7 +430,11 @@ export default function MenteeSessionsPage() {
       if (!hideLoading) setIsLoading(true);
       const res = await menteeBookingApi.getMySessions();
       if (request === sessionsRequest.current) {
-        setSessionsData({ upcoming: res.data?.upcoming || [], past: res.data?.past || [] });
+        setSessionsData({
+          upcoming: (res.data?.upcoming || []).filter(s => s.status !== "PAYMENT_PENDING"),
+          past: res.data?.past || [],
+          checkoutMentorIds: res.data?.checkoutMentorIds || [],
+        });
         setError(null);
       }
     } catch (err) {
@@ -462,11 +456,16 @@ export default function MenteeSessionsPage() {
       setFeedbackBookingId(id);
     }
     window.addEventListener("focus", refreshSessions);
-    return () => window.removeEventListener("focus", refreshSessions);
+    const channel = typeof BroadcastChannel !== "undefined" && new BroadcastChannel("peersupport:sessions");
+    if (channel) channel.onmessage = refreshSessions;
+    return () => {
+      window.removeEventListener("focus", refreshSessions);
+      if (channel) channel.close();
+    };
   }, [refreshSessions]);
-  useRefundStatusRefresh([...sessionsData.upcoming, ...sessionsData.past]
+  useRefundStatusRefresh(sessionsData.checkoutMentorIds.length > 0 || [...sessionsData.upcoming, ...sessionsData.past]
     .some((session) => isRefundActive(session.payment?.refunds?.[0])), refreshSessions);
-  useSocket(sessionsData.upcoming.map((session) => session.mentorProfileId), refreshSessions, refreshSessions);
+  useSocket([...sessionsData.checkoutMentorIds, ...sessionsData.upcoming.map(s => s.mentorProfileId)], refreshSessions, refreshSessions);
 
   const upcoming = view === "upcoming";
   const sessions = sessionsData[view];

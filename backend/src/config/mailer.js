@@ -27,6 +27,7 @@ const {
 
 const port = Number(SMTP_PORT) || 587;
 const secure = SMTP_SECURE ? SMTP_SECURE === 'true' : port === 465;
+const gmail = SMTP_HOST?.toLowerCase() === 'smtp.gmail.com';
 
 const isConfigured = Boolean(SMTP_HOST && SMTP_USER && SMTP_PASS);
 
@@ -39,6 +40,7 @@ export const transporter = isConfigured
       host: SMTP_HOST,
       port,
       secure,
+      ...(gmail && { requireTLS: true, forceAuth: true }),
       connectionTimeout: 15_000,
       greetingTimeout: 15_000,
       socketTimeout: 30_000,

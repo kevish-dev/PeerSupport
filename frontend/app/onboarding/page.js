@@ -1,5 +1,6 @@
 "use client";
 
+import SessionError from "../../components/shared/SessionError";
 import LoadingSkeleton from "../../components/shared/LoadingSkeleton";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -50,7 +51,7 @@ function OnboardingProfile({ api, profileId, Wizard, onComplete }) {
 
 export default function OnboardingPage() {
   const router = useRouter();
-  const { user, isLoading, hasCheckedSession, fetchCurrentUser, logout } = useAuthStore();
+  const { user, isLoading, hasCheckedSession, sessionError, fetchCurrentUser, logout } = useAuthStore();
   const [signingOut, setSigningOut] = useState(false);
   const isMentee = user?.role === "MENTEE";
   const isMentor = user?.role === "MENTOR";
@@ -78,6 +79,8 @@ export default function OnboardingPage() {
       setSigningOut(false);
     }
   }
+
+  if (sessionError) return <SessionError message={sessionError} onRetry={fetchCurrentUser} />;
 
   const profileId = isMentee ? user?.menteeProfileId : user?.mentorProfileId;
   return (

@@ -1,7 +1,6 @@
 import { prisma } from '../config/database.js';
 import { razorpayInstance } from '../config/razorpay.js';
-import { emitSlotUpdate } from '../config/socket.js';
-import { utcToIst } from '../utils/timezoneUtils.js';
+import { notifyBookingSlot } from './bookingCalendar.js';
 import { financialTransaction } from './cashfree/ledger.js';
 import { queueRefund, startRefundSubmission } from './cashfree/refunds.js';
 import emailService from './EmailService.js';
@@ -23,11 +22,10 @@ class PaymentService {
    * Verify and confirm a Razorpay payment.
    *
    * Flow:
-   * 1. Verify the signature using HMAC SHA256.
+   * 1. Verify the signature and check provider capture for the exact order.
    * 2. Update the Payment record (razorpayPaymentId, razorpaySignature, status → SUCCESS).
    * 3. Update the Booking status to CONFIRMED.
    *
-   * This is the ONLY path that creates a confirmed booking.
    */
   async verifyPayment(userId, payload) {
     if (!razorpayInstance) throw createServiceError(503, 'Razorpay is unavailable for this legacy payment');
@@ -71,14 +69,13 @@ class PaymentService {
       throw createServiceError(400, 'Payment verification failed — invalid signature');
     }
 
-    let result = await this._applyVerifiedPayment(payment, razorpay_payment_id, razorpay_signature);
-    if (result.checkCapture) {
-      const providerPayment = await razorpayInstance.payments.fetch(razorpay_payment_id);
-      if (providerPayment.status !== 'captured' || !matchesOrder(providerPayment, payment)) {
-        throw createServiceError(409, 'Booking is no longer awaiting payment');
-      }
-      result = await this._applyVerifiedPayment(payment, razorpay_payment_id, razorpay_signature, true);
+    // A valid checkout signature can also describe an authorization awaiting capture.
+    const providerPayment = await razorpayInstance.payments.fetch(razorpay_payment_id);
+    if (providerPayment?.id !== razorpay_payment_id || providerPayment.status !== 'captured' ||
+        !matchesOrder(providerPayment, payment)) {
+      throw createServiceError(409, 'Payment capture has not been confirmed for this booking');
     }
+    const result = await this._applyVerifiedPayment(payment, providerPayment.id, razorpay_signature);
     if (result.needsRefundReview) {
       throw createServiceError(409, 'Payment received for an unavailable booking. A refund review has been opened.');
     }
@@ -106,7 +103,7 @@ class PaymentService {
     });
   }
 
-  async _applyVerifiedPayment(payment, providerPaymentId, signature, captureConfirmed = false) {
+  async _applyVerifiedPayment(payment, providerPaymentId, signature) {
     // 3. Update payment and booking in a transaction
     const amount = payment.amount;
     const platformFee = calculatePlatformFee(amount);
@@ -124,7 +121,6 @@ class PaymentService {
           return { updatedPayment: current, newlyConfirmed: false };
         }
         if (current?.razorpayPaymentId) return { updatedPayment: current, newlyConfirmed: false };
-        if (!captureConfirmed) return { updatedPayment: null, newlyConfirmed: false };
         if (current.bookingId !== payment.booking.id) {
           throw createServiceError(409, 'Booking changed during payment verification');
         }
@@ -187,7 +183,7 @@ class PaymentService {
     });
     startRefundSubmission(refundId);
 
-    if (!updatedPayment) return { checkCapture: true };
+    if (newlyConfirmed) notifyBookingSlot(payment.booking, 'taken');
     if (updatedPayment.needsRefundReview) return { needsRefundReview: true };
 
     return {
@@ -207,7 +203,7 @@ class PaymentService {
       matchesOrder(item, payment) && ['captured', 'refunded'].includes(item.status)
     );
     if (matched?.status === 'captured') {
-      await this._applyVerifiedPayment(payment, matched.id, null, true);
+      await this._applyVerifiedPayment(payment, matched.id, null);
     } else if (matched?.status === 'refunded') {
       await prisma.payment.updateMany({
         where: { id: payment.id, paymentStatus: 'FAILED', needsRefundReview: true },
@@ -383,12 +379,7 @@ class PaymentService {
       return { message: 'Booking is no longer awaiting payment', bookingId };
     }
 
-    emitSlotUpdate(updatedBooking.mentorProfileId, {
-      startTime: utcToIst(updatedBooking.startTime),
-      endTime: utcToIst(updatedBooking.endTime),
-      serviceId: updatedBooking.mentorServiceId,
-      action: 'released',
-    });
+    notifyBookingSlot(updatedBooking, 'released');
 
     return { message: 'Payment failure recorded — slot released', bookingId };
   }

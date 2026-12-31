@@ -1,10 +1,12 @@
 "use client";
 
+import { useContext } from "react";
+import { MenteeDashboardContext } from "../../../components/mentee/MenteeDashboardData";
+import { WorkspaceError } from "../../../components/shared/WorkspaceRequest";
 import LoadingSkeleton from "../../../components/shared/LoadingSkeleton";
-import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { BookOpen, Calendar, Clock, Star } from "lucide-react";
-import { menteeDashboardApi, resolveUploadUrl } from "../../../lib/api";
+import { resolveUploadUrl } from "../../../lib/api";
 import { canJoinSession, joinDisabledReason } from "../../../lib/sessionUtils";
 import Link from "next/link";
 import { format } from "date-fns";
@@ -113,38 +115,7 @@ const RecommendedMentorCard = ({ mentor }) => (
 );
 
 export default function MenteeDashboardPage() {
-  const [dashboardData, setDashboardData] = useState(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState(null);
-
-  useEffect(() => {
-    const fetchDashboardData = async () => {
-      try {
-        setIsLoading(true);
-        const res = await menteeDashboardApi.getDashboardData();
-        setDashboardData(res.data);
-      } catch (err) {
-        setError(err?.message || "Failed to load dashboard data");
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
-    fetchDashboardData();
-  }, []);
-
-  if (isLoading || error || !dashboardData) {
-    return (
-      <div className={styles.page}>
-        <WorkspacePageHeader title="Home">
-          <HomepageLink className={styles.secondary} />
-        </WorkspacePageHeader>
-        {isLoading ? <LoadingSkeleton kind="dashboard" count={3} label="Loading your dashboard" /> : <p className={styles.notice} role="alert">{error || "Dashboard unavailable."}</p>}
-      </div>
-    );
-  }
-
-  const { stats, upcomingSessions, recommendedMentors } = dashboardData;
+  const { data, loading, error, retry } = useContext(MenteeDashboardContext);
 
   return (
     <div className={styles.page}>
@@ -154,6 +125,16 @@ export default function MenteeDashboardPage() {
           <Link href="/mentee/find-mentors" className={styles.primary}>Explore Mentors</Link>
         </div>
       </WorkspacePageHeader>
+      {loading ? <LoadingSkeleton kind="dashboard" count={3} label="Loading your dashboard" /> : error ? (
+        <WorkspaceError name="dashboard" error={error} retry={retry} />
+      ) : <DashboardContent {...data} />}
+    </div>
+  );
+}
+
+function DashboardContent({ stats, upcomingSessions, recommendedMentors, recommendationsUnavailable }) {
+  return (
+    <>
       <section className={`${styles.metricGrid} mb-4`} aria-label="Learning overview">
         <StatCard icon={BookOpen} value={stats.totalSessions || 0} label="Total sessions" />
         <StatCard icon={Calendar} value={stats.upcomingSessions || 0} label="Upcoming sessions" />
@@ -172,11 +153,13 @@ export default function MenteeDashboardPage() {
         </section>
         <section className={`${styles.panel} ${styles.panelPadding} ${styles.stack}`}>
           <h2 className={styles.sectionTitle}>Recommended mentors</h2>
-          {recommendedMentors.length ? recommendedMentors.map((mentor) => (
+          {recommendationsUnavailable ? (
+            <p className={styles.muted}>Suggestions are temporarily unavailable. <Link className="underline" href="/mentee/find-mentors">Browse mentors</Link></p>
+          ) : recommendedMentors.length ? recommendedMentors.map((mentor) => (
             <RecommendedMentorCard key={mentor.id} mentor={mentor} />
           )) : <p className={styles.muted}>No recommendations available yet.</p>}
         </section>
       </div>
-    </div>
+    </>
   );
 }

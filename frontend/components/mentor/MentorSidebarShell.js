@@ -1,5 +1,6 @@
 "use client";
 
+import SessionError from "../shared/SessionError";
 import RouteSkeleton from "../shared/RouteSkeleton";
 import { isStaff, staffHome } from "../../lib/staffRoles";
 import Link from "next/link";
@@ -27,6 +28,7 @@ export default function MentorSidebarShell({ children }) {
   const {
     user,
     hasCheckedSession,
+    sessionError,
     fetchCurrentUser,
   } = useAuthStore();
 
@@ -78,6 +80,8 @@ export default function MentorSidebarShell({ children }) {
     user.onboardingCompleted &&
     !approved &&
     !isMentorRouteAllowedWithoutApproval(normalizedPath);
+
+  if (sessionError) return <SessionError message={sessionError} onRetry={fetchCurrentUser} />;
 
   if (!user || user.role !== "MENTOR" || !user.onboardingCompleted) {
     return <RouteSkeleton />;

@@ -2,61 +2,53 @@
 
 import { create } from "zustand";
 import { toast } from "sonner";
-import { authApi, healthApi } from "../lib/api";
+import { authApi } from "../lib/api";
 
-const useAuthStore = create((set) => ({
+let sessionRequest;
+
+function checkedSession(user) {
+  // A completed sign-in, profile update or logout supersedes any older check.
+  sessionRequest = null;
+  return { user, hasCheckedSession: true, isLoading: false, sessionError: null };
+}
+
+const useAuthStore = create((set, get) => ({
   user: null,
   isLoading: false,
-  isConnected: null,
+  sessionError: null,
   hasCheckedSession: false,
   error: null,
   statusMessage: "",
 
   clearError: () => set({ error: null }),
-  setUser: (user) => set({ user, hasCheckedSession: true, isLoading: false }),
+  setUser: (user) => set(checkedSession(user)),
 
-  checkBackendHealth: async () => {
-    set({ isLoading: true, error: null });
+  fetchCurrentUser: () => {
+    if (sessionRequest) return sessionRequest;
+    set({ isLoading: true, error: null, sessionError: null });
 
-    try {
-      const result = await healthApi.check();
-      set({
-        isConnected: true,
-        statusMessage: result?.message || "Backend connected",
-        isLoading: false,
-      });
-      return result;
-    } catch (error) {
-      set({
-        isConnected: false,
-        error: error.message || "Backend is not reachable",
-        isLoading: false,
-      });
-      throw error;
-    }
-  },
-
-  fetchCurrentUser: async () => {
-    set({ isLoading: true, error: null });
-
-    try {
-      const result = await authApi.me();
-      set({
-        user: result?.data?.user || null,
-        hasCheckedSession: true,
-        isLoading: false,
-      });
-      return result?.data?.user || null;
-    } catch (error) {
-      set({
-        user: null,
-        hasCheckedSession: true,
-        isLoading: false,
-        error:
-          error.status === 401 ? null : error.message || "Failed to fetch user",
-      });
+    const request = authApi.me().then((result) => {
+      if (sessionRequest !== request) return get().user;
+      const user = result?.data?.user;
+      if (!user?.id || !user.role) throw new Error("Incomplete session response");
+      set(checkedSession(user));
+      return user;
+    }).catch((error) => {
+      if (sessionRequest !== request) return get().user;
+      if (error.status === 401 || error.status === 403) {
+        set(checkedSession(null));
+      } else {
+        // A connection failure doesn't establish whether the cookie is valid.
+        sessionRequest = null;
+        set({
+          user: null, hasCheckedSession: false, isLoading: false,
+          sessionError: "We couldn’t check your session. Please try again.",
+        });
+      }
       return null;
-    }
+    });
+    sessionRequest = request;
+    return request;
   },
 
   register: async (payload) => {
@@ -66,10 +58,8 @@ const useAuthStore = create((set) => ({
       const result = await authApi.register(payload);
       const message = result?.message || "Registration successful";
       set({
-        user: result?.data?.user || null,
-        hasCheckedSession: true,
+        ...checkedSession(result?.data?.user || null),
         statusMessage: message,
-        isLoading: false,
       });
       toast.success(message);
       return result;
@@ -88,10 +78,8 @@ const useAuthStore = create((set) => ({
       const result = await authApi.login(payload);
       const message = result?.message || "Login successful";
       set({
-        user: result?.data?.user || null,
-        hasCheckedSession: true,
+        ...checkedSession(result?.data?.user || null),
         statusMessage: message,
-        isLoading: false,
       });
       toast.success(message);
       return result;
@@ -110,10 +98,8 @@ const useAuthStore = create((set) => ({
       const result = await authApi.logout();
       const message = result?.message || "Logged out";
       set({
-        user: null,
-        hasCheckedSession: true,
+        ...checkedSession(null),
         statusMessage: message,
-        isLoading: false,
       });
       toast.success(message);
 

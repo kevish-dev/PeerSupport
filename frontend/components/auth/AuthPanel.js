@@ -14,14 +14,6 @@ import HeadingReveal from "../home/HeadingReveal";
 import AuthPortraitWall from "./AuthPortraitWall";
 import styles from "./Auth.module.css";
 
-const defaultForm = {
-  name: "",
-  email: "",
-  password: "",
-  confirmPassword: "",
-  role: "MENTEE",
-};
-
 const googleAuthErrors = {
   account_not_found: "No PeerSupport account is linked to this Google account. Please sign up first.",
   account_inactive: "Your PeerSupport account is inactive. Contact support if you need access.",
@@ -76,7 +68,7 @@ function AuthField({ label, Icon, visible, onToggle, hidden, ...input }) {
 }
 
 export default function AuthPanel({ initialMode = "login", initialRole = "MENTEE", redirectTo = "/onboarding", guestOnly = false }) {
-  const [form, setForm] = useState({ ...defaultForm, role: initialRole });
+  const [role, setRole] = useState(initialRole);
   const [pwdError, setPwdError] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -109,7 +101,7 @@ export default function AuthPanel({ initialMode = "login", initialRole = "MENTEE
     user,
     isLoading,
     hasCheckedSession,
-    checkBackendHealth,
+    sessionError,
     fetchCurrentUser,
     login,
     register,
@@ -117,14 +109,12 @@ export default function AuthPanel({ initialMode = "login", initialRole = "MENTEE
   } = useAuthStore();
 
   useEffect(() => {
-    checkBackendHealth().catch(() => {});
-    fetchCurrentUser();
-    // Always re-verify session on mount — don't trust stale store state
-    // (e.g. after navigating back from Google OAuth without completing login)
-  }, []);
+    // A protected route may have just verified the same cookie.
+    if (!hasCheckedSession) fetchCurrentUser();
+  }, [hasCheckedSession, fetchCurrentUser]);
 
   useEffect(() => {
-    setForm((prev) => ({ ...prev, role: initialRole }));
+    setRole(initialRole);
   }, [initialRole]);
 
   useEffect(() => {
@@ -133,17 +123,18 @@ export default function AuthPanel({ initialMode = "login", initialRole = "MENTEE
     }
   }, [guestOnly, hasCheckedSession, user, redirectTo, blog, router]);
 
-  const onChange = (event) => {
-    const { name, value } = event.target;
-    setForm((previous) => ({ ...previous, [name]: value }));
-  };
+  const checkingSession = !hasCheckedSession && !sessionError;
 
   const onSubmit = async (event) => {
     event.preventDefault();
+    if (checkingSession || isLoading || isSubmitting) return;
     clearError();
     setPwdError("");
 
-    if (mode === "register" && form.password !== form.confirmPassword) {
+    // Keep typed and autofilled credentials intact while React hydrates.
+    const form = event.currentTarget;
+    const { name, email, password, confirmPassword } = Object.fromEntries(new FormData(form));
+    if (mode === "register" && password !== confirmPassword) {
       setPwdError("Passwords do not match");
       return;
     }
@@ -152,18 +143,16 @@ export default function AuthPanel({ initialMode = "login", initialRole = "MENTEE
     try {
       let result;
       if (mode === "login") {
-        result = await login({ email: form.email, password: form.password });
+        // Fetch only the static route code while the server verifies the password.
+        // Session checks still control all access to workspace data.
+        if (!blog) router.prefetch(role === "MENTOR" ? "/mentor/dashboard" : "/mentee/dashboard");
+        result = await login({ email, password });
       } else {
-        result = await register({ 
-          name: form.name, 
-          email: form.email, 
-          password: form.password,
-          role: form.role 
-        });
+        result = await register({ name, email, password, role });
       }
-      setForm(defaultForm);
+      form.reset();
       const signedInUser = result?.data?.user;
-      router.replace(getPostAuthRoute(signedInUser, redirectTo, blog));
+      if (!guestOnly) router.replace(getPostAuthRoute(signedInUser, redirectTo, blog));
     } catch (_error) {
       // Handled by store.
     } finally {
@@ -182,9 +171,9 @@ export default function AuthPanel({ initialMode = "login", initialRole = "MENTEE
     setShowConfirmPassword(false);
   }
 
-  const panel = guestOnly && (!hasCheckedSession || user) ? (
+  const panel = guestOnly && user ? (
     <LoadingSkeleton kind={isLogin ? "signin" : "signup"} className="max-w-[35rem]"
-      label={hasCheckedSession ? "Redirecting to your workspace" : "Checking your session"} />
+      label="Redirecting to your workspace" />
   ) : (
     <section className={styles.panel} data-mode={mode} aria-labelledby="auth-heading">
       <header className={styles.formHeading}>
@@ -202,7 +191,7 @@ export default function AuthPanel({ initialMode = "login", initialRole = "MENTEE
           <div className={styles.roleOptions}>
             {roles.map(({ value, label, Icon }) => (
               <label key={value} className={styles.roleOption}>
-                <input type="radio" name="role" value={value} checked={form.role === value} onChange={onChange} />
+                <input type="radio" name="role" value={value} checked={role === value} onChange={() => setRole(value)} />
                 <Icon size={19} aria-hidden="true" />
                 <strong>{label}</strong>
               </label>
@@ -210,7 +199,7 @@ export default function AuthPanel({ initialMode = "login", initialRole = "MENTEE
           </div>
         </fieldset>
 
-        <a href={authApi.googleAuthUrl(mode, form.role)} className={styles.google}>
+        <a href={authApi.googleAuthUrl(mode, role)} className={styles.google}>
           <GoogleIcon />
           {isLogin ? "Sign in with Google" : "Sign up with Google"}
         </a>
@@ -223,8 +212,6 @@ export default function AuthPanel({ initialMode = "login", initialRole = "MENTEE
             Icon={UserRound}
             name="name"
             autoComplete="name"
-            value={form.name}
-            onChange={onChange}
             hidden={isLogin}
             disabled={isLogin}
             required
@@ -235,8 +222,6 @@ export default function AuthPanel({ initialMode = "login", initialRole = "MENTEE
             name="email"
             type="email"
             autoComplete="email"
-            value={form.email}
-            onChange={onChange}
             required
           />
           <AuthField
@@ -245,8 +230,6 @@ export default function AuthPanel({ initialMode = "login", initialRole = "MENTEE
             name="password"
             type={showPassword ? "text" : "password"}
             autoComplete={isLogin ? "current-password" : "new-password"}
-            value={form.password}
-            onChange={onChange}
             minLength={6}
             visible={showPassword}
             onToggle={() => setShowPassword(!showPassword)}
@@ -258,8 +241,6 @@ export default function AuthPanel({ initialMode = "login", initialRole = "MENTEE
             name="confirmPassword"
             type={showConfirmPassword ? "text" : "password"}
             autoComplete="new-password"
-            value={form.confirmPassword}
-            onChange={onChange}
             minLength={6}
             visible={showConfirmPassword}
             onToggle={() => setShowConfirmPassword(!showConfirmPassword)}
@@ -276,10 +257,10 @@ export default function AuthPanel({ initialMode = "login", initialRole = "MENTEE
         <button
           type="submit"
           className={styles.submit}
-          disabled={isLoading || isSubmitting}
+          disabled={checkingSession || isLoading || isSubmitting}
           data-submitting={isSubmitting ? "" : undefined}
         >
-          {isLoading || isSubmitting ? "Please wait…" : isLogin ? "Sign in" : "Create account"}
+          {checkingSession ? "Checking session…" : isLoading || isSubmitting ? "Please wait…" : isLogin ? "Sign in" : "Create account"}
           <ArrowRight size={18} aria-hidden="true" />
         </button>
       </form>

@@ -33,8 +33,8 @@ export async function menteeSnapshotMetricLines() {
       (SELECT jsonb_object_agg(provider, statuses) FROM recent_provider_totals) AS payments,
       (SELECT jsonb_object_agg(status, count) FROM open_tickets) AS tickets,
       (SELECT jsonb_object_agg(status, count) FROM open_refunds) AS refunds,
-      (SELECT count(*) FROM "Payment" p JOIN "Booking" b ON b.id = p."bookingId" CROSS JOIN time_bounds t
-        WHERE p.provider = 'CASHFREE' AND p."paymentStatus" = 'PENDING' AND b.status = 'PAYMENT_PENDING'
+      (SELECT count(*) FROM "Payment" p LEFT JOIN "Booking" b ON b.id = p."bookingId" CROSS JOIN time_bounds t
+        WHERE p.provider = 'CASHFREE' AND p."paymentStatus" = 'PENDING' AND (p."bookingId" IS NULL OR b.status = 'PAYMENT_PENDING')
           AND p."checkoutExpiresAt" <= t.now_utc) AS "expiredCheckouts",
       (SELECT count(*) FROM "Payment" WHERE "needsRefundReview" OR disputed) AS "paymentsForReview",
       (SELECT count(*) FROM "PaymentRefund" r CROSS JOIN time_bounds t

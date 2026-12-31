@@ -6,6 +6,15 @@ import { queueAccountCloudinaryErasure } from './CloudinaryErasureService.js';
 const activePayout = { status: { in: ['REQUESTED', 'APPROVED', 'PROCESSING'] } };
 
 async function ensureAccountCanBeDeleted(tx, user, bookings) {
+  if (await tx.checkoutHold.findFirst({
+    where: { ...bookings, payment: { OR: [
+      { paymentStatus: 'PENDING' }, { needsRefundReview: true }, { disputed: true },
+      { refunds: { some: { status: { in: ['REQUESTED', 'PENDING'] } } } },
+    ] } },
+    select: { id: true },
+  })) {
+    throw operationError(409, 'Resolve this user’s outstanding checkout or refund before deleting the account');
+  }
   if (await tx.booking.findFirst({
     where: { ...bookings, status: { in: ACTIVE_STATUSES } }, select: { id: true },
   })) {
@@ -39,6 +48,9 @@ async function ensureAccountCanBeDeleted(tx, user, bookings) {
 }
 
 async function deleteBookingHistory(tx, bookings, profileId, email) {
+  // Preserve provider references for later refund reconciliation, without
+  // keeping the deleted account linked to abandoned checkout attempts.
+  await tx.checkoutHold.deleteMany({ where: bookings });
   const sessions = await tx.booking.findMany({
     where: bookings,
     select: {

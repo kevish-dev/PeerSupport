@@ -21,46 +21,63 @@ async function parseResponse(response) {
 }
 
 async function apiRequest(path, options = {}) {
-  const { method = "GET", body, headers = {}, cache, signal, keepalive } = options;
+  const { method = "GET", body, headers = {}, cache, signal, keepalive,
+    timeoutMs = method === "GET" ? 12_000 : 0 } = options;
   const isFormData = typeof FormData !== "undefined" && body instanceof FormData;
-
-  const requestHeaders = isFormData
-    ? { ...headers }
-    : {
-        "Content-Type": "application/json",
-        ...headers,
-      };
+  // A JSON Content-Type on a bodyless GET forces an extra CORS round trip.
+  const requestHeaders = method === "GET" || isFormData
+    ? headers
+    : { "Content-Type": "application/json", ...headers };
 
   const requestBody = body ? (isFormData ? body : JSON.stringify(body)) : undefined;
   const reportJourney = observeJourneyRequest(path, method);
-  let response;
+  // Keep the deadline active through body consumption. Caller cancellation is
+  // distinct from a timeout so unmounts don't show up as network failures.
+  const controller = timeoutMs ? new AbortController() : null;
+  const cancel = () => controller.abort();
+  let timer;
+  if (controller) {
+    if (signal?.aborted) cancel();
+    else signal?.addEventListener("abort", cancel, { once: true });
+    timer = setTimeout(cancel, timeoutMs);
+  }
+
+  let response, payload;
   try {
     response = await fetch(`${API_BASE_URL}${path}`, {
       method,
       credentials: "include",
-      cache,
-      signal,
+      cache: cache ?? "no-store",
+      signal: controller?.signal ?? signal,
       keepalive,
       headers: requestHeaders,
       body: requestBody,
     });
-  } catch (error) {
-    reportTransportFailure("network_error", signal);
-    if (!signal?.aborted && error?.name !== "AbortError") reportJourney?.("network_error");
-    throw error;
-  }
-
-  let payload;
-  try {
+    if (response.ok && response.status !== 204 && !response.headers.get("content-type")?.includes("application/json")) {
+      throw new Error("Unexpected server response. Please try again.");
+    }
     payload = await parseResponse(response);
   } catch (error) {
-    reportTransportFailure("invalid_response", signal);
-    if (!signal?.aborted && error?.name !== "AbortError") reportJourney?.("invalid_response", response);
+    if (signal?.aborted) throw error;
+    const timedOut = controller?.signal.aborted;
+    const type = response && !timedOut ? "invalid_response" : "network_error";
+    reportTransportFailure(type, signal);
+    reportJourney?.(type, response);
+    if (timedOut) {
+      const timeout = new Error("The request took too long. Please try again.");
+      timeout.name = "TimeoutError";
+      throw timeout;
+    }
     throw error;
+  } finally {
+    clearTimeout(timer);
+    if (controller) signal?.removeEventListener("abort", cancel);
   }
   if (!signal?.aborted) reportJourney?.(response.ok ? "success" : "http_error", response, payload);
   if (!response.ok) {
-    const errorMessage = payload?.message || payload?.errors || "Request failed";
+    const errorMessage = response.headers.get("content-type")?.includes("application/json")
+      ? payload?.message || payload?.errors || "Request failed"
+      : "Server unavailable. Please try again.";
     const requestError = new Error(errorMessage);
     requestError.status = response.status;
     requestError.payload = payload;
@@ -75,15 +92,9 @@ export const maintenanceApi = {
   status() { return apiRequest("/maintenance", { cache: "no-store" }); },
 };
 
-export const healthApi = {
-  check() {
-    return apiRequest("/health");
-  },
-};
-
 export const authApi = {
   me() {
-    return apiRequest("/auth/me");
+    return apiRequest("/auth/me", { timeoutMs: 6_000 });
   },
   register(data) {
     return apiRequest("/auth/register", { method: "POST", body: data });
@@ -92,7 +103,7 @@ export const authApi = {
     return apiRequest("/auth/accept-invitation", { method: "POST", body: data });
   },
   login(data) {
-    return apiRequest("/auth/login", { method: "POST", body: data });
+    return apiRequest("/auth/login", { method: "POST", body: data, timeoutMs: 15_000 });
   },
   forgotPassword(data) {
     return apiRequest("/auth/forgot-password", { method: "POST", body: data });
@@ -136,14 +147,14 @@ export const menteeProfileApi = {
 };
 
 export const menteeDashboardApi = {
-  getDashboardData() {
-    return apiRequest('/mentee-dashboard');
+  getDashboardData({ signal } = {}) {
+    return apiRequest('/mentee-dashboard', { signal, timeoutMs: 8_000 });
   },
 };
 
 export const menteeAnalyticsApi = {
-  getAnalytics() {
-    return apiRequest('/mentee-analytics');
+  getAnalytics({ signal } = {}) {
+    return apiRequest('/mentee-analytics', { signal });
   },
 };
 
@@ -236,8 +247,7 @@ export const bookingApi = {
   },
   /**
    * Initiate a booking with payment (unified flow).
-   * Creates the pending booking and its Cashfree checkout session.
-   * Returns { booking, order } — the order contains the Cashfree checkout session.
+   * Returns { checkoutId, order }. A session exists only after payment.
    */
   initiate(data) {
     return apiRequest('/bookings', { method: 'POST', body: data });
@@ -255,11 +265,11 @@ export const bookingApi = {
 // ─── Payment APIs (Razorpay) ─────────────────────────────────────────────────
 
 export const paymentApi = {
-  checkoutStatus(bookingId) {
-    return apiRequest(`/payments/checkout/${encodeURIComponent(bookingId)}`, { cache: "no-store" });
+  checkoutStatus(checkoutId) {
+    return apiRequest(`/payments/checkout/${encodeURIComponent(checkoutId)}`, { cache: "no-store" });
   },
-  resumeCheckout(bookingId) {
-    return apiRequest(`/payments/checkout/${encodeURIComponent(bookingId)}/resume`, { method: "POST" });
+  resumeCheckout(checkoutId) {
+    return apiRequest(`/payments/checkout/${encodeURIComponent(checkoutId)}/resume`, { method: "POST" });
   },
   /** Verify Razorpay payment after checkout */
   verify(data) {
@@ -274,8 +284,11 @@ export const paymentApi = {
 // ─── Mentor Bookings / Mentees / Earnings ────────────────────────────────────
 
 export const mentorBookingApi = {
-  getDashboardStats() {
-    return apiRequest('/mentor-bookings/dashboard');
+  getDashboardStats({ signal } = {}) {
+    return apiRequest('/mentor-bookings/dashboard', { signal, timeoutMs: 8_000 });
+  },
+  getUpcomingSessions({ signal } = {}) {
+    return apiRequest('/mentor-bookings/sessions?view=upcoming', { signal, timeoutMs: 8_000 });
   },
   listMentees() {
     return apiRequest('/mentor-bookings/mentees');
@@ -286,8 +299,8 @@ export const mentorBookingApi = {
   getEarnings() {
     return apiRequest('/mentor-bookings/earnings');
   },
-  getAnalytics() {
-    return apiRequest('/mentor-bookings/analytics');
+  getAnalytics({ signal } = {}) {
+    return apiRequest('/mentor-bookings/analytics', { signal });
   },
   getSessions({ month, year, signal } = {}) {
     const params = new URLSearchParams();

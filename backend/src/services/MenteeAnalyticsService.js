@@ -1,4 +1,5 @@
 import { prisma } from '../config/database.js';
+import { paidBookingWhere } from '../utils/paidBooking.js';
 
 class MenteeAnalyticsService {
   /**
@@ -17,122 +18,46 @@ class MenteeAnalyticsService {
     // ── Date boundaries ──
     const sixMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 5, 1);
 
-    // ── Run ALL queries in parallel ──
-    const [
-      // Session Tracking
-      allBookings,
-      upcomingBookings,
-
-      // Mentor Interaction
-      menteeProfile,
-
-      // Feedback & Learning
-      allFeedback,
-      allReviewsGiven,
-    ] = await Promise.all([
-      // All bookings (for stats, timeline, by-type)
+    const [allBookings, menteeProfile, allFeedback, allReviewsGiven] = await Promise.all([
       prisma.booking.findMany({
-        where: { menteeId },
+        where: { menteeId, ...paidBookingWhere },
         orderBy: { startTime: 'desc' },
-        include: {
+        select: {
+          id: true, startTime: true, endTime: true, status: true, mentorProfileId: true,
           mentorProfile: {
-            include: {
-              user: {
-                select: { name: true, profilePicture: true },
-              },
-            },
-          },
-          mentorService: {
             select: {
-              title: true,
-              durationMinutes: true,
-              price: true,
+              pgCollegeProfile: true, ugCollegeProfile: true,
+              user: { select: { name: true, profilePicture: true } },
             },
           },
-          payment: {
-            select: { amount: true, paymentStatus: true },
-          },
-          review: {
-            select: { rating: true, review: true, createdAt: true },
-          },
+          mentorService: { select: { title: true, durationMinutes: true } },
+          review: { select: { rating: true } },
         },
       }),
-
-      // Upcoming confirmed sessions
-      prisma.booking.findMany({
-        where: {
-          menteeId,
-          status: { in: ['CONFIRMED', 'PAYMENT_PENDING'] },
-          startTime: { gt: now },
-        },
-        orderBy: { startTime: 'asc' },
-        take: 5,
-        include: {
-          mentorProfile: {
-            include: {
-              user: {
-                select: { name: true, profilePicture: true },
-              },
-            },
-          },
-          mentorService: {
-            select: { title: true, durationMinutes: true },
-          },
-        },
-      }),
-
-      // Mentee profile for preparation data
       prisma.menteeProfile.findUnique({
         where: { userId: menteeId },
-        select: {
-          id: true,
-          username: true,
-          education: true,
-          catHistory: true,
-          otherMbaTest: true,
-          workExperience: true,
-          certifications: true,
-          expectations: true,
-          skillsets: true,
-          resumeUrl: true,
-          linkedInUrl: true,
-        },
+        select: { username: true, education: true, expectations: true, resumeUrl: true },
       }),
-
-      // All feedback from mentors
       prisma.sessionFeedback.findMany({
-        where: {
-          booking: { menteeId },
-        },
-        include: {
-          mentorProfile: {
-            include: {
-              user: { select: { name: true } },
-            },
-          },
-          booking: {
-            select: { startTime: true, mentorServiceId: true },
-          },
+        where: { booking: { menteeId } },
+        select: {
+          id: true, createdAt: true, strengths: true, weaknesses: true, recommendations: true,
+          mentorProfile: { select: { user: { select: { name: true } } } },
         },
         orderBy: { createdAt: 'desc' },
       }),
-
-      // Reviews given by mentee
       prisma.review.findMany({
         where: { authorId: menteeId },
-        select: {
-          rating: true,
-          review: true,
-          createdAt: true,
-          mentorProfile: {
-            select: {
-              user: { select: { name: true } },
-            },
-          },
-        },
+        select: { rating: true, createdAt: true },
         orderBy: { createdAt: 'desc' },
       }),
     ]);
+
+    // The history already contains upcoming bookings in descending order.
+    const upcomingBookings = allBookings
+      .filter(b => b.status === 'CONFIRMED' && b.startTime > now)
+      .slice(-5)
+      .reverse();
 
     // ══════════════════════════════════════════════════════════════════
     // 1. SESSION TRACKING

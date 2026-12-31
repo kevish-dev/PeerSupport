@@ -33,11 +33,13 @@ test('checkout, session, feedback and withdrawal', { skip: !process.env.PAYMENT_
   assert.throws(() => requireCashfree('payout'), { statusCode: 503 });
   process.env.CASHFREE_ENV = 'sandbox';
 
-  let order, transfer, submitted = 0;
+  let rejectCreation = false;
+  let order, transfer, submitted = 0, attemptStatus = 'SUCCESS';
   t.mock.method(globalThis, 'fetch', async (address, options) => {
     const path = new URL(address).pathname;
     assert.equal(new URL(address).host, 'sandbox.cashfree.com');
     if (path === '/pg/orders' && options.method === 'POST') {
+      if (rejectCreation) return Response.json({ code: 'invalid_customer_phone' }, { status: 400 });
       order = JSON.parse(options.body);
       return Response.json({ ...order, order_status: 'ACTIVE', payment_session_id: 'fixture-session' });
     }
@@ -59,7 +61,7 @@ test('checkout, session, feedback and withdrawal', { skip: !process.env.PAYMENT_
       return refund ? Response.json({ ...refund, refund_status: refundStatus }) : Response.json({}, { status: 404 });
     }
     if (path.endsWith('/payments')) return Response.json([{
-      payment_status: 'SUCCESS', order_id: order.order_id, cf_payment_id: order.order_id,
+      payment_status: attemptStatus, order_id: order.order_id, cf_payment_id: order.order_id,
       payment_currency: 'INR', payment_amount: order.order_amount,
     }]);
     if (path === '/payout/transfers') {
@@ -80,7 +82,13 @@ test('checkout, session, feedback and withdrawal', { skip: !process.env.PAYMENT_
   const { default: feedback } = await import('../src/services/FeedbackService.js');
   const { default: wallets } = await import('../src/services/WalletService.js');
   const { default: scheduler } = await import('../src/jobs/cronScheduler.js');
-  const { beginCashfreeCheckout, reconcileOrder } = await import('../src/services/cashfree/checkout.js');
+  const { beginCashfreeCheckout, reconcileOrder, checkoutStatus, expireCheckouts, resumeCashfreeCheckout } = await import('../src/services/cashfree/checkout.js');
+  const { default: mentorSessions } = await import('../src/services/MentorBookingService.js');
+  const { default: mentorAnalytics } = await import('../src/services/MentorAnalyticsService.js');
+  const { default: menteeSessions } = await import('../src/services/BookingService.js');
+  const { default: bookings } = await import('../src/services/v2/BookingService.js');
+  const { default: slots } = await import('../src/services/v2/SlotQueryService.js');
+  const { utcToIstDateString, istToUtc } = await import('../src/utils/timezoneUtils.js');
   const { receiveCashfreeWebhook, runCashfreeWorker } = await import('../src/services/cashfree/worker.js');
   const { releaseCashfreeEarnings } = await import('../src/services/cashfree/earnings.js');
   const { reserveCashfreePayout, reconcilePayout } = await import('../src/services/cashfree/payouts.js');
@@ -101,18 +109,8 @@ test('checkout, session, feedback and withdrawal', { skip: !process.env.PAYMENT_
     weaknesses: 'Explain your individual role in that project.',
     recommendations: 'Practise a two-minute answer with a measurable result.',
   };
-  async function book(price, offset) {
-    const updated = await services.updateService(mentor.id, service.id, { price });
-    const start = Date.now() + offset * 3600000;
-    const details = {
-      menteeId: mentee.id, mentorProfileId: profile.id, mentorServiceId: service.id,
-      startTime: new Date(start), endTime: new Date(start + 1800000), menteePhone: '9000000000',
-    };
-    const { bookingId } = await beginCashfreeCheckout(details, updated.price, randomUUID(), async () => {});
-    const payment = await prisma.payment.findUniqueOrThrow({ where: { bookingId } });
-    assert.equal(order.order_amount, price);
-    const paid = { ...order, order_status: 'PAID' };
-    const raw = Buffer.from(JSON.stringify({ type: 'PAYMENT_SUCCESS_WEBHOOK', data: { order: { order_id: order.order_id } } }));
+  async function sendOrderEvent(type) {
+    const raw = Buffer.from(JSON.stringify({ type, data: { order: { order_id: order.order_id } } }));
     const timestamp = String(Date.now());
     const signature = createHmac('sha256', 'fixture').update(timestamp).update(raw).digest('base64');
     const send = value => receiveCashfreeWebhook('pg')({
@@ -121,19 +119,123 @@ test('checkout, session, feedback and withdrawal', { skip: !process.env.PAYMENT_
     assert.equal(await send('invalid'), 401);
     assert.equal(await send(signature), 200);
     assert.equal(await send(signature), 200);
+  }
+
+  async function book(price, offset) {
+    const updated = await services.updateService(mentor.id, service.id, { price });
+    const start = Date.now() + offset * 3600000;
+    const details = {
+      menteeId: mentee.id, mentorProfileId: profile.id, mentorServiceId: service.id,
+      startTime: new Date(start), endTime: new Date(start + 1800000), menteePhone: '9000000000',
+    };
+    const checkoutRequestId = randomUUID();
+    const { checkoutId } = await beginCashfreeCheckout(details, updated.price, checkoutRequestId, async () => {});
+    const payment = await prisma.payment.findUniqueOrThrow({ where: { checkoutRequestId } });
+    assert.equal(payment.bookingId, null);
+    assert.equal(await prisma.booking.count({ where: { id: checkoutId } }), 0);
+    assert.equal((await checkoutStatus(mentee.id, checkoutId)).bookingId, null);
+    assert.equal(order.order_amount, price);
+    const paid = { ...order, order_status: 'PAID' };
+    await sendOrderEvent('PAYMENT_SUCCESS_WEBHOOK');
     assert.equal(await prisma.cashfreeEvent.count({ where: { reference: order.order_id } }), 1);
+    assert.equal(await prisma.booking.count({ where: { id: checkoutId } }), 0);
     await runCashfreeWorker();
-    assert.equal((await prisma.payment.findUniqueOrThrow({ where: { bookingId } })).paymentStatus, 'SUCCESS');
+    const confirmed = await prisma.payment.findUniqueOrThrow({ where: { checkoutRequestId } });
+    const { bookingId } = confirmed;
+    assert.equal(confirmed.paymentStatus, 'SUCCESS');
+    assert.equal((await checkoutStatus(mentee.id, checkoutId)).bookingId, bookingId);
     await reconcileOrder(payment, paid);
     const booking = await prisma.booking.findUniqueOrThrow({ where: { id: bookingId } });
     assert.equal(booking.status, 'CONFIRMED');
+    assert.equal(booking.meetingLink, '/meeting/' + bookingId);
+    assert.equal((await meeting.getStatus(mentor.id, bookingId)).status, 'CONFIRMED');
+    assert.equal(await prisma.checkoutHold.count({ where: { paymentId: payment.id } }), 0);
+    assert.equal(await prisma.emailDelivery.count({ where: { event: 'NEW_BOOKING_MENTOR', dedupeKey: { contains: bookingId } } }), 1);
     await assert.rejects(feedback.submitFeedback(mentor.id, bookingId, notes), { statusCode: 409 });
     await meeting.completeBooking(booking);
-    return payment;
+    return confirmed;
   }
 
   const opened = await Promise.all([wallet(), wallets.getTransactions(mentor.id)]);
   assert.equal(opened[0].withdrawableBalance, 0);
+  await t.test('checkout reserves the slot without a session, meeting, invite or mentor relationship', async () => {
+    const details = {
+      menteeId: mentee.id, mentorProfileId: profile.id, mentorServiceId: service.id,
+      startTime: new Date(Date.now() + 8 * 3600000), endTime: new Date(Date.now() + 8.5 * 3600000),
+      menteePhone: '9000000000', notes: 'Private until paid',
+    };
+    const key = randomUUID();
+    const checkout = await beginCashfreeCheckout(details, service.price, key);
+    const { checkoutId } = checkout;
+    assert.ok(checkoutId);
+    assert.equal(checkout.bookingId, undefined);
+    assert.equal((await beginCashfreeCheckout(details, service.price, key)).checkoutId, checkoutId);
+    assert.equal((await resumeCashfreeCheckout(mentee.id, checkoutId)).checkoutId, checkoutId);
+    await assert.rejects(checkoutStatus(mentor.id, checkoutId), { statusCode: 404 });
+    await assert.rejects(beginCashfreeCheckout(details, service.price, randomUUID()), { statusCode: 409 });
+    const payment = await prisma.payment.findUniqueOrThrow({ where: { checkoutRequestId: key } });
+    await reconcileOrder(payment, { ...order, order_status: 'ACTIVE' });
+    assert.equal((await checkoutStatus(mentee.id, checkoutId)).bookingStatus, null);
+    const [year, month] = utcToIstDateString(details.startTime).split('-');
+    const calendar = await mentorSessions.getSessions(profile.id, { month, year });
+    assert.deepEqual(calendar.upcomingSessions, []);
+    assert.deepEqual(calendar.calendarSessions, []);
+    assert.deepEqual(calendar.datesWithSessions, []);
+    assert.deepEqual(await mentorSessions.getUpcomingSessions(profile.id), []);
+    assert.deepEqual(await mentorSessions.listMentees(profile.id), []);
+    assert.deepEqual(await mentorSessions.listBookingsForMentee(profile.id, mentee.id), []);
+    assert.equal((await mentorSessions.getDashboardStats(profile.id)).activeMentees, 0);
+    assert.equal((await mentorAnalytics.getFullAnalytics(profile.id)).sessionAnalytics.upcoming7Days, 0);
+    assert.deepEqual((await menteeSessions.getMenteeSessions(mentee.id)).upcoming, []);
+    for (const user of [mentor, mentee]) {
+      for (const method of ['getState', 'getStatus', 'getToken', 'joinMeeting', 'finishMeeting']) {
+        await assert.rejects(meeting[method](user.id, checkoutId), { statusCode: 404 });
+      }
+      await assert.rejects(bookings.getBookingById(user.id, checkoutId), { statusCode: 404 });
+      await assert.rejects(menteeSessions.getBookingById(user.id, checkoutId), { statusCode: 404 });
+    }
+    assert.equal(await prisma.sessionAttendance.count({ where: { bookingId: checkoutId } }), 0);
+    assert.equal(await prisma.emailDelivery.count({ where: { recipient: mentor.email, event: 'NEW_BOOKING_MENTOR' } }), 0);
+    await reconcileOrder(payment, { ...order, order_status: 'EXPIRED' });
+    assert.equal((await checkoutStatus(mentee.id, checkoutId)).paymentStatus, 'FAILED');
+    assert.equal(await prisma.booking.count({ where: { mentorProfileId: profile.id } }), 0);
+    assert.equal((await prisma.checkoutHold.findUniqueOrThrow({ where: { id: checkoutId } })).details, null);
+    await prisma.payment.update({ where: { id: payment.id }, data: { providerCheckedAt: new Date() } });
+  });
+
+  await t.test('rejected orders release immediately and retryable attempts never create sessions', async () => {
+    const { checkoutErrorDetails } = await import('../src/services/cashfree/checkoutErrors.js');
+    const start = Date.now() + 9 * 3600000;
+    const details = {
+      menteeId: mentee.id, mentorProfileId: profile.id, mentorServiceId: service.id,
+      startTime: new Date(start), endTime: new Date(start + 1800000), menteePhone: '9000000000',
+    };
+    const key = randomUUID();
+    rejectCreation = true;
+    await assert.rejects(beginCashfreeCheckout(details, service.price, key), error =>
+      error.statusCode === 400 && checkoutErrorDetails(error).checkoutClosed === true);
+    rejectCreation = false;
+    await assert.rejects(beginCashfreeCheckout(details, service.price, key), { statusCode: 409, checkoutClosed: true });
+    const rejected = await prisma.payment.findUniqueOrThrow({ where: { checkoutRequestId: key }, include: { checkout: true } });
+    assert.equal(rejected.paymentStatus, 'FAILED');
+    assert.equal(rejected.checkout.details, null);
+    await prisma.payment.update({ where: { id: rejected.id }, data: { providerCheckedAt: new Date() } });
+
+    const retry = await beginCashfreeCheckout(details, service.price, randomUUID());
+    order.order_status = 'ACTIVE';
+    await sendOrderEvent('PAYMENT_USER_DROPPED_WEBHOOK');
+    await runCashfreeWorker();
+    assert.equal((await checkoutStatus(mentee.id, retry.checkoutId)).paymentStatus, 'PENDING');
+    await assert.rejects(beginCashfreeCheckout(details, service.price, randomUUID()), { statusCode: 409 });
+    order.order_status = 'TERMINATED';
+    await sendOrderEvent('PAYMENT_FAILED_WEBHOOK');
+    await runCashfreeWorker();
+    assert.equal((await checkoutStatus(mentee.id, retry.checkoutId)).paymentStatus, 'FAILED');
+    assert.equal(await prisma.cashfreeEvent.count({ where: { reference: order.order_id, processedAt: { not: null } } }), 2);
+    assert.equal(await prisma.booking.count(), 0);
+    assert.equal(await prisma.emailDelivery.count({ where: { event: 'NEW_BOOKING_MENTOR' } }), 0);
+  });
+
   const session = await book(10, 2);
   const id = session.bookingId;
   assert.equal((await wallet()).feedbackHoldBalance, 8.7);
@@ -201,13 +303,8 @@ test('checkout, session, feedback and withdrawal', { skip: !process.env.PAYMENT_
     process.env.CASHFREE_ENV = 'sandbox';
     const { default: cancellation, getCancellationRefundPercentage } = await import('../src/services/CancellationService.js');
     const { default: admin } = await import('../src/services/AdminBookingService.js');
-    const { default: bookings } = await import('../src/services/v2/BookingService.js');
-    const { default: slots } = await import('../src/services/v2/SlotQueryService.js');
-    const { default: mentorSessions } = await import('../src/services/MentorBookingService.js');
     const { reconcileRefund, queueRefund } = await import('../src/services/cashfree/refunds.js');
     const { financialTransaction } = await import('../src/services/cashfree/ledger.js');
-    const { checkoutStatus } = await import('../src/services/cashfree/checkout.js');
-    const { utcToIstDateString, istToUtc } = await import('../src/utils/timezoneUtils.js');
     const now = Date.now();
     const hours = (h) => new Date(now + h * 3600000);
     assert.equal(getCancellationRefundPercentage(hours(24.01), 'mentee', now), 100);
@@ -360,5 +457,94 @@ test('checkout, session, feedback and withdrawal', { skip: !process.env.PAYMENT_
     assert.equal(legacyPending.payment.paymentStatus, 'SUCCESS');
     await reconcileRefund(legacyPending, false);
     assert.equal((await latest(legacy.payment.id)).payment.paymentStatus, 'PARTIALLY_REFUNDED');
+
+    const authorized = await makeBooking(hours(27), { legacy: true, pending: true });
+    const razorpay_order_id = 'order_' + randomUUID();
+    const razorpay_payment_id = 'pay_' + randomUUID();
+    await prisma.payment.update({ where: { id: authorized.payment.id }, data: { razorpayOrderId: razorpay_order_id } });
+    const { default: legacyPayments } = await import('../src/services/PaymentService.js');
+    t.mock.method(razorpayInstance.payments, 'fetch', async () => ({
+      id: razorpay_payment_id, order_id: razorpay_order_id, amount: 1000, currency: 'INR', status: 'authorized',
+    }));
+    await assert.rejects(legacyPayments.verifyPayment(mentee.id, {
+      bookingId: authorized.id, razorpay_order_id, razorpay_payment_id,
+      razorpay_signature: createHmac('sha256', 'fixture').update(razorpay_order_id + '|' + razorpay_payment_id).digest('hex'),
+    }), { statusCode: 409 });
+    assert.equal((await prisma.booking.findUniqueOrThrow({ where: { id: authorized.id } })).meetingLink, null);
+    await assert.rejects(meeting.getStatus(mentor.id, authorized.id), { statusCode: 404 });
+    await assert.rejects(cancellation.cancelBooking(mentor.id, authorized.id), { statusCode: 404 });
+    assert.ok(!(await calendar()).upcomingSessions.some(b => b.id === authorized.id));
+  });
+
+  await t.test('expired ₹200 and successful ₹1 orders for the same slot stay independent, including late capture', async () => {
+    const { reconcileRefund } = await import('../src/services/cashfree/refunds.js');
+    const { default: windows } = await import('../src/services/v2/AvailabilityWindowService.js');
+    const review = await services.createService(mentor.id, { title: 'Resume Review', price: 200, durationMinutes: 30 });
+    const date = utcToIstDateString(new Date(Date.now() + 5 * 86400000));
+    await prisma.availabilityWindow.create({ data: {
+      mentorProfileId: profile.id, specificDate: new Date(date + 'T00:00:00Z'),
+      startTime: new Date('1970-01-01T14:00:00Z'), endTime: new Date('1970-01-01T15:00:00Z'),
+      windowServices: { create: { mentorServiceId: review.id } },
+    } });
+    const available = async () => (await slots.getSlots(profile.id, { serviceId: review.id, date }, mentee.id)).slots;
+    const [slot] = await available();
+    const payload = {
+      mentorProfileId: profile.id, mentorServiceId: review.id, menteePhone: '9000000000',
+      startTime: slot.startTime, endTime: slot.endTime, discussionTopic: 'Review my resume',
+    };
+    const start = () => bookings.createBooking(mentee.id, { ...payload, checkoutRequestId: randomUUID() });
+    const old = await start();
+    const oldOrder = order;
+    assert.equal(oldOrder.order_amount, 200);
+    assert.equal(old.booking, undefined);
+    assert.ok(!(await available()).some(s => s.startTime === slot.startTime));
+    await assert.rejects(windows._assertNoOrphanedBookings(profile.id, []), { statusCode: 409, message: /temporarily reserved/ });
+    const first = await prisma.payment.findUniqueOrThrow({ where: { providerOrderId: oldOrder.order_id } });
+    await prisma.payment.update({ where: { id: first.id }, data: { checkoutExpiresAt: new Date(Date.now() - 1000) } });
+    assert.ok((await available()).some(s => s.startTime === slot.startTime));
+    await expireCheckouts();
+    await assert.rejects(resumeCashfreeCheckout(mentee.id, old.checkoutId), { statusCode: 409 });
+    await services.updateService(mentor.id, review.id, { price: 1 });
+    const competing = await Promise.allSettled([start(), start()]);
+    assert.equal(competing.filter(r => r.status === 'fulfilled').length, 1);
+    const second = competing.find(r => r.status === 'fulfilled').value;
+    assert.notEqual(second.checkoutId, old.checkoutId);
+    assert.equal(order.order_amount, 1);
+    const paid = { ...order, order_status: 'PAID' };
+    const current = await prisma.payment.findUniqueOrThrow({ where: { providerOrderId: order.order_id } });
+    attemptStatus = 'FAILED';
+    await assert.rejects(reconcileOrder(current, paid), { statusCode: 502 });
+    const sessions = () => prisma.booking.findMany({ where: { mentorServiceId: review.id }, include: { payment: true } });
+    assert.deepEqual(await sessions(), []);
+    attemptStatus = 'SUCCESS';
+    await Promise.all([reconcileOrder(current, paid), reconcileOrder(current, paid)]);
+    const status = await checkoutStatus(mentee.id, second.checkoutId);
+    assert.equal(status.bookingStatus, 'CONFIRMED');
+    const [confirmed] = await sessions();
+    assert.equal(confirmed.payment.amount, 1);
+    assert.equal(confirmed.discussionTopic, payload.discussionTopic);
+    assert.equal(confirmed.meetingLink, '/meeting/' + status.bookingId);
+    assert.equal((await mentorSessions.getUpcomingSessions(profile.id)).filter(s => s.id === status.bookingId).length, 1);
+    const mentorEmails = () => prisma.emailDelivery.count({ where: { recipient: mentor.email } });
+    const before = await mentorEmails();
+    order = { ...oldOrder, order_status: 'PAID' };
+    await reconcileOrder(first, order);
+    await reconcileOrder(first, order);
+    const refundsForOrder = await prisma.paymentRefund.findMany({ where: { paymentId: first.id }, include: { payment: true } });
+    assert.equal(refundsForOrder.length, 1);
+    const [refund] = refundsForOrder;
+    assert.equal(refund.amountMinor, 20000);
+    assert.equal(refund.mentorDebitMinor, 0);
+    assert.equal(refund.payment.earningPendingMinor, 0);
+    assert.equal(refund.payment.bookingId, null);
+    const refundId = refund.id.replaceAll('-', '');
+    refunds.set(refundId, { order_id: order.order_id, refund_id: refundId, cf_refund_id: refundId, refund_amount: 200 });
+    refundStatus = 'SUCCESS';
+    await reconcileRefund(refund, false);
+    assert.equal((await checkoutStatus(mentee.id, old.checkoutId)).refundStatus, 'SUCCEEDED');
+    assert.equal((await checkoutStatus(mentee.id, second.checkoutId)).paymentStatus, 'SUCCESS');
+    assert.equal((await sessions()).length, 1);
+    assert.equal(await mentorEmails(), before);
+    assert.equal(await prisma.walletTransaction.count({ where: { bookingId: confirmed.id, type: 'EARNING' } }), 1);
   });
 });

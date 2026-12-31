@@ -5,6 +5,7 @@
  */
 
 import { prisma } from '../config/database.js';
+import { visibleBookingWhere, paidBookingWhere } from '../utils/paidBooking.js';
 import {
   submitFeedbackSchema,
   bookingIdParamSchema,
@@ -55,7 +56,7 @@ class FeedbackService {
     const { bookingId: validId } = bookingIdParamSchema.parse({ bookingId });
 
     const booking = await db.booking.findUnique({
-      where: { id: validId },
+      where: { id: validId, ...visibleBookingWhere(userId) },
       include: bookingWithParticipants,
     });
 
@@ -170,7 +171,7 @@ class FeedbackService {
       where: {
         OR: [
           { menteeId: userId, mentorProfile: { userId: validId } },
-          { menteeId: validId, mentorProfile: { userId } },
+          { menteeId: validId, mentorProfile: { userId }, ...paidBookingWhere },
         ],
       },
       include: { ...bookingWithParticipants, feedback: true, review: true },
@@ -237,6 +238,7 @@ class FeedbackService {
     const bookings = await prisma.booking.findMany({
       where: {
         mentorProfile: { userId },
+        ...paidBookingWhere,
         status: 'COMPLETED',
         feedback: null,
       },

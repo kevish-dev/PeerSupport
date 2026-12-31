@@ -1,11 +1,21 @@
 import { istToUtc, utcToIstDateString } from '../utils/timezoneUtils.js';
 import { cashfreeMode } from "../config/cashfree.js";
 import { prisma } from "../config/database.js";
-import { ACTIVE_STATUSES, CANCELLED_STATUSES } from "../utils/bookingStateMachine.js";
+import { CANCELLED_STATUSES } from "../utils/bookingStateMachine.js";
+import { capturedPayment, paidBookingWhere } from "../utils/paidBooking.js";
 import { calculateMentorEarning, calculatePlatformFee, RATES } from "../utils/financialCalculator.js";
 import { latestPublicRefund } from "./cashfree/refunds.js";
 
-const visiblePaymentStatuses = ["SUCCESS", "PARTIALLY_REFUNDED", "REFUNDED"];
+const upcomingSessionQuery = (mentorProfileId, now) => ({
+  where: {
+    mentorProfileId,
+    ...paidBookingWhere,
+    status: { in: ["CONFIRMED", "IN_PROGRESS"] },
+    endTime: { gte: now },
+  },
+  orderBy: { startTime: "asc" },
+  take: 10,
+});
 
 const createServiceError = (statusCode, message) => {
   const error = new Error(message);
@@ -98,23 +108,29 @@ class MentorBookingService {
     if (!mentorProfileId)
       throw createServiceError(404, "Mentor profile not found");
 
-    const [totalSessions, completedPayments, activeBookingMentees, profile] =
+    const monthStart = new Date();
+    monthStart.setDate(1);
+    monthStart.setHours(0, 0, 0, 0);
+
+    const [totalSessions, completedPayments, activeBookingMentees, profile, monthSessions, monthEarnings] =
       await Promise.all([
         prisma.booking.count({
           where: {
             mentorProfileId,
+            ...paidBookingWhere,
             status: { in: ["COMPLETED", "CONFIRMED"] },
           },
         }),
         prisma.payment.aggregate({
           where: {
             paymentStatus: "SUCCESS",
+            lateCharge: false,
             booking: { mentorProfileId },
           },
           _sum: { amount: true },
         }),
         prisma.booking.findMany({
-          where: { mentorProfileId, status: { notIn: CANCELLED_STATUSES } },
+          where: { mentorProfileId, ...paidBookingWhere, status: { notIn: CANCELLED_STATUSES } },
           distinct: ["menteeId"],
           select: { menteeId: true },
         }),
@@ -122,29 +138,23 @@ class MentorBookingService {
           where: { id: mentorProfileId },
           select: { averageRating: true },
         }),
+        prisma.booking.count({
+          where: {
+            mentorProfileId,
+            ...paidBookingWhere,
+            status: { in: ["COMPLETED", "CONFIRMED"] },
+            startTime: { gte: monthStart },
+          },
+        }),
+        prisma.payment.aggregate({
+          where: {
+            paymentStatus: "SUCCESS",
+            lateCharge: false,
+            booking: { mentorProfileId, startTime: { gte: monthStart } },
+          },
+          _sum: { amount: true },
+        }),
       ]);
-
-    // Month-to-date
-    const monthStart = new Date();
-    monthStart.setDate(1);
-    monthStart.setHours(0, 0, 0, 0);
-
-    const [monthSessions, monthEarnings] = await Promise.all([
-      prisma.booking.count({
-        where: {
-          mentorProfileId,
-          status: { in: ["COMPLETED", "CONFIRMED"] },
-          startTime: { gte: monthStart },
-        },
-      }),
-      prisma.payment.aggregate({
-        where: {
-          paymentStatus: "SUCCESS",
-          booking: { mentorProfileId, startTime: { gte: monthStart } },
-        },
-        _sum: { amount: true },
-      }),
-    ]);
 
     return {
       totalSessions,
@@ -164,7 +174,7 @@ class MentorBookingService {
       throw createServiceError(404, "Mentor profile not found");
     
     const bookings = await prisma.booking.findMany({
-      where: { mentorProfileId, status: { notIn: CANCELLED_STATUSES } },
+      where: { mentorProfileId, ...paidBookingWhere, status: { notIn: CANCELLED_STATUSES } },
       distinct: ["menteeId"],
       select: {
         menteeId: true,
@@ -190,7 +200,7 @@ class MentorBookingService {
       throw createServiceError(404, "Mentor profile not found");
 
     const bookings = await prisma.booking.findMany({
-      where: { mentorProfileId, menteeId, status: { notIn: CANCELLED_STATUSES } },
+      where: { mentorProfileId, menteeId, ...paidBookingWhere, status: { notIn: CANCELLED_STATUSES } },
       select: {
         id: true,
         status: true,
@@ -231,7 +241,7 @@ class MentorBookingService {
 
     const payments = await prisma.payment.findMany({
       where: {
-        booking: { mentorProfileId }, paymentStatus: { in: visiblePaymentStatuses },
+        booking: { mentorProfileId }, ...capturedPayment,
         OR: [{ provider: 'RAZORPAY' }, { providerMode: cashfreeMode() }],
       },
       include: {
@@ -259,7 +269,7 @@ class MentorBookingService {
         grossAmount: gross,
         refundedAmount: p.refundedAmount ?? (p.paymentStatus === "REFUNDED" ? gross : null),
         platformFee,
-        amount: p.lateCharge ? 0 : mentorNet,
+        amount: mentorNet,
         currency: p.currency,
         status: p.paymentStatus,
         latestRefund: p.refunds[0] ?? null,
@@ -275,6 +285,22 @@ class MentorBookingService {
       platformFeeRate: RATES.PLATFORM_FEE_RATE,
       transactions,
     };
+  }
+
+  async getUpcomingSessions(mentorProfileId) {
+    if (!mentorProfileId) throw createServiceError(404, "Mentor profile not found");
+
+    const bookings = await prisma.booking.findMany({
+      ...upcomingSessionQuery(mentorProfileId, new Date()),
+      select: {
+        id: true, startTime: true, status: true, meetingLink: true,
+        mentee: { select: { name: true } },
+        mentorService: { select: { title: true } },
+      },
+    });
+    return bookings.map(({ mentorService, ...session }) => ({
+      ...session, serviceName: mentorService?.title || "Mentoring Session",
+    }));
   }
 
   /**
@@ -314,6 +340,7 @@ class MentorBookingService {
       prisma.booking.findMany({
         where: {
           mentorProfileId,
+          ...paidBookingWhere,
           status: { notIn: [...CANCELLED_STATUSES, "RESCHEDULE_ACCEPTED"] },
           startTime: { gte: monthStart, lt: monthEnd },
         },
@@ -321,14 +348,8 @@ class MentorBookingService {
         orderBy: { startTime: "asc" },
       }),
       prisma.booking.findMany({
-        where: {
-          mentorProfileId,
-          status: { in: ["CONFIRMED", "PAYMENT_PENDING", "IN_PROGRESS"] },
-          endTime: { gte: now },
-        },
+        ...upcomingSessionQuery(mentorProfileId, now),
         include: sessionInclude,
-        orderBy: { startTime: "asc" },
-        take: 10,
       }),
     ], { isolationLevel: "RepeatableRead" });
 
