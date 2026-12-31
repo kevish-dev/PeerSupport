@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="512" height="512" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="face" gradientUnits="userSpaceOnUse" x1="155" y1="155" x2="337" y2="-7">
+      <stop offset="0" stop-color="#C9A66B"/>
+      <stop offset="0.34" stop-color="#EEDAC0"/>
+      <stop offset="0.87" stop-color="#FAF7F5"/>
+      <stop offset="1" stop-color="#EEDAC0"/>
+    </linearGradient>
+    <linearGradient id="fold" gradientUnits="userSpaceOnUse" x1="68" y1="106" x2="178" y2="275">
+      <stop offset="0" stop-color="#784B7D"/>
+      <stop offset="0.2" stop-color="#C9A66B"/>
+      <stop offset="0.32" stop-color="#EEDAC0"/>
+      <stop offset="0.42" stop-color="#FAF7F5"/>
+      <stop offset="0.54" stop-color="#EEDAC0"/>
+      <stop offset="0.7" stop-color="#C9A66B"/>
+      <stop offset="1" stop-color="#784B7D"/>
+    </linearGradient>
+  </defs>
+  <rect width="100%" height="100%" rx="64" fill="#421F46"/>
+  <g transform="translate(256 256) scale(0.835918) translate(-245.5 -194)">
+    <g id="half">
+      <path fill="url(#face)" d="M366 90.5 C318 63.6 255.5 76 196 121.5 C163.5 146 143 177.6 197 197.5 C216 204.6 246.5 213.1 271.5 220 C222 257.3 178.2 280.3 140.7 279.4 C114 278.6 95.4 264 76 244.5 C43.1 211.6 42.8 174.3 75.4 140.3 L185 30.8 C204.1 11.5 222.9 2.8 244 2.8 C269.5 2.8 287.5 14.2 310.1 35.3 Z"/>
+      <path fill="url(#fold)" d="M175.5 40.3 C130.5 94.8 98.2 158.3 197 197.5 C216 204.6 246.5 213.1 271.5 220 C222 257.3 178.2 280.3 140.7 279.4 C114 278.6 95.4 264 76 244.5 C43.1 211.6 42.8 174.3 75.4 140.3 Z"/>
+    </g>
+    <use xlink:href="#half" transform="rotate(180 245.5 194)"/>
+  </g>
+</svg>

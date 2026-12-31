@@ -163,7 +163,7 @@ export default function GuideResult({ answers, isSample }) {
       <div className={styles.coverPage}>
         <header className={styles.cover}>
           <p className={styles.coverBrand}>
-            <img src="/brand/ivory.webp" width={36} height={36} alt="" />
+            <img src="/brand/tile-light.svg" width={36} height={36} alt="" />
             PeerSupport{isSample && " · Sample"}
           </p>
           <div>

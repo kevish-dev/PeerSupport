@@ -9,7 +9,7 @@ import JourneyCards from "../components/home/JourneyCards";
 import PreparationHub from "../components/home/PreparationHub";
 import MentorShowcase from "../components/home/MentorShowcase";
 import TestimonialStories from "../components/home/TestimonialStories";
-import { JsonLd, mentorProfilePath, organizationJsonLd, pageMetadata, SITE_DESCRIPTION, websiteJsonLd } from "../lib/seo";
+import { JsonLd, mentorProfilePath, organizationJsonLd, pageMetadata, SITE_DESCRIPTION, SITE_NAME, websiteJsonLd } from "../lib/seo";
 import { readPublicIndex } from "../lib/publicContent";
 import { publicMentorList } from "../lib/publicMentors";
 import { resolveUploadUrl } from "../lib/api";
@@ -20,6 +20,7 @@ export const metadata = pageMetadata({
   path: "/",
   title: "1-on-1 CAT Mentorship and MBA Mock Interviews",
   description: SITE_DESCRIPTION,
+  image: { url: "/brand/peersupport-dark-1200x630.png", width: 1200, height: 630, alt: SITE_NAME },
 });
 
 export const dynamic = "force-dynamic";

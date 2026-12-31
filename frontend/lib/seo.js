@@ -77,7 +77,7 @@ export const organizationJsonLd = () => ({
   "@id": ORGANIZATION_ID,
   name: SITE_NAME,
   url: SITE_URL,
-  logo: absoluteUrl("/brand/primary.webp"),
+  logo: absoluteUrl("/brand/peersupport-light-400.png"),
   description: SITE_DESCRIPTION,
   areaServed: { "@type": "Country", name: "India" },
 });

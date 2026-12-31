@@ -33,12 +33,9 @@
   align-items: center;
   min-height: 2.75rem;
   max-width: 100%;
-  /* Let the warm paper show through the white ground of the supplied artwork. */
-  mix-blend-mode: multiply;
 }
 
 .wordmark {
-  gap: 0.5rem;
   min-width: 2.75rem;
 }
 
@@ -48,15 +45,16 @@
   flex: none;
 }
 
-.lettering {
-  width: clamp(7.25rem, 12vw, 8.875rem);
-  min-width: 0;
-  height: auto;
-}
-
 .stackedLogo {
   width: 8rem;
+  /* Preserve the footer's original artwork footprint and copy position. */
+  aspect-ratio: 480 / 504;
+  justify-content: center;
   vertical-align: top;
+}
+
+.stackedLogo .emblem {
+  width: 81.25%;
 }
 
 .wordmark:focus-visible,

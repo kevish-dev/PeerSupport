@@ -16,12 +16,15 @@ export const metadata = {
   },
   description: SITE_DESCRIPTION,
   applicationName: SITE_NAME,
+  manifest: "/site.webmanifest",
   icons: {
     icon: [
       { url: "/favicon.ico", type: "image/x-icon", sizes: "16x16 32x32 48x48 64x64" },
-      { url: "/brand/imperial-plum.png", type: "image/png", sizes: "192x192" },
+      { url: "/brand/favicon-32.png", type: "image/png", sizes: "32x32" },
+      { url: "/favicon.svg", type: "image/svg+xml", sizes: "any" },
     ],
-    apple: { url: "/brand/imperial-plum.png", sizes: "192x192" },
+    apple: { url: "/apple-touch-icon.png", type: "image/png", sizes: "180x180" },
+    other: { rel: "mask-icon", url: "/brand/mask-icon.svg", color: "#421f46" },
   },
   robots: SITE_INDEXABLE
     ? { index: true, follow: true, googleBot: { index: true, follow: true, "max-image-preview": "large" } }
