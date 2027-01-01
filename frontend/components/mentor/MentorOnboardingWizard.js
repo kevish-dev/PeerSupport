@@ -83,64 +83,6 @@ const getExperienceData = (profile) =>
     };
   })();
 
-const compressImage = async (file, maxWidth = 800, maxHeight = 800, quality = 0.85) => {
-  if (!file || !file.type.startsWith("image/")) return file;
-  if (typeof window === "undefined" || !window.FileReader) return file;
-
-  return new Promise((resolve) => {
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      const img = new Image();
-      img.onload = () => {
-        let width = img.width;
-        let height = img.height;
-
-        if (width > maxWidth || height > maxHeight) {
-          if (width > height) {
-            height = Math.round((height * maxWidth) / width);
-            width = maxWidth;
-          } else {
-            width = Math.round((width * maxHeight) / height);
-            height = maxHeight;
-          }
-        }
-
-        const canvas = document.createElement("canvas");
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext("2d");
-        if (!ctx) return resolve(file);
-
-        ctx.drawImage(img, 0, 0, width, height);
-
-        canvas.toBlob(
-          (blob) => {
-            if (!blob || blob.size >= file.size) {
-              resolve(file);
-            } else {
-              const compressedFile = new File(
-                [blob],
-                file.name.replace(/\.[^/.]+$/, ".webp"),
-                {
-                  type: "image/webp",
-                  lastModified: Date.now(),
-                }
-              );
-              resolve(compressedFile);
-            }
-          },
-          "image/webp",
-          quality
-        );
-      };
-      img.onerror = () => resolve(file);
-      img.src = e.target.result;
-    };
-    reader.onerror = () => resolve(file);
-    reader.readAsDataURL(file);
-  });
-};
-
 const firstGraduationYear = 1950;
 const lastGraduationYear = () => new Date().getFullYear() + 10;
 
@@ -290,14 +232,6 @@ export default function MentorOnboardingWizard({
           : [...prev.expertiseTags, tag],
       };
     });
-  };
-
-  const handlePhotoChange = async (file, { signal }) => {
-    setFiles((prev) => ({ ...prev, profilePhoto: file }));
-    const compressed = await compressImage(file, 800, 800, 0.85);
-    if (!signal.aborted) {
-      setFiles((prev) => prev.profilePhoto === file ? { ...prev, profilePhoto: compressed } : prev);
-    }
   };
 
   function getStepError(step) {
@@ -501,9 +435,8 @@ export default function MentorOnboardingWizard({
                 accept={PHOTO_FILE_TYPES}
                 fileName={files.profilePhoto?.name}
                 description="Required · JPG, PNG, WEBP, HEIC or HEIF · Under 10 MB"
-                onSelect={handlePhotoChange}
+                onSelect={file => setFiles(prev => ({ ...prev, profilePhoto: file }))}
                 onRemove={files.profilePhoto ? () => setFiles((prev) => ({ ...prev, profilePhoto: null })) : undefined}
-                busyLabel="Preparing photo…"
               />
             </div>
           </Group>

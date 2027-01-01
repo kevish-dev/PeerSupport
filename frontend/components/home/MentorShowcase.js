@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, Star } from "lucide-react";
 import { useGSAP } from "@gsap/react";
@@ -9,6 +9,22 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import styles from "./MentorShowcase.module.css";
 
 gsap.registerPlugin(useGSAP, ScrollTrigger);
+
+function MentorPortrait({ name, portrait }) {
+  const [failedUrl, setFailedUrl] = useState(null);
+  return (
+    <div className={styles.portraitFrame} aria-hidden="true">
+      <div className={styles.portrait}>
+        {portrait && portrait !== failedUrl ? (
+          <img src={portrait} alt="" width={640} height={480} loading="lazy" decoding="async"
+            onError={() => setFailedUrl(portrait)} />
+        ) : (
+          <span>{name.split(/\s+/).slice(0, 2).map(part => part[0]).join("").toUpperCase()}</span>
+        )}
+      </div>
+    </div>
+  );
+}
 
 export default function MentorShowcase({ mentors }) {
   const stage = useRef(null);
@@ -60,23 +76,13 @@ export default function MentorShowcase({ mentors }) {
         <ul className={styles.cards} ref={row} style={{ "--card-count": mentors.length }}>
           {mentors.map((mentor) => (
             <li className={styles.card} key={mentor.id} data-replay-private="">
-              <div className={styles.portraitFrame}>
-                <img
-                  className={styles.portrait}
-                  src={mentor.portrait}
-                  alt=""
-                  width={640}
-                  height={480}
-                  loading="lazy"
-                  decoding="async"
-                />
-              </div>
+              <MentorPortrait name={mentor.name} portrait={mentor.portrait} />
               <div className={styles.profile}>
                 <div>
                   <h3><Link href={mentor.href}>{mentor.name}</Link></h3>
                   {mentor.college && <p className={styles.college}>{mentor.college}</p>}
                 </div>
-                <p className={styles.bio}>{mentor.bio}</p>
+                {mentor.bio && <p className={styles.bio}>{mentor.bio}</p>}
                 <div className={styles.cardFooter}>
                   {mentor.specialties.length > 0 && <ul className={styles.specialties} aria-label="Areas of expertise">
                     {mentor.specialties.slice(0, 2).map((specialty) => <li key={specialty}>{specialty}</li>)}
@@ -87,7 +93,7 @@ export default function MentorShowcase({ mentors }) {
                       <span>{mentor.rating}<span className="sr-only"> out of 5</span></span>
                     </span>}
                     <span>{mentor.totalSessions} {mentor.totalSessions === 1 ? "session" : "sessions"}</span>
-                    <strong>From ₹{mentor.startingPrice}</strong>
+                    {mentor.startingPrice != null && <strong>From ₹{mentor.startingPrice}</strong>}
                   </div>
                 </div>
               </div>

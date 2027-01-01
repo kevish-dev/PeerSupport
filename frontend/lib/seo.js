@@ -29,6 +29,8 @@ export const PRIVATE_PATHS = ["/admin", "/mentee", "/mentees", "/mentor", "/meet
 
 export const absoluteUrl = (path) => new URL(path, SITE_URL).href;
 export const mentorProfilePath = (id) => `/mentors/${encodeURIComponent(id)}`;
+export const mentorCardPath = ({ id, hasSearchProfile }) =>
+  hasSearchProfile ? mentorProfilePath(id) : `/mentee/find-mentors/${encodeURIComponent(id)}`;
 export const resourcePath = (slug) => `/resources/${encodeURIComponent(slug)}`;
 export const ORGANIZATION_ID = absoluteUrl("/#organization");
 export const BLOG_FEED_URL = absoluteUrl("/feed.xml");

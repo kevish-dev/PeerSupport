@@ -9,7 +9,7 @@ import JourneyCards from "../components/home/JourneyCards";
 import PreparationHub from "../components/home/PreparationHub";
 import MentorShowcase from "../components/home/MentorShowcase";
 import TestimonialStories from "../components/home/TestimonialStories";
-import { JsonLd, mentorProfilePath, organizationJsonLd, pageMetadata, SITE_DESCRIPTION, SITE_NAME, websiteJsonLd } from "../lib/seo";
+import { JsonLd, mentorCardPath, organizationJsonLd, pageMetadata, SITE_DESCRIPTION, SITE_NAME, websiteJsonLd } from "../lib/seo";
 import { readPublicIndex } from "../lib/publicContent";
 import { publicMentorList } from "../lib/publicMentors";
 import { resolveUploadUrl } from "../lib/api";
@@ -26,23 +26,20 @@ export const metadata = pageMetadata({
 export const dynamic = "force-dynamic";
 
 async function FeaturedMentors() {
-  const directory = publicMentorList(await readPublicIndex("/mentors?sort=rating&limit=20", true));
-  const mentors = (directory?.mentors || [])
-    .filter(mentor => mentor.hasSearchProfile && mentor.name?.trim() && mentor.profilePicture
-      && mentor.bio && mentor.startingPrice != null)
-    .slice(0, 4)
-    .map(mentor => ({
-      id: mentor.id,
-      href: mentorProfilePath(mentor.id),
-      name: mentor.name,
-      portrait: resolveUploadUrl(mentor.profilePicture),
-      college: mentor.pgCollege || mentor.ugCollege,
-      specialties: mentor.expertiseTags || [],
-      bio: mentor.bio,
-      rating: mentor.totalReviews > 0 && mentor.rating > 0 ? Number(mentor.rating).toFixed(1) : null,
-      totalSessions: mentor.totalSessions ?? 0,
-      startingPrice: mentor.startingPrice,
-    }));
+  // The directory already limits results to active, approved mentors.
+  const directory = publicMentorList(await readPublicIndex("/mentors?sort=rating&limit=4", true));
+  const mentors = (directory?.mentors || []).map(mentor => ({
+    id: mentor.id,
+    href: mentorCardPath(mentor),
+    name: mentor.name?.trim() || "MBA mentor",
+    portrait: resolveUploadUrl(mentor.profilePicture),
+    college: mentor.pgCollege || mentor.ugCollege,
+    specialties: mentor.expertiseTags || [],
+    bio: mentor.bio,
+    rating: mentor.totalReviews > 0 && mentor.rating > 0 ? Number(mentor.rating).toFixed(1) : null,
+    totalSessions: mentor.totalSessions ?? 0,
+    startingPrice: mentor.startingPrice,
+  }));
   return mentors.length ? <MentorShowcase mentors={mentors} /> : null;
 }
 

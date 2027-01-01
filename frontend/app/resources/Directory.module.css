@@ -1,6 +1,7 @@
 .toolbar {
   display: grid;
   grid-template-columns: 40% max(10%, 7rem);
+  justify-content: space-between;
   gap: .75rem;
   margin-bottom: .75rem;
 }

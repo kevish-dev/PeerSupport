@@ -1,50 +1,9 @@
 import multer from 'multer';
+import { destroyAsset } from '../config/cloudinary.js';
 import { uploadAccountAsset } from '../services/AccountUploadService.js';
 import { recordExperienceError } from '../observability/userExperienceMetrics.js';
 
-// ─── Multer: memory storage (files stay as buffers, never touch disk) ────────
-
-const memoryStorage = multer.memoryStorage();
-
-const createUploader = (allowedMimeTypes, errorMessage) =>
-  multer({
-    storage: memoryStorage,
-    fileFilter: (_req, file, callback) => {
-      if (!allowedMimeTypes.has(file.mimetype)) {
-        callback(new Error(errorMessage));
-        return;
-      }
-      callback(null, true);
-    },
-    limits: {
-      fileSize: 10 * 1024 * 1024, // 10 MB
-    },
-  });
-
-const createFieldAwareUploader = (mimeTypesByField, errorMessage) =>
-  multer({
-    storage: memoryStorage,
-    fileFilter: (_req, file, callback) => {
-      const allowedMimeTypes = mimeTypesByField[file.fieldname];
-      if (!allowedMimeTypes || !allowedMimeTypes.has(file.mimetype)) {
-        callback(new Error(errorMessage));
-        return;
-      }
-      callback(null, true);
-    },
-    limits: {
-      fileSize: 10 * 1024 * 1024, // 10 MB
-    },
-  });
-
-const IMAGE_MIME_TYPES = new Set([
-  'image/jpeg',
-  'image/png',
-  'image/webp',
-  'image/heic',
-  'image/heif',
-]);
-
+const IMAGE_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif']);
 const DOCUMENT_MIME_TYPES = new Set([
   ...IMAGE_MIME_TYPES,
   'application/pdf',
@@ -52,121 +11,99 @@ const DOCUMENT_MIME_TYPES = new Set([
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
 ]);
 
-const mentorUpload = createFieldAwareUploader(
-  {
-    profilePhoto: IMAGE_MIME_TYPES,
-    collegeDocument: DOCUMENT_MIME_TYPES,
-  },
-  'Only JPG, PNG, WEBP, HEIC images (for profile photo) or PDF, DOC, DOCX files (for college document) are allowed'
-);
+const label = field => ({
+  profilePhoto: 'profile photo', resume: 'resume', collegeDocument: 'college document',
+})[field] || 'file';
 
-const menteeUpload = createUploader(
-  DOCUMENT_MIME_TYPES,
-  'Only JPG, PNG, WEBP, HEIC images (for profile photo) or PDF, DOC, DOCX files (for resume) are allowed'
-);
+function rejectFile(res, error) {
+  recordExperienceError(res, error);
+  const file = label(error.field);
+  if (error.code === 'LIMIT_FILE_SIZE') {
+    return res.status(413).json({
+      success: false, code: error.code, message: `Choose a ${file} under 10 MB.`,
+    });
+  }
+  if (error.code === 'UNSUPPORTED_FILE_TYPE') {
+    return res.status(415).json({
+      success: false, code: error.code,
+      message: error.field === 'profilePhoto'
+        ? 'Choose a JPG, PNG, WebP, HEIC or HEIF profile photo.'
+        : `Choose a PDF, DOC, DOCX or supported image for your ${file}.`,
+    });
+  }
+  return res.status(400).json({ success: false, message: 'Invalid profile upload. Select each file again.' });
+}
 
-const mentorUploadFieldsHandler = mentorUpload.fields([
-  { name: 'profilePhoto', maxCount: 1 },
-  { name: 'collegeDocument', maxCount: 1 },
-]);
+function rejectStorage(res, error, field) {
+  recordExperienceError(res, error);
+  const file = label(field);
+  if (error.statusCode === 409) {
+    return res.status(409).json({ success: false, message: error.message });
+  }
+  if (error.http_code === 413 || /file size too large|file too large/i.test(error.message)) {
+    return res.status(413).json({
+      success: false, code: 'STORAGE_SIZE_LIMIT',
+      message: `Your ${file} exceeds the storage provider's size limit. Choose a smaller file.`,
+    });
+  }
+  if (error.http_code === 420 || error.http_code === 429) {
+    return res.status(429).json({ success: false, message: 'Too many uploads. Wait a minute and try again.' });
+  }
+  if (error.http_code === 504 || error.code === 'ETIMEDOUT' || error.name === 'TimeoutError') {
+    return res.status(504).json({
+      success: false, code: 'STORAGE_TIMEOUT', message: `Your ${file} upload timed out. Please try again.`,
+    });
+  }
+  if (error.http_code === 400 && /invalid image|unsupported image|invalid file|unsupported file/i.test(error.message)) {
+    return res.status(422).json({ success: false, message: `The storage service couldn't read your ${file}. Choose another file.` });
+  }
+  return res.status(502).json({ success: false, message: `The storage service couldn't save your ${file}. Please try again later.` });
+}
 
-const menteeUploadFieldsHandler = menteeUpload.fields([
-  { name: 'profilePhoto', maxCount: 1 },
-  { name: 'resume', maxCount: 1 },
-]);
-
-// ─── Middleware: Mentor profile uploads ──────────────────────────────────────
-
-const mentorProfileUpload = (req, res, next) => {
-  mentorUploadFieldsHandler(req, res, async (error) => {
-    if (error) {
-      recordExperienceError(res, error);
-      return res.status(400).json({
-        success: false,
-        message: error.message || 'File upload failed',
-      });
-    }
-
-    const profilePhoto = req.files?.profilePhoto?.[0];
-    const collegeDocument = req.files?.collegeDocument?.[0];
-
-    // Nothing to upload → carry on
-    if (!profilePhoto && !collegeDocument) {
-      req.uploadedFiles = {};
-      return next();
-    }
-
-    try {
-      const [profilePhotoUrl, collegeDocumentUrl] = await Promise.all([
-        profilePhoto && uploadAccountAsset(req.user.id, profilePhoto.buffer, 'avatar', {
-          format: 'webp', transformation: [{ quality: 100 }],
-        }),
-        collegeDocument && uploadAccountAsset(req.user.id, collegeDocument.buffer, 'pdfs'),
-      ]);
-      req.uploadedFiles = {
-        ...(profilePhotoUrl && { profilePhotoUrl }),
-        ...(collegeDocumentUrl && { collegeDocumentUrl }),
-      };
-      next();
-    } catch (uploadError) {
-      recordExperienceError(res, uploadError);
-      if (uploadError.statusCode === 409) {
-        return res.status(409).json({ success: false, message: uploadError.message });
+function profileUpload(documentField) {
+  const parseFiles = multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: 10 * 1024 * 1024 },
+    fileFilter(_req, file, callback) {
+      const types = file.fieldname === 'profilePhoto' ? IMAGE_MIME_TYPES : DOCUMENT_MIME_TYPES;
+      if (!types.has(file.mimetype)) {
+        return callback(Object.assign(new Error('Unsupported file type'), {
+          code: 'UNSUPPORTED_FILE_TYPE', field: file.fieldname,
+        }));
       }
-      console.error('[Cloudinary] Mentor profile upload failed');
-      return res.status(500).json({
-        success: false,
-        message: 'Cloud upload failed. Please try again.',
-      });
-    }
-  });
-};
+      callback(null, true);
+    },
+  }).fields([{ name: 'profilePhoto', maxCount: 1 }, { name: documentField, maxCount: 1 }]);
 
-// ─── Middleware: Mentee profile uploads ──────────────────────────────────────
-
-const menteeProfileUpload = (req, res, next) => {
-  menteeUploadFieldsHandler(req, res, async (error) => {
-    if (error) {
-      recordExperienceError(res, error);
-      return res.status(400).json({
-        success: false,
-        message: error.message || 'File upload failed',
-      });
-    }
-
-    const profilePhoto = req.files?.profilePhoto?.[0];
-    const resume = req.files?.resume?.[0];
-
-    // Nothing to upload → carry on
-    if (!profilePhoto && !resume) {
-      req.uploadedFiles = {};
-      return next();
-    }
-
-    try {
-      const [profilePhotoUrl, resumeUrl] = await Promise.all([
-        profilePhoto && uploadAccountAsset(req.user.id, profilePhoto.buffer, 'avatar', {
-          format: 'webp', transformation: [{ quality: 100 }],
-        }),
-        resume && uploadAccountAsset(req.user.id, resume.buffer, 'pdfs'),
-      ]);
-      req.uploadedFiles = {
-        ...(profilePhotoUrl && { profilePhotoUrl }),
-        ...(resumeUrl && { resumeUrl }),
-      };
-      next();
-    } catch (uploadError) {
-      recordExperienceError(res, uploadError);
-      if (uploadError.statusCode === 409) {
-        return res.status(409).json({ success: false, message: uploadError.message });
+  return (req, res, next) => {
+    parseFiles(req, res, async (error) => {
+      if (error) return rejectFile(res, error);
+      const files = [req.files?.profilePhoto?.[0], req.files?.[documentField]?.[0]].filter(Boolean);
+      const empty = files.find(file => !file.size);
+      if (empty) {
+        return res.status(400).json({ success: false, message: `Your ${label(empty.fieldname)} is empty. Choose another file.` });
       }
-      console.error('[Cloudinary] Mentee profile upload failed');
-      return res.status(500).json({
-        success: false,
-        message: 'Cloud upload failed. Please try again.',
-      });
-    }
-  });
-};
+      req.uploadedFiles = {};
+      if (!files.length) return next();
 
-export { mentorProfileUpload, menteeProfileUpload };
+      const results = await Promise.allSettled(files.map(file => file.fieldname === 'profilePhoto'
+        ? uploadAccountAsset(req.user.id, file.buffer, 'avatar', {
+            format: 'webp', transformation: [{ quality: 100 }],
+          })
+        : uploadAccountAsset(req.user.id, file.buffer, 'pdfs')));
+      const failed = results.findIndex(result => result.status === 'rejected');
+      if (failed !== -1) {
+        // A failed combined request must not leave the other new upload unattached.
+        await Promise.allSettled(results.filter(r => r.status === 'fulfilled').map(r => destroyAsset(r.value)));
+        return rejectStorage(res, results[failed].reason, files[failed].fieldname);
+      }
+      results.forEach((result, index) => {
+        req.uploadedFiles[files[index].fieldname + 'Url'] = result.value;
+      });
+      next();
+    });
+  };
+}
+
+export const mentorProfileUpload = profileUpload('collegeDocument');
+export const menteeProfileUpload = profileUpload('resume');

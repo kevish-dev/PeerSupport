@@ -108,8 +108,6 @@ export default async function BlogPage({ params }) {
   const JournalReader = journalReaders.get(post.slug);
   const featureClass = JournalReader === FinalAdmissionScore ? scoreStyles.feature
     : JournalReader === AcademicBackground ? backgroundStyles.feature : undefined;
-  const sidebarActions = JournalReader === FinalAdmissionScore && !!post.authorBio;
-  const actions = <BlogActions key={post.slug} slug={post.slug} title={post.title} inline={sidebarActions} />;
   const cover = articleCover(post);
   const { "@context": context, ...publisher } = organizationJsonLd();
   const recommendations = recommendedBlogs(post.slug);
@@ -165,16 +163,17 @@ export default async function BlogPage({ params }) {
           </div>
           <a href="#story" aria-label="Read blog"><ArrowDown /></a>
         </header>
-        {!sidebarActions && actions}
-        <div id="story" className={post.authorBio || JournalReader ? styles.readingLayout : undefined}>
-          {post.authorBio && (
-            <aside className={styles.credits} aria-label="Article credits">
-              <h2>About the author</h2>
-              <p>{byline} {post.authorBio}</p>
-              <p className={styles.editor}>Edited by <strong>{post.editorName}</strong></p>
-              {sidebarActions && actions}
-            </aside>
-          )}
+        <div id="story" className={styles.readingLayout}>
+          <aside className={styles.credits} aria-label="Article credits">
+            <h2>About the author</h2>
+            {byline ? (
+              <p>{post.authorHref ? byline : <strong>{byline}</strong>}{post.authorBio && ` ${post.authorBio}`}</p>
+            ) : (
+              <p>Published by <Link href="/about">PeerSupport</Link>.</p>
+            )}
+            {post.editorName && <p className={styles.editor}>Edited by <strong>{post.editorName}</strong></p>}
+            <BlogActions key={post.slug} slug={post.slug} title={post.title} />
+          </aside>
           <div className={styles.story}>
             {post.excerpt && <p className={styles.deck}>{post.excerpt}</p>}
             {post.caption && <p className="caption-small">{post.caption}</p>}

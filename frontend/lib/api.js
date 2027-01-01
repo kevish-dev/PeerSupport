@@ -128,6 +128,34 @@ export const authApi = {
   },
 };
 
+async function saveProfile(path, method, body, signal) {
+  const photo = body instanceof FormData && body.get("profilePhoto");
+  if (!photo) return apiRequest(path, { method, body, signal });
+
+  // Prepare at submit time so saving immediately after selection never sends the original by mistake.
+  const { prepareProfilePhoto } = await import("./profilePhoto");
+  const prepared = await prepareProfilePhoto(photo);
+  if (prepared !== photo) body.set("profilePhoto", prepared);
+
+  try {
+    return await apiRequest(path, { method, body, signal, timeoutMs: 90_000 });
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    if (error.status === 413 && !error.payload?.code) {
+      error.message = body.has("resume") || body.has("collegeDocument")
+        ? "The photo and document together exceed the server's upload limit. Save them separately or use smaller files."
+        : "The server rejected the size of this photo. Choose a smaller JPG, PNG or WebP image.";
+    } else if (error.name === "TimeoutError" || (error.status === 504 && !error.payload?.code)) {
+      error.message = "The photo upload timed out. Check your connection and try again.";
+    } else if (error instanceof TypeError && !error.status) {
+      error.message = navigator.onLine === false
+        ? "You're offline. Reconnect and save your profile again."
+        : "The connection failed during the photo upload. Check your connection and try again.";
+    }
+    throw error;
+  }
+}
+
 export const menteeProfileApi = {
   trackOnboarding(event, step) {
     return apiRequest("/mentee-profile/onboarding-events", { method: "POST", body: { event, step }, keepalive: true });
@@ -136,10 +164,10 @@ export const menteeProfileApi = {
     return apiRequest('/mentee-profile', { signal, cache: "no-store" });
   },
   create(data) {
-    return apiRequest('/mentee-profile', { method: 'POST', body: data });
+    return saveProfile('/mentee-profile', 'POST', data);
   },
   update(data, { signal } = {}) {
-    return apiRequest('/mentee-profile', { method: 'PUT', body: data, signal });
+    return saveProfile('/mentee-profile', 'PUT', data, signal);
   },
   remove() {
     return apiRequest('/mentee-profile', { method: 'DELETE' });
@@ -193,10 +221,10 @@ export const mentorProfileApi = {
     return apiRequest('/mentor-profile');
   },
   create(data) {
-    return apiRequest('/mentor-profile', { method: 'POST', body: data });
+    return saveProfile('/mentor-profile', 'POST', data);
   },
   update(data, { signal } = {}) {
-    return apiRequest('/mentor-profile', { method: 'PUT', body: data, signal });
+    return saveProfile('/mentor-profile', 'PUT', data, signal);
   },
   remove() {
     return apiRequest('/mentor-profile', { method: 'DELETE' });

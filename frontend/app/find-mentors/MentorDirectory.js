@@ -7,7 +7,7 @@ import { ArrowUpRight, BookOpen, CalendarDays, ChevronDown, Clock, Filter, Searc
 import PublicMain from "../../components/public/PublicMain";
 import { publicMentorApi, resolveUploadUrl } from "../../lib/api";
 import { SPECIALIZATIONS } from "./specializations";
-import { mentorProfilePath } from "../../lib/seo";
+import { mentorCardPath } from "../../lib/seo";
 import brand from "../landingTheme.module.css";
 import styles from "./MentorDirectory.module.css";
 
@@ -37,10 +37,9 @@ const currency = new Intl.NumberFormat("en-IN", {
 function MentorCard({ mentor }) {
   const college = mentor.pgCollege || mentor.ugCollege;
   const tags = (mentor.expertiseTags || []).slice(0, 3);
-  const href = mentor.hasSearchProfile ? mentorProfilePath(mentor.id) : `/mentee/find-mentors/${mentor.id}`;
 
   return (
-    <Link href={href} className={styles.card}>
+    <Link href={mentorCardPath(mentor)} className={styles.card}>
       <div className={styles.cardHeader}>
         <div className={styles.portrait} aria-hidden="true">
           {mentor.profilePicture ? (

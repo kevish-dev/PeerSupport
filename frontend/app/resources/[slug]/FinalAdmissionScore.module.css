@@ -10,13 +10,6 @@
   margin-block: 1.35rem;
 }
 .feature > header p { text-wrap: balance; }
-.feature aside > div[data-visible] {
-  position: sticky;
-  top: 1rem;
-  bottom: auto;
-  left: auto;
-  margin-top: .65rem;
-}
 .feature h2[id] { scroll-margin-top: calc(var(--nav-height) + 1rem); }
 .feature a:focus-visible, .feature summary:focus-visible, .scroll:focus-visible {
   outline: 2px solid currentColor;

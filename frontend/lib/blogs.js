@@ -8,6 +8,8 @@ const journalByline = {
 const editorialDesk = {
   authorName: "Peer Support Editorial Desk",
   authorType: "Organization",
+  authorHref: "/about",
+  authorBio: "writes guides for MBA applicants on choosing business schools, preparing for interviews and explaining their academic and work experience.",
 };
 
 // The Preparation Hub displays the originals in this order.

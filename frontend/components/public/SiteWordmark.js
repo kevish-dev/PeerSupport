@@ -7,6 +7,7 @@ export default function SiteWordmark({ href = "/", onClick, stacked = false }) {
       aria-label="PeerSupport" data-replay-public-copy="">
       <img src="/brand/peersupport-on-light.svg" width={196} height={193} alt=""
         className={brand.emblem} loading={stacked ? "lazy" : "eager"} />
+      {!stacked && <span>PeerSupport</span>}
     </Link>
   );
 }

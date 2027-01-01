@@ -81,12 +81,23 @@
 }
 
 .portrait {
-  display: block;
+  position: relative;
+  display: grid;
+  place-items: center;
   width: 100%;
-  height: auto;
   aspect-ratio: 4 / 3;
-  object-fit: cover;
   transform-origin: top center;
+  background: var(--plum-tint);
+  color: var(--accent);
+  font: 900 clamp(2rem, 5vw, 4rem) / 1 var(--display);
+}
+
+.portrait img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .profile {

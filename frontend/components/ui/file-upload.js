@@ -47,7 +47,9 @@ export default function FileUpload({
       return;
     }
     if (!accept.split(",").includes(file.type.toLowerCase())) {
-      setError("Choose a supported file type.");
+      setError(accept === PHOTO_FILE_TYPES
+        ? "Choose a JPG, PNG, WebP, HEIC or HEIF profile photo."
+        : "Choose a supported file type.");
       return;
     }
     if (!file.size || file.size >= maxMB * MB) {

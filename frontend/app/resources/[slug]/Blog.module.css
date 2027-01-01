@@ -142,20 +142,14 @@
 .strip:has(a:focus-visible) { scroll-snap-type: none; }
 .strip a:focus-visible { outline-offset: -3px; }
 .actions {
-  position: fixed;
-  left: max(1rem, env(safe-area-inset-left));
-  bottom: max(.5rem, env(safe-area-inset-bottom));
-  z-index: 30;
-  display: inline-flex;
-  width: max-content;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 1.5rem;
+  gap: .25rem 1.5rem;
+  margin-top: .65rem;
   color: var(--ink);
-  pointer-events: none;
 }
-.actions[data-visible="false"] { visibility: hidden; }
 .actions button {
-  pointer-events: auto;
   display: inline-flex;
   align-items: center;
   gap: .45rem;
@@ -170,13 +164,7 @@
 .actions button:hover, .actions button[aria-pressed=true] { color: var(--accent); }
 
 @media screen and (max-width: 59.99rem) {
-  .readingLayout .story { padding-top: 2.25rem; }
-  .hero + .actions {
-    padding-inline: .85rem;
-    background: var(--paper);
-    border: 1px solid var(--rule);
-    border-radius: var(--control-radius);
-  }
+  .story { padding-top: 2.25rem; }
 }
 
 @media screen and (min-width: 60rem) {
@@ -184,14 +172,14 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr) 60% min(var(--gutter), 3rem);
   }
-  .readingLayout .story { grid-column: 2; width: auto; margin: 0; }
+  .story { grid-column: 2; min-width: 0; margin: 0; }
   .credits {
     margin-inline: var(--gutter) clamp(2rem, 5vw, 6rem);
     max-width: 36ch;
   }
-  .story {
-    width: 60%;
-    margin-inline: auto min(var(--gutter), 3rem);
+  .actions {
+    position: sticky;
+    top: 1rem;
   }
 }
 
@@ -199,15 +187,6 @@
   .story :global(.journey-grid) { grid-template-columns: 1fr; }
   .story h2 { font-size: 1.55em; }
   .hero p { font-size: .76rem; letter-spacing: 0; }
-}
-
-/* Leave the bottom of the screen free while the mobile consent prompt is open. */
-@media (max-width: 40rem) {
-  :global(body:has(aside[aria-label="Cookie preferences"])) .actions {
-    top: max(.5rem, env(safe-area-inset-top));
-    bottom: auto;
-    gap: 1rem;
-  }
 }
 
 @media print {

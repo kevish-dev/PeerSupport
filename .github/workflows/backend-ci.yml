@@ -68,6 +68,9 @@ jobs:
       - name: Syntax Check
         run: node --check src/server.js
 
+      - name: Check profile photo uploads with simulated storage
+        run: node --test test/profile-upload.test.js
+
       - name: Prepare the test database
         run: |
           npx prisma db push
