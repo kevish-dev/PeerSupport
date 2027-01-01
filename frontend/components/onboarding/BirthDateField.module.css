@@ -77,7 +77,14 @@
   scroll-snap-align: start;
 }
 .picker button:disabled { color: #776e7c; cursor: default; }
-.picker button:focus-visible { outline: 2px solid var(--plum); outline-offset: -3px; }
+.picker:focus,
+.picker button:focus { outline: none; box-shadow: none; }
+.picker button:focus-visible {
+  background-color: var(--plum-tint);
+  text-decoration: underline;
+  text-decoration-thickness: 0.13em;
+  text-underline-offset: 0.2em;
+}
 @media (hover: hover) {
   .picker button:enabled:hover { background: var(--plum-tint); }
 }
@@ -85,7 +92,6 @@
   color: white;
   background: var(--plum);
 }
-.picker button:is([aria-current="step"], [aria-pressed="true"]):focus-visible { outline-color: white; }
 
 @media (max-width: 34rem) {
   .picker {

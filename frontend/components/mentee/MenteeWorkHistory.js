@@ -65,7 +65,7 @@ export function WorkHistoryList({ entries }) {
   );
 }
 
-export default function MenteeWorkHistory({ entries, onChange }) {
+export default function MenteeWorkHistory({ entries, onChange, removeIcon }) {
   function addRole() {
     onChange((current) => [...current, { ...blankRole, key: (current.at(-1)?.key ?? -1) + 1 }]);
   }
@@ -94,10 +94,11 @@ export default function MenteeWorkHistory({ entries, onChange }) {
             <legend>Role {index + 1}</legend>
             {(entries.length > 1 || hasDetails(entry)) && (
               <button type="button" className={styles.textButton} aria-label={`Remove role ${index + 1}`}
+                title={removeIcon ? "Remove role" : undefined}
                 onClick={() => onChange((current) => current.length > 1
                   ? current.filter((row) => row.key !== entry.key)
                   : [{ ...blankRole, key: entry.key }])}>
-                Remove
+                {removeIcon ?? "Remove"}
               </button>
             )}
             <div className={`${styles.fields} ${styles.columns}`}>

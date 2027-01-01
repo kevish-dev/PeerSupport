@@ -7,7 +7,8 @@ import useAuthStore from "../../store/useAuthStore";
 import { mentorProfileApi, resolveUploadUrl } from "../../lib/api";
 import CollegeDocumentUpload from "./CollegeDocumentUpload";
 import FileUpload, { PHOTO_FILE_TYPES } from "../ui/file-upload";
-import OnboardingFlow, { OnboardingField as Field, OnboardingGroup as Group } from "../onboarding/OnboardingFlow";
+import AccountFields, { mobileDigits } from "../onboarding/AccountFields";
+import OnboardingFlow, { OnboardingField as Field, OnboardingGroup as Group, YearField, onboardingTrashIcon } from "../onboarding/OnboardingFlow";
 import styles from "../onboarding/Onboarding.module.css";
 
 const STEPS = [
@@ -87,15 +88,7 @@ const firstGraduationYear = 1950;
 const lastGraduationYear = () => new Date().getFullYear() + 10;
 
 function GraduationYear(props) {
-  const lastYear = lastGraduationYear();
-  return (
-    <Field label="Graduation year" as="select" required {...props}>
-      <option value="">Select year</option>
-      {Array.from({ length: lastYear - firstGraduationYear + 1 }, (_, index) => (
-        <option key={lastYear - index} value={lastYear - index}>{lastYear - index}</option>
-      ))}
-    </Field>
-  );
+  return <YearField label="Graduation year" firstYear={firstGraduationYear} lastYear={lastGraduationYear()} {...props} />;
 }
 
 export default function MentorOnboardingWizard({
@@ -127,7 +120,7 @@ export default function MentorOnboardingWizard({
       existingProfile?.profilePhotoUrl || user?.profilePicture || "",
     fullName: user?.name || "",
     email: user?.email || "",
-    contactNumber: (existingProfile?.contactNumber || "").replace(/^\+91\s*/, "").replace(/\D/g, "").slice(0, 10),
+    contactNumber: mobileDigits(existingProfile?.contactNumber),
 
     mbaCollege: initialEducation.mba?.college || "",
     mbaSpecialization: initialEducation.mba?.specialization || "",
@@ -212,17 +205,13 @@ export default function MentorOnboardingWizard({
     }
   }, [draftKey, existingProfile, loadedDraftKey, formData, hasWorkExperience, currentStep]);
 
-  const handleChange = (e) => {
-    const { name, value } = e.target;
-    if (name === "contactNumber") {
-      const cleaned = value.replace(/\D/g, "").slice(0, 10);
-      setFormData((prev) => ({ ...prev, [name]: cleaned }));
-      return;
-    }
+  const change = (name, value) => {
+    setError("");
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
   const handleExpertiseToggle = (tag) => {
+    setError("");
     setFormData((prev) => {
       const isSelected = prev.expertiseTags.includes(tag);
       return {
@@ -406,7 +395,7 @@ export default function MentorOnboardingWizard({
   }
 
   const photo = photoPreviewUrl || resolveUploadUrl(formData.profilePhotoUrl);
-  const field = (name) => ({ name, value: formData[name], onChange: handleChange });
+  const field = (name) => ({ name, value: formData[name], onChange: (event) => change(name, event.target.value) });
 
   return (
     <OnboardingFlow
@@ -423,7 +412,11 @@ export default function MentorOnboardingWizard({
     >
       {currentStep === 1 && (
         <>
-          <Group title="Profile photo" detail="Choose a clear photo mentees can recognize. It will appear on your mentor profile.">
+          <AccountFields nameField={{ ...field("fullName"), minLength: 2, maxLength: 100 }}
+            email={formData.email} mobile={formData.contactNumber}
+            onMobileChange={(digits) => change("contactNumber", digits)} />
+          <Group title={<>Profile photo<span className={styles.required} aria-hidden="true"> *</span></>}
+            detail="Choose a clear photo mentees can recognize. It will appear on your mentor profile.">
             <div className={styles.photo}>
               <div className={styles.photoPreview}>
                 {photo ? <img src={photo} alt="Your profile photo" referrerPolicy="no-referrer" /> : <UserRound size={28} aria-hidden="true" />}
@@ -435,17 +428,15 @@ export default function MentorOnboardingWizard({
                 accept={PHOTO_FILE_TYPES}
                 fileName={files.profilePhoto?.name}
                 description="Required · JPG, PNG, WEBP, HEIC or HEIF · Under 10 MB"
-                onSelect={file => setFiles(prev => ({ ...prev, profilePhoto: file }))}
+                onSelect={(file) => {
+                  setError("");
+                  setFiles((prev) => ({ ...prev, profilePhoto: file }));
+                }}
+                removeIcon={onboardingTrashIcon} removeLabel="Remove selected profile photo"
                 onRemove={files.profilePhoto ? () => setFiles((prev) => ({ ...prev, profilePhoto: null })) : undefined}
               />
             </div>
           </Group>
-          <div className={`${styles.fields} ${styles.columns}`}>
-            <Field label="Full name" autoComplete="name" minLength={2} maxLength={100} required {...field("fullName")} />
-            <Field label="Account email" type="email" value={formData.email} readOnly />
-            <Field label="Mobile number" hint="Enter the 10 digits after +91." type="tel" inputMode="numeric"
-              autoComplete="tel-national" pattern="[0-9]{10}" maxLength={10} required {...field("contactNumber")} />
-          </div>
         </>
       )}
 
@@ -456,7 +447,7 @@ export default function MentorOnboardingWizard({
             <datalist id="onboarding-mba-colleges">
               {MBA_COLLEGES.map((college) => <option key={college} value={college} />)}
             </datalist>
-            <div className={`${styles.fields} ${styles.yearColumns}`}>
+            <div className={`${styles.fields} ${styles.columns}`}>
               <Field label="Specialization (optional)" maxLength={120} {...field("mbaSpecialization")} />
               <GraduationYear {...field("mbaYear")} />
             </div>
@@ -464,7 +455,7 @@ export default function MentorOnboardingWizard({
 
           <Group title="Undergraduate studies">
             <Field label="College or university" minLength={2} maxLength={120} required {...field("ugCollege")} />
-            <div className={`${styles.fields} ${styles.yearColumns}`}>
+            <div className={`${styles.fields} ${styles.columns}`}>
               <Field label="Degree" placeholder="E.g. B.Tech" minLength={2} maxLength={120} required {...field("ugDegree")} />
               <GraduationYear {...field("ugYear")} />
             </div>
@@ -472,7 +463,7 @@ export default function MentorOnboardingWizard({
           </Group>
 
           <CollegeDocumentUpload
-            file={files.collegeDocument}
+            file={files.collegeDocument} removeIcon={onboardingTrashIcon}
             hasSavedDocument={Boolean(existingProfile?.collegeDocumentUrl)}
             onChange={(file) => setFiles((prev) => ({ ...prev, collegeDocument: file }))}
           />
@@ -481,10 +472,10 @@ export default function MentorOnboardingWizard({
 
       {currentStep === 3 && (
         <>
-          <Field label="LinkedIn profile (optional)" type="url" placeholder="https://www.linkedin.com/in/your-profile" {...field("linkedInUrl")} />
+          <Field label="LinkedIn profile (optional)" type="url" placeholder="https://linkedin.com/in/you" {...field("linkedInUrl")} />
           <fieldset className={styles.choices}>
             <legend>Do you have work experience?</legend>
-            <div className={styles.choiceList}>
+            <div className={styles.choiceList} onChange={() => setError("")}>
               <label className={styles.choice}>
                 <input type="radio" name="hasWorkExperience" checked={hasWorkExperience} onChange={() => setHasWorkExperience(true)} /> Yes
               </label>
@@ -496,8 +487,8 @@ export default function MentorOnboardingWizard({
           {hasWorkExperience && (
             <Group title="Most recent role">
               <div className={`${styles.fields} ${styles.columns}`}>
-                <Field label="Company" maxLength={120} required {...field("company")} />
-                <Field label="Role" maxLength={120} required {...field("role")} />
+                <Field label="Company name" maxLength={120} required {...field("company")} />
+                <Field label="Job title" maxLength={120} required {...field("role")} />
                 <Field label="Company sector" placeholder="E.g. financial services" maxLength={120} {...field("sector")} />
                 <Field label="Years of experience" type="number" min={0} max={60} step="any" required {...field("workExperienceYears")} />
               </div>
@@ -511,7 +502,7 @@ export default function MentorOnboardingWizard({
           <fieldset className={styles.choices}>
             <legend>Areas of expertise <span className={styles.required}>*</span></legend>
             <p className={styles.hint}>Choose at least one topic you’re comfortable mentoring on.</p>
-            <div className={styles.choiceList}>
+            <div className={`${styles.choiceList} ${styles.topics}`}>
               {[...new Set([...EXPERTISE_OPTIONS, ...formData.expertiseTags])].map((option) => (
                 <button key={option} type="button" className={styles.choice}
                   aria-pressed={formData.expertiseTags.includes(option)} onClick={() => handleExpertiseToggle(option)}>

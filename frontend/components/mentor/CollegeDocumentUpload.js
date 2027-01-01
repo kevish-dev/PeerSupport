@@ -4,7 +4,7 @@ import FileUpload, { DOCUMENT_FILE_TYPES } from "../ui/file-upload";
 import { OnboardingGroup } from "../onboarding/OnboardingFlow";
 import styles from "../onboarding/Onboarding.module.css";
 
-export default function CollegeDocumentUpload({ file, hasSavedDocument, onChange, disabled }) {
+export default function CollegeDocumentUpload({ file, hasSavedDocument, onChange, disabled, removeIcon }) {
   return (
     <OnboardingGroup title="College verification document (optional)"
       detail="A student ID, degree certificate, or marksheet can help us verify your education.">
@@ -18,6 +18,7 @@ export default function CollegeDocumentUpload({ file, hasSavedDocument, onChange
         disabled={disabled}
         onSelect={onChange}
         onRemove={file ? () => onChange(null) : undefined}
+        removeIcon={removeIcon}
         removeLabel={hasSavedDocument ? "Keep saved verification document" : "Remove verification document"}
       />
     </OnboardingGroup>

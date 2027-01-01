@@ -74,7 +74,7 @@ function PercentileInput({ className, ...props }) {
   );
 }
 
-export default function MenteeExamFields({ form, onChange, showPercentileUnit = false }) {
+export default function MenteeExamFields({ form, onChange, showPercentileUnit = false, removeIcon }) {
   const { catHistory, otherMbaTests } = form;
   const percentileControl = showPercentileUnit ? PercentileInput : "input";
 
@@ -119,8 +119,9 @@ export default function MenteeExamFields({ form, onChange, showPercentileUnit = 
               <legend>Exam {index + 1}</legend>
               {otherMbaTests.length > 1 && (
                 <button type="button" className={styles.textButton} aria-label={`Remove exam ${index + 1}`}
+                  title={removeIcon ? "Remove exam" : undefined}
                   onClick={() => changeExams((exams) => exams.filter((row) => row.key !== exam.key))}>
-                  Remove
+                  {removeIcon ?? "Remove"}
                 </button>
               )}
               <div className={`${styles.fields} ${styles.columns}`}>

@@ -20,6 +20,7 @@ export default function FileUpload({
   onSelect,
   onRemove,
   removeLabel = "Remove selected file",
+  removeIcon,
   busyLabel = "Uploading…",
   disabled,
   compact = false,
@@ -149,7 +150,7 @@ export default function FileUpload({
             onClick={() => { setError(""); onRemove(); buttonRef.current?.focus(); }}
             className="mr-1 grid size-8 shrink-0 place-items-center rounded-md text-gray-500 hover:bg-gray-100 hover:text-gray-900 focus-visible:outline-2 focus-visible:outline-indigo-500 disabled:opacity-55"
           >
-            <X size={15} aria-hidden="true" />
+            {removeIcon ?? <X size={15} aria-hidden="true" />}
           </button>
         )}
       </div>

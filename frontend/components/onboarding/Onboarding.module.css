@@ -57,6 +57,8 @@
   --tint: #f6f2f1;
   --muted: #625f72;
   --inset: clamp(1rem, 1.9vw, 2rem);
+  --control-height: clamp(3rem, 3.3vw, 3.5625rem);
+  --control-padding: clamp(0.875rem, 1.25vw, 1.375rem);
   min-height: calc(100svh - var(--nav-height));
   padding: clamp(1.5rem, 4vw, 4.25rem) 5vw clamp(3rem, 7vw, 6rem);
   background: var(--paper);
@@ -179,7 +181,6 @@
   border: 1px solid var(--rule);
   border-radius: var(--panel-radius);
   background: #fcf9f8;
-  box-shadow: 0 3px 6px #381b3908;
   padding-inline: var(--inset);
 }
 
@@ -200,7 +201,6 @@
   line-height: 1.2;
 }
 
-.stepHeader h2:focus { outline: none; }
 .stepHeader p { font-size: clamp(0.95rem, 1.17vw, 1.25rem); }
 
 .stepContent,
@@ -216,9 +216,7 @@
 
 .stepContent { gap: var(--inset); }
 .stepContent .fields { column-gap: var(--inset); }
-@media (min-width: 39.0625rem) {
-  .yearColumns { grid-template-columns: minmax(0, 1.14fr) minmax(0, 1fr); }
-}
+.stepContent .columns { align-items: end; }
 .stepContent .group {
   gap: clamp(1rem, 1.4vw, 1.5rem);
   padding: clamp(0.875rem, 1.5vw, 1.625rem) clamp(0.875rem, 1.85vw, 2rem) var(--inset);
@@ -226,6 +224,7 @@
   border-radius: 0.875rem;
   background: var(--tint);
 }
+.stepContent .details .group { padding: 0; }
 .stepContent .groupHeader h3 {
   color: var(--plum);
   font-size: clamp(1.125rem, 1.4vw, 1.5rem);
@@ -273,6 +272,31 @@
 
 .entryFields > button { justify-self: end; }
 
+.stepContent .groupHeader { align-items: center; }
+
+.stepContent .entryFields {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  padding: 0;
+  border: 0;
+}
+
+/* Let the legend share a grid row with its remove button. */
+.stepContent .entryFields legend {
+  float: left;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-height: 2.75rem;
+  padding: 0;
+}
+.stepContent .entryFields legend::after {
+  content: "";
+  flex: 1;
+  border-top: 1px solid var(--rule);
+}
+.stepContent .entryFields > .fields { grid-column: 1 / -1; }
+
 .workHistoryList {
   display: grid;
   gap: 0.75rem;
@@ -311,19 +335,24 @@
   font-size: 1rem;
 }
 
-.control:read-only:not(select) { background: var(--tint); }
+/* The date button and the phone and percentile wrappers also match :read-only. */
+.control[readonly] { background-color: var(--tint); }
 .control::placeholder { color: var(--muted); }
 textarea.control { resize: vertical; }
 
 .stepContent .field { gap: 0.5rem; }
-.stepContent .field label { font-size: 1em; font-weight: 600; }
+.stepContent .field label,
+.stepContent .choices legend { font-size: 1em; font-weight: 600; }
 .stepContent .required { color: #b94154; }
 .stepContent .control {
-  min-height: clamp(2.875rem, 3.3vw, 3.5625rem);
-  padding: 0.65rem clamp(0.875rem, 1.25vw, 1.375rem);
+  min-height: var(--control-height);
+  padding: 0.65rem var(--control-padding);
   color: #18141e;
   font-size: clamp(1rem, 1.17vw, 1.25rem);
+  font-weight: 450;
+  line-height: 1.4;
 }
+.stepContent .control:not(textarea) { height: var(--control-height); padding-block: 0; }
 .stepContent select.control {
   appearance: none;
   padding-inline-end: 2.75rem;
@@ -337,7 +366,6 @@ textarea.control { resize: vertical; }
   display: flex;
   align-items: center;
   gap: 0.65rem;
-  padding-block: 0;
 }
 
 :is(.phoneControl, .percentileControl) input {
@@ -349,13 +377,7 @@ textarea.control { resize: vertical; }
   background: transparent;
 }
 
-:is(.phoneControl, .percentileControl):focus-within {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-.page :is(.phoneControl, .percentileControl) input:focus-visible { outline: none; }
-.percentileControl span { color: var(--muted); }
+:is(.phoneControl, .percentileControl) span { color: var(--muted); }
 
 .choices {
   min-width: 0;
@@ -411,7 +433,23 @@ textarea.control { resize: vertical; }
   border-radius: var(--control-radius);
 }
 .photoPreview img { border-radius: inherit; }
-.page .choice:is([aria-pressed="true"], :has(:checked)) { background: var(--plum-tint); }
+.page .choice {
+  min-height: var(--control-height);
+  padding-inline: var(--control-padding);
+  border-color: var(--field-border);
+  font-size: 1em;
+  font-weight: 600;
+}
+.page .choice:is([aria-pressed="true"], :has(:checked)) {
+  border-color: var(--accent);
+  background: var(--plum-tint);
+}
+.page [data-file-upload-button] {
+  min-height: calc(var(--control-height) - 2px);
+  padding-inline: var(--control-padding);
+  font-size: 1em;
+}
+.page .upload p { font-size: 0.83rem; line-height: 1.45; }
 
 .actions { display: grid; gap: 0.65rem; border-top: 1px solid var(--rule); }
 .actionRow { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.55rem; }
@@ -432,7 +470,7 @@ textarea.control { resize: vertical; }
 .primary { background: var(--ink); color: var(--paper); }
 .page .primary { background: var(--plum); border-color: var(--plum); color: #fff; }
 .page .primary:hover:not(:disabled) { background: #5c325e; }
-.page :is(.primary, .secondary) { min-height: clamp(2.75rem, 3vw, 3.25rem); padding-inline: 1.2rem; }
+.page :is(.primary, .secondary) { min-height: var(--control-height); padding-inline: 1.2rem; }
 .actionRow .primary { margin-inline-start: auto; }
 .primary:hover:not(:disabled) { background: var(--accent); border-color: var(--accent); }
 .secondary { background: var(--surface); color: var(--ink); }
@@ -449,9 +487,43 @@ textarea.control { resize: vertical; }
   text-underline-offset: 0.18em;
 }
 
-.page :is(a, button, input, select, textarea):focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+.stepContent :is(.textButton, [data-file-upload-remove]) {
+  display: inline-grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  color: #c21f32;
+  text-decoration: none;
+  cursor: pointer;
+}
+.stepContent :is(.textButton, [data-file-upload-remove]):is(:hover, :focus-visible) {
+  background: #fce4e7;
+  color: #a31526;
+}
+
+/* The consent banner, notifications and date picker render outside the setup wrapper. */
+:global(body):has(.setup) :is(a, button, input, select, textarea, summary, [tabindex]):focus,
+:global(body):has(.setup) [data-sonner-toast][data-styled] :is([data-button], [data-close-button]):focus {
+  outline: none;
+  box-shadow: none;
+}
+.stepContent .control:focus-within {
+  border-color: var(--plum);
+  background-color: var(--plum-tint);
+}
+:global(body):has(.setup) :is(a, button, summary):not(.control):focus-visible,
+.page .choice:has(input:focus-visible) {
+  text-decoration: underline;
+  text-decoration-thickness: 0.13em;
+  text-underline-offset: 0.2em;
+}
+.setup > header > button:focus-visible,
+:global(body):has(.setup) [data-sonner-toast][data-styled]:focus-visible,
+:global(body):has(.setup) [data-sonner-toast][data-styled] [data-close-button]:focus-visible,
+.page :is(.secondary, .progress button, [data-file-upload-button]):focus-visible,
+.page .choice:has(input:focus-visible) {
+  background-color: var(--plum-tint);
+  color: var(--plum);
 }
 
 .error { margin: 0; color: #8A273E; font-size: 0.9rem; font-weight: 600; }
@@ -467,7 +539,6 @@ textarea.control { resize: vertical; }
 }
 .details > summary::-webkit-details-marker { display: none; }
 .details[open] > summary { margin-bottom: 0.85rem; }
-.details > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .detailsChevron { flex-shrink: 0; }
 .details[open] .detailsChevron { transform: rotate(180deg); }
 .review { display: grid; gap: 0.5rem; margin: 0; }
@@ -485,6 +556,14 @@ textarea.control { resize: vertical; }
 
 @media (max-width: 39rem) {
   .columns { grid-template-columns: minmax(0, 1fr); }
+  .topics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .topics .choice {
+    justify-content: center;
+    min-height: 3.5rem;
+    padding-inline: 0.5rem;
+    line-height: 1.25;
+    text-align: center;
+  }
   .progress button { position: relative; padding: 0.375rem 0.125rem; }
   .setup > header > a { gap: 0.5rem; font-size: 1rem; }
   .setup > header > div > a { font-size: 0.8125rem; padding-inline: 0.625rem; }

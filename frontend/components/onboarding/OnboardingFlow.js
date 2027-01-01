@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useId, useRef } from "react";
-import { ArrowLeft, ArrowRight, Check } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Trash2 } from "lucide-react";
 import styles from "./Onboarding.module.css";
+
+export const onboardingTrashIcon = <Trash2 size={18} aria-hidden="true" />;
 
 export function OnboardingField({ label, hint, showCount, required = false, as: Control = "input", ...props }) {
   const id = useId();
@@ -17,6 +19,17 @@ export function OnboardingField({ label, hint, showCount, required = false, as: 
         aria-describedby={hint ? id + "-hint" : undefined} {...props} />
       {showCount && <span aria-hidden="true" className={styles.count}>{props.value.trim().length} / {props.maxLength}</span>}
     </div>
+  );
+}
+
+export function YearField({ firstYear, lastYear, ...props }) {
+  return (
+    <OnboardingField as="select" required {...props}>
+      <option value="">Select year</option>
+      {Array.from({ length: lastYear - firstYear + 1 }, (_, index) => (
+        <option key={lastYear - index} value={lastYear - index}>{lastYear - index}</option>
+      ))}
+    </OnboardingField>
   );
 }
 
