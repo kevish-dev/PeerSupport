@@ -917,7 +917,7 @@ model BookingSharedDocument {
 }
 
 // ============================================================
-// CONTENT: BLOG, FAQ, TESTIMONIALS
+// CONTENT: BLOG, TESTIMONIALS
 // ============================================================
 
 enum ContentStatus {
@@ -951,24 +951,6 @@ model BlogPost {
   author User? @relation("BlogAuthor", fields: [authorId], references: [id], onDelete: Cascade)
 
   @@index([status, publishedAt])
-}
-
-model Faq {
-  id String @id @default(uuid())
-
-  question String
-  answer   String
-
-  category String @default("General")
-
-  sortOrder Int @default(0)
-
-  isPublished Boolean @default(true)
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@index([isPublished, sortOrder])
 }
 
 model Testimonial {

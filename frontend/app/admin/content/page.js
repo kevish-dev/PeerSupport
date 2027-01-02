@@ -2,7 +2,7 @@
 
 import LoadingSkeleton from "../../../components/shared/LoadingSkeleton";
 import { useCallback, useEffect, useState } from "react";
-import { FileText, Plus, Pencil, Trash2, Quote, HelpCircle } from "lucide-react";
+import { FileText, Plus, Pencil, Trash2, Quote } from "lucide-react";
 import { toast } from "sonner";
 import { adminApi } from "../../../lib/api";
 import { testimonialTopics } from "../../../lib/testimonialTopics";
@@ -23,7 +23,6 @@ import {
 
 const TABS = [
   { value: "posts", label: "Articles" },
-  { value: "faqs", label: "FAQs" },
   { value: "testimonials", label: "Testimonials" },
 ];
 
@@ -37,14 +36,13 @@ export default function AdminContentPage() {
           Content
         </h1>
         <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
-          Blog articles, help centre FAQs and homepage testimonials.
+          Blog articles and homepage testimonials.
         </p>
       </header>
 
       <Tabs tabs={TABS} value={tab} onChange={setTab} className="mb-6" />
 
       {tab === "posts" && <PostsPanel />}
-      {tab === "faqs" && <FaqsPanel />}
       {tab === "testimonials" && <TestimonialsPanel />}
     </div>
   );
@@ -256,194 +254,6 @@ function PostModal({ open, post, onClose, onSaved }) {
             <option value="PUBLISHED">Published</option>
           </Select>
         </Field>
-      </div>
-    </Modal>
-  );
-}
-
-/* ─── FAQs ────────────────────────────────────────────────────────────────── */
-
-function FaqsPanel() {
-  const [faqs, setFaqs] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [editing, setEditing] = useState(null);
-  const [open, setOpen] = useState(false);
-
-  const load = useCallback(async () => {
-    try {
-      const res = await adminApi.listFaqs();
-      setFaqs(res.data?.faqs || []);
-    } catch (err) {
-      toast.error(err.message || "Could not load FAQs");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    load();
-  }, [load]);
-
-  const handleDelete = async (faq) => {
-    try {
-      await adminApi.deleteFaq(faq.id);
-      toast.success("FAQ deleted");
-      load();
-    } catch (err) {
-      toast.error(err.message || "Could not delete that FAQ");
-    }
-  };
-
-  return (
-    <>
-      <div className="mb-4 flex justify-end">
-        <Button
-          size="sm"
-          onClick={() => {
-            setEditing(null);
-            setOpen(true);
-          }}
-        >
-          <Plus className="h-4 w-4" />
-          New FAQ
-        </Button>
-      </div>
-
-      {loading && <LoadingSkeleton kind="rows" count={4} label="Loading answers" />}
-
-      {!loading && faqs.length === 0 && (
-        <EmptyState icon={HelpCircle} title="No FAQs yet" description="Answer the questions users ask most." />
-      )}
-
-      {!loading && faqs.length > 0 && (
-        <div className="space-y-2">
-          {faqs.map((faq) => (
-            <Card key={faq.id} className="flex items-start gap-4 p-4">
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="text-sm font-bold text-gray-900">{faq.question}</h3>
-                  <Badge tone="neutral">{faq.category}</Badge>
-                  {!faq.isPublished && <Badge tone="warning">hidden</Badge>}
-                </div>
-                <p className="mt-1 line-clamp-2 text-xs text-gray-500">{faq.answer}</p>
-              </div>
-
-              <div className="flex shrink-0 gap-1">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => {
-                    setEditing(faq);
-                    setOpen(true);
-                  }}
-                >
-                  <Pencil className="h-3.5 w-3.5" />
-                </Button>
-                <Button variant="ghost" size="sm" onClick={() => handleDelete(faq)}>
-                  <Trash2 className="h-3.5 w-3.5" />
-                </Button>
-              </div>
-            </Card>
-          ))}
-        </div>
-      )}
-
-      <FaqModal
-        open={open}
-        faq={editing}
-        onClose={() => setOpen(false)}
-        onSaved={() => {
-          setOpen(false);
-          load();
-        }}
-      />
-    </>
-  );
-}
-
-function FaqModal({ open, faq, onClose, onSaved }) {
-  const isEdit = Boolean(faq);
-  const [form, setForm] = useState({});
-  const [saving, setSaving] = useState(false);
-
-  useEffect(() => {
-    if (!open) return;
-    setForm({
-      question: faq?.question ?? "",
-      answer: faq?.answer ?? "",
-      category: faq?.category ?? "General",
-      sortOrder: String(faq?.sortOrder ?? 0),
-      isPublished: faq?.isPublished ?? true,
-    });
-  }, [open, faq]);
-
-  const set = (key) => (e) =>
-    setForm((prev) => ({
-      ...prev,
-      [key]: e.target.type === "checkbox" ? e.target.checked : e.target.value,
-    }));
-
-  const handleSave = async () => {
-    if (form.question.trim().length < 5) return toast.error("Question is required");
-    if (form.answer.trim().length < 5) return toast.error("Answer is required");
-
-    setSaving(true);
-    try {
-      const payload = {
-        question: form.question.trim(),
-        answer: form.answer.trim(),
-        category: form.category.trim() || "General",
-        sortOrder: Number(form.sortOrder) || 0,
-        isPublished: form.isPublished,
-      };
-
-      if (isEdit) {
-        await adminApi.updateFaq(faq.id, payload);
-        toast.success("FAQ updated");
-      } else {
-        await adminApi.createFaq(payload);
-        toast.success("FAQ created");
-      }
-      onSaved();
-    } catch (err) {
-      toast.error(err.message || "Could not save that FAQ");
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
-    <Modal
-      open={open}
-      onClose={onClose}
-      title={isEdit ? "Edit FAQ" : "New FAQ"}
-      footer={
-        <>
-          <Button variant="secondary" onClick={onClose} disabled={saving}>
-            Cancel
-          </Button>
-          <Button onClick={handleSave} loading={saving}>
-            Save
-          </Button>
-        </>
-      }
-    >
-      <div className="space-y-4">
-        <Field label="Question" required>
-          <Input value={form.question ?? ""} onChange={set("question")} maxLength={300} />
-        </Field>
-        <Field label="Answer" required>
-          <Textarea value={form.answer ?? ""} onChange={set("answer")} rows={5} maxLength={3000} />
-        </Field>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="Category">
-            <Input value={form.category ?? ""} onChange={set("category")} maxLength={60} />
-          </Field>
-          <Field label="Sort order" hint="Lower shows first">
-            <Input type="number" value={form.sortOrder ?? "0"} onChange={set("sortOrder")} />
-          </Field>
-        </div>
-        <Checkbox checked={form.isPublished ?? true} onChange={set("isPublished")} label="Published" />
       </div>
     </Modal>
   );

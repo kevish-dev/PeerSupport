@@ -6,6 +6,7 @@ import emailService from './EmailService.js';
 import { recordOnboardingSignup } from '../observability/posthogOnboarding.js';
 import { shouldAutoApproveNewMentor } from './MentorApprovalSettingsService.js';
 import { mapUserWithOnboardingState, passwordAccount } from './SessionAccount.js';
+import { recordStaffAudit } from './StaffAuditService.js';
 import { ADMIN_ROLES, STAFF_ROLES } from '../utils/staffRoles.js';
 import { operationError } from '../utils/operationError.js';
 import { purgeAccount } from './AccountDeletionService.js';
@@ -55,6 +56,33 @@ class AuthService {
       process.env.JWT_SECRET,
       { expiresIn: process.env.JWT_EXPIRES_IN || '7d' }
     );
+  }
+
+  // Only new sign-ins come through here. Refreshing an existing JWT is not a login.
+  async startSession(user, method) {
+    const mappedUser = mapUserWithOnboardingState(user);
+    const token = this.generateToken(mappedUser);
+    const staff = STAFF_ROLES.includes(user.role);
+    const recordSignIn = async (db) => {
+      const { count } = await db.user.updateMany({
+        where: {
+          id: user.id, role: user.role, sessionVersion: user.sessionVersion,
+          isActive: true, deletedAt: null,
+        },
+        data: { lastLoginAt: new Date() },
+      });
+      if (!count) throw operationError(401, 'Your account changed. Please sign in again.');
+
+      if (staff) {
+        await recordStaffAudit(db, user.id, {
+          action: 'STAFF_SIGNED_IN', targetType: 'User', targetId: user.id, details: { method },
+        });
+      }
+    };
+
+    if (staff) await prisma.$transaction(recordSignIn);
+    else await recordSignIn(prisma);
+    return { user: mappedUser, token };
   }
 
   getPostAuthRedirectPath(user) {
@@ -117,15 +145,8 @@ class AuthService {
       role,
     }, previouslyDeleted);
 
-    const mappedUser = mapUserWithOnboardingState(user);
-    const token = this.generateToken(mappedUser);
-
     await recordOnboardingSignup(user.id, user.role, 'email');
-
-    return {
-      user: mappedUser,
-      token,
-    };
+    return this.startSession(user, 'password');
   }
 
   // Login with Email/Password
@@ -150,15 +171,7 @@ class AuthService {
       throw operationError(401, 'Invalid email or password');
     }
 
-    // Return user without password
-    const { password: _, ...userWithoutPassword } = user;
-    const mappedUser = mapUserWithOnboardingState(userWithoutPassword);
-    const token = this.generateToken(mappedUser);
-
-    return {
-      user: mappedUser,
-      token,
-    };
+    return this.startSession(user, 'password');
   }
 
   async selectRole(userId, data, sessionVersion) {

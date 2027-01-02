@@ -14,7 +14,7 @@ import {
 import { generateFeedbackBuffer } from '../utils/feedbackGenerator.js';
 import emailService from './EmailService.js';
 import walletService from './WalletService.js';
-import { releaseCashfreeEarnings, scheduleCashfreeEarnings } from './cashfree/earnings.js';
+import { releaseCashfreeEarnings } from './cashfree/earnings.js';
 import { financialTransaction } from './cashfree/ledger.js';
 
 const createServiceError = (statusCode, message) => {
@@ -105,7 +105,6 @@ class FeedbackService {
         where: { bookingId: booking.id }, select: { id: true, provider: true },
       });
       if (payment?.provider === 'CASHFREE') {
-        await scheduleCashfreeEarnings(booking.id, tx);
         await releaseCashfreeEarnings(payment.id, tx);
       }
       return { feedback: mapFeedback(feedback, booking), legacy: payment?.provider === 'RAZORPAY' };

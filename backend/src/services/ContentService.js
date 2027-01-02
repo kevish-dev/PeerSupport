@@ -1,8 +1,8 @@
 /**
  * Content Service
  *
- * Blog/resources, FAQs and testimonials. Public reads only ever return
- * published rows; admin reads return everything.
+ * Blog resources and testimonials. Public reads return published rows.
+ * Admin reads return everything.
  */
 
 import { prisma } from '../config/database.js';
@@ -201,39 +201,6 @@ class ContentService {
     const taken = await prisma.blogPost.findUnique({ where: { slug: base }, select: { id: true } });
     if (!taken) return base;
     return `${base}-${Date.now().toString(36).slice(-4)}`;
-  }
-
-  // ─── FAQ ─────────────────────────────────────────────────────────────────
-
-  async listFaqs({ includeUnpublished = false } = {}) {
-    const faqs = await prisma.faq.findMany({
-      where: includeUnpublished ? {} : { isPublished: true },
-      orderBy: [{ category: 'asc' }, { sortOrder: 'asc' }, { createdAt: 'asc' }],
-    });
-
-    return faqs;
-  }
-
-  async createFaq(data) {
-    const faq = await prisma.faq.create({ data });
-    if (faq.isPublished) notifySearchIndex('/faq');
-    return faq;
-  }
-
-  async updateFaq(id, data) {
-    const existing = await prisma.faq.findUnique({ where: { id }, select: { isPublished: true } });
-    if (!existing) throw createServiceError(404, 'FAQ not found');
-    const faq = await prisma.faq.update({ where: { id }, data });
-    if (existing.isPublished || faq.isPublished) notifySearchIndex('/faq');
-    return faq;
-  }
-
-  async deleteFaq(id) {
-    const faq = await prisma.faq.delete({ where: { id }, select: { isPublished: true } }).catch(() => {
-      throw createServiceError(404, 'FAQ not found');
-    });
-    if (faq.isPublished) notifySearchIndex('/faq');
-    return { id };
   }
 
   // ─── Testimonials ────────────────────────────────────────────────────────

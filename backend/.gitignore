@@ -75,3 +75,7 @@ google-calendar-token.json
 !prisma/migrations/20261227143500_password_recovery/migration.sql
 !prisma/migrations/20261231140000_cashfree_checkout_holds/
 !prisma/migrations/20261231140000_cashfree_checkout_holds/migration.sql
+!prisma/migrations/20270102000000_restore_staff_sign_ins/
+!prisma/migrations/20270102000000_restore_staff_sign_ins/migration.sql
+!prisma/migrations/20270102010000_remove_faq/
+!prisma/migrations/20270102010000_remove_faq/migration.sql

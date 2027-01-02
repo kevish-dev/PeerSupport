@@ -122,7 +122,7 @@ The temporary `LOW_VALUE_SERVICES_ENABLED` switch defaults to true. Mentors can 
 
    Use only fresh production credentials. Redeploy after changing a secret. To pause a live override, set its live switch to false and redeploy. Remove the override only after reconciling open transactions.
 2. Configure signed PG and Payout webhooks at `/api/payments/cashfree/webhook` and `/api/payouts/cashfree/webhook` on the API host. Match the dashboard environment to the deployed mode and PG key pair. Check the non-secret configuration report in Backend Deploy. A GET returns 404 and unsigned POSTs return 401 by design. For a failed test, check the delivery status in Cashfree's webhook logs. Never log signing keys, signatures or payment bodies. Link the verified production beneficiary to the approved mentor. Confirm the payout approval setting before testing.
-3. Book a ₹10 service as a mentee and confirm ₹8.70 pending after the 13% fee. Complete the meeting, submit mentor feedback and check the mentee's copy. The booking must remain ineligible until both feedback and the earnings hold are satisfied. The hold defaults to 48 hours from completion. Avoid changing the global hold for a single test.
+3. Book a ₹10 service as a mentee and confirm ₹8.70 pending after the 13% fee. Complete the meeting and verify that earnings stay pending until the mentor submits feedback. Submit feedback, check the mentee's copy and confirm ₹8.70 is immediately available to request a payout. Active refunds, reviews and disputes still block withdrawal.
 4. Request at least ₹1 from eligible funds. Confirm approval and Cashfree's final transfer status before reconciling the wallet. A ₹1 booking earns ₹0.87 and must accumulate with other earnings.
 
 ## Checks before submitting changes

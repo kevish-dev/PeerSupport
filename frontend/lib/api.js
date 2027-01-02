@@ -500,7 +500,7 @@ export const feedbackApi = {
   },
 };
 
-// ─── Content: Blog, FAQ, Testimonials ────────────────────────────────────────
+// ─── Content: Blog and testimonials ──────────────────────────────────────────
 
 const qs = (params = {}) => {
   const clean = Object.entries(params).filter(
@@ -519,9 +519,6 @@ export const contentApi = {
   },
   listTags() {
     return apiRequest("/content/posts/tags");
-  },
-  listFaqs() {
-    return apiRequest("/content/faqs");
   },
   listTestimonials() {
     return apiRequest("/content/testimonials");
@@ -796,20 +793,6 @@ export const adminApi = {
     return apiRequest(`/admin/content/posts/${id}`, { method: 'DELETE' });
   },
 
-  // Content — FAQ
-  listFaqs() {
-    return apiRequest('/admin/content/faqs');
-  },
-  createFaq(data) {
-    return apiRequest('/admin/content/faqs', { method: 'POST', body: data });
-  },
-  updateFaq(id, data) {
-    return apiRequest(`/admin/content/faqs/${id}`, { method: 'PATCH', body: data });
-  },
-  deleteFaq(id) {
-    return apiRequest(`/admin/content/faqs/${id}`, { method: 'DELETE' });
-  },
-
   // Content — Testimonials
   listTestimonials() {
     return apiRequest('/admin/content/testimonials');
@@ -871,8 +854,8 @@ export const adminApi = {
   searchEmailRecipients(params) {
     return apiRequest(`/admin/notifications/recipients${qs(params)}`);
   },
-  listEmailDeliveries(params = {}) {
-    return apiRequest(`/admin/notifications/deliveries${qs(params)}`);
+  listEmailDeliveries({ signal, ...params } = {}) {
+    return apiRequest(`/admin/notifications/deliveries${qs(params)}`, { signal, cache: 'no-store' });
   },
 
   getMaintenance() {

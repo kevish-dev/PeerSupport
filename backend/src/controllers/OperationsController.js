@@ -7,7 +7,7 @@ import { getMaintenanceStatus, startMaintenance, stopMaintenance } from '../serv
 import { operationError } from '../utils/operationError.js';
 import { getMentorVerificationSettings, updateMentorVerificationSettings } from '../services/MentorApprovalSettingsService.js';
 import { getPayoutSettings, updatePayoutSettings } from '../services/PayoutSettingsService.js';
-import { respond } from '../utils/controllerResponse.js';
+import { respond, respondJson } from '../utils/controllerResponse.js';
 import { STAFF_ROLES, USER_ROLES } from '../utils/staffRoles.js';
 import { listStaffAudit, recordStaffAudit } from '../services/StaffAuditService.js';
 
@@ -28,6 +28,11 @@ const ruleSchema = z.object({
   participants: z.boolean(),
   roles: z.array(role).max(USER_ROLES.length),
   userIds: z.array(z.uuid()).max(50),
+});
+const deliveryQuery = z.object({
+  status: z.enum(['PENDING', 'PROCESSING', 'SENT', 'FAILED', '']).optional(),
+  page: z.coerce.number().int().positive().default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
 });
 const windowSchema = z.object({
   message: z.string().trim().min(1).max(400),
@@ -183,14 +188,13 @@ const operations = {
     });
   },
   listDeliveries(req, res) {
-    return respond(res, {
-      message: 'Recent email deliveries fetched',
-      action: () => prisma.emailDelivery.findMany({
-        ...(req.query.status && { where: { status: z.enum(['PENDING', 'PROCESSING', 'SENT', 'FAILED']).parse(req.query.status) } }),
-        take: 50,
-        orderBy: { createdAt: 'desc' },
-        select: { id: true, event: true, recipient: true, subject: true, status: true, attempts: true,
-          createdAt: true, sentAt: true, lastError: true },
+    res.set('Cache-Control', 'no-store');
+    return respondJson(res, {
+      action: () => notifications.listDeliveries(deliveryQuery.parse(req.query)),
+      // Keep data as an array for clients using the original delivery list.
+      data: ({ deliveries, pagination }) => ({
+        success: true, statusCode: 200, message: 'Recent email deliveries fetched',
+        data: deliveries, pagination,
       }),
     });
   },

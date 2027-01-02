@@ -24,7 +24,9 @@ test('checkout, session, feedback and withdrawal', { skip: !process.env.PAYMENT_
     DATABASE_URL: url.href, LOW_VALUE_SERVICES_ENABLED: 'true', INDEXNOW_KEY: '',
     RAZORPAY_KEY_ID: 'rzp_test_fixture', RAZORPAY_KEY_SECRET: 'fixture', CASHFREE_REFUNDS_ENABLED: 'false',
     CASHFREE_PG_WEBHOOK_SECRET: 'fixture', CASHFREE_ENV: 'production', CASHFREE_LIVE_ENABLED: 'false', CASHFREE_CHECKOUT_ENABLED: 'true',
-    CASHFREE_PAYOUTS_ENABLED: 'true', CASHFREE_EARNINGS_HOLD_HOURS: '0',
+    CASHFREE_PAYOUTS_ENABLED: 'true',
+    // A stale deployment setting must not delay new earnings.
+    CASHFREE_EARNINGS_HOLD_HOURS: '48',
     CASHFREE_PG_CLIENT_ID: 'fixture', CASHFREE_PG_CLIENT_SECRET: 'fixture',
     CASHFREE_PAYOUT_CLIENT_ID: 'fixture', CASHFREE_PAYOUT_CLIENT_SECRET: 'fixture',
     FRONTEND_URL: 'https://example.invalid',
@@ -81,6 +83,7 @@ test('checkout, session, feedback and withdrawal', { skip: !process.env.PAYMENT_
   const { default: meeting } = await import('../src/services/MeetingService.js');
   const { default: feedback } = await import('../src/services/FeedbackService.js');
   const { default: wallets } = await import('../src/services/WalletService.js');
+  const { default: payouts } = await import('../src/services/PayoutService.js');
   const { default: scheduler } = await import('../src/jobs/cronScheduler.js');
   const { beginCashfreeCheckout, reconcileOrder, checkoutStatus, expireCheckouts, resumeCashfreeCheckout } = await import('../src/services/cashfree/checkout.js');
   const { default: mentorSessions } = await import('../src/services/MentorBookingService.js');
@@ -251,14 +254,18 @@ test('checkout, session, feedback and withdrawal', { skip: !process.env.PAYMENT_
   await scheduler._sendFeedbackReminders(later);
   assert.equal(await queued('FEEDBACK_REMINDER'), 1);
   await Promise.all([1, 2].map(() => feedback.submitFeedback(mentor.id, id, notes)));
+  const immediate = await wallet();
+  assert.equal(immediate.withdrawableBalance, 8.7);
+  assert.equal(immediate.pendingBalance, 0);
+  assert.equal(immediate.feedbackHoldBalance, 0);
+  assert.equal(immediate.nextReleaseAt, null);
+  assert.equal(await prisma.walletTransaction.count({ where: { bookingId: id } }), 2);
   await scheduler._sendFeedbackReminders(later + 48 * 3600000);
   assert.equal(await queued('FEEDBACK_REMINDER'), 1);
   assert.equal(await queued('FEEDBACK_SHARED'), 1);
   assert.equal((await feedback.listPendingForMentor(mentor.id)).length, 0);
   assert.equal((await feedback.getFeedback(mentee.id, id)).feedback.strengths, notes.strengths);
   assert.equal((await feedback.generateFeedbackPdf(mentee.id, id)).buffer.subarray(0, 4).toString(), '%PDF');
-  assert.equal((await wallet()).withdrawableBalance, 8.7);
-  assert.equal(await prisma.walletTransaction.count({ where: { bookingId: id } }), 2);
 
   const change = data => prisma.payment.update({ where: { id: session.id }, data });
   for (const block of [{ disputed: true }, { needsRefundReview: true }, { providerMode: 'production' }, { paymentStatus: 'FAILED' }]) {
@@ -269,10 +276,15 @@ test('checkout, session, feedback and withdrawal', { skip: !process.env.PAYMENT_
   }
   const requestId = randomUUID();
   await assert.rejects(payout(0.99), { statusCode: 400 });
-  const reserved = await payout(1, requestId);
+  const reserved = await payouts.requestPayout(mentor.id, { amount: 1, requestId });
+  assert.equal(reserved.status, 'REQUESTED');
+  assert.equal(reserved.autoApproved, false);
   assert.equal((await payout(1, requestId)).id, reserved.id);
   assert.equal((await wallet()).withdrawableBalance, 7.7);
-  const approved = await prisma.payout.update({ where: { id: reserved.id }, data: { status: 'APPROVED' } });
+  await runCashfreeWorker();
+  assert.equal(submitted, 0, 'No transfer before admin approval');
+  assert.equal((await payouts.approvePayout(reserved.id)).status, 'APPROVED');
+  const approved = await prisma.payout.findUniqueOrThrow({ where: { id: reserved.id } });
   const refund = await prisma.paymentRefund.create({ data: {
     paymentId: session.id, requestKey: randomUUID(), amountMinor: 100, mentorDebitMinor: 87, heldMinor: 87, heldAvailableMinor: 87,
   } });
@@ -284,14 +296,24 @@ test('checkout, session, feedback and withdrawal', { skip: !process.env.PAYMENT_
   assert.equal(submitted, 1);
   assert.equal((await wallet()).withdrawnBalance, 1);
 
-  process.env.CASHFREE_EARNINGS_HOLD_HOURS = '48';
-  const held = await book(1, 4);
-  await feedback.submitFeedback(mentor.id, held.bookingId, notes);
-  assert.equal((await wallet()).nextReleaseAmount, 0.87);
-  assert.equal((await wallet()).withdrawableBalance, 7.7);
-  await prisma.payment.update({ where: { id: held.id }, data: { releaseAfter: new Date(0) } });
-  await releaseCashfreeEarnings(held.id);
-  assert.equal((await wallet()).withdrawableBalance, 8.57);
+  await t.test('previously scheduled earnings release once after feedback and refund clearance', async () => {
+    const held = await book(1, 4);
+    const where = { id: held.id };
+    await prisma.payment.update({ where, data: { releaseAfter: new Date(Date.now() + 48 * 3600000) } });
+    await runCashfreeWorker();
+    assert.equal((await wallet()).feedbackHoldBalance, 0.87);
+    // Simulate feedback saved under the old policy, with an unresolved review.
+    await prisma.sessionFeedback.create({ data: { bookingId: held.bookingId, mentorProfileId: profile.id, ...notes } });
+    await prisma.payment.update({ where, data: { needsRefundReview: true } });
+    await runCashfreeWorker();
+    assert.equal((await wallet()).withdrawableBalance, 7.7);
+    await prisma.payment.update({ where, data: { needsRefundReview: false } });
+    await runCashfreeWorker();
+    assert.equal((await wallet()).withdrawableBalance, 8.57);
+    await feedback.submitFeedback(mentor.id, held.bookingId, notes);
+    assert.equal((await wallet()).withdrawableBalance, 8.57);
+    assert.equal(await prisma.walletTransaction.count({ where: { bookingId: held.bookingId } }), 2);
+  });
   process.env.CASHFREE_ENV = 'production';
   const live = await wallet();
   assert.equal(live.withdrawableBalance, 0);

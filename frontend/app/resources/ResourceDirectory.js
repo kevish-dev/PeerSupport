@@ -100,7 +100,7 @@ export default function ResourceDirectory({ initialPosts }) {
             value={search} onChange={event => setSearch(event.target.value)} />
         </div>
         <a className={styles.guideLink} href="#mba-transition-guide">
-          MBA Transition <span>Guide <ArrowDown size={14} aria-hidden="true" /></span>
+          MBA Transition Guide <ArrowDown size={20} aria-hidden="true" />
         </a>
       </div>
       {empty && !remote ? (

@@ -97,6 +97,27 @@ class NotificationService {
     });
   }
 
+  async listDeliveries({ status, page: requestedPage, limit }) {
+    const where = status ? { status } : {};
+    // A worker can change delivery statuses between the count and the page read.
+    return prisma.$transaction(async (tx) => {
+      const total = await tx.emailDelivery.count({ where });
+      const totalPages = Math.ceil(total / limit);
+      const page = Math.min(requestedPage, Math.max(1, totalPages));
+      const deliveries = await tx.emailDelivery.findMany({
+        where,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        skip: (page - 1) * limit,
+        take: limit,
+        select: {
+          id: true, event: true, recipient: true, subject: true, status: true,
+          attempts: true, createdAt: true, sentAt: true, lastError: true,
+        },
+      });
+      return { deliveries, pagination: { page, limit, total, totalPages } };
+    }, { isolationLevel: 'RepeatableRead' });
+  }
+
   /**
    * Email participants their existing templates. Additional recipients receive
    * a separate staff alert without private booking, support or payment details.

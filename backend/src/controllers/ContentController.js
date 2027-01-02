@@ -5,8 +5,6 @@ import { respond } from '../utils/controllerResponse.js';
 import {
   createPostSchema,
   updatePostSchema,
-  faqSchema,
-  updateFaqSchema,
   testimonialSchema,
   updateTestimonialSchema,
   createTicketSchema,
@@ -72,48 +70,6 @@ class ContentController {
     return respond(res, {
       message: 'Article deleted',
       action: () => contentService.deletePost(req.params.id),
-    });
-  }
-
-  // ─── FAQ ─────────────────────────────────────────────────────────────────
-
-  listFaqs(_req, res) {
-    return respond(res, {
-      message: 'FAQs fetched',
-      action: () => contentService.listFaqs(),
-      data: (faqs) => ({ faqs }),
-    });
-  }
-
-  listAllFaqs(_req, res) {
-    return respond(res, {
-      message: 'FAQs fetched',
-      action: () => contentService.listFaqs({ includeUnpublished: true }),
-      data: (faqs) => ({ faqs }),
-    });
-  }
-
-  createFaq(req, res) {
-    return respond(res, {
-      statusCode: 201,
-      message: 'FAQ created',
-      action: () => contentService.createFaq(faqSchema.parse(req.body)),
-      data: (faq) => ({ faq }),
-    });
-  }
-
-  updateFaq(req, res) {
-    return respond(res, {
-      message: 'FAQ updated',
-      action: () => contentService.updateFaq(req.params.id, updateFaqSchema.parse(req.body)),
-      data: (faq) => ({ faq }),
-    });
-  }
-
-  deleteFaq(req, res) {
-    return respond(res, {
-      message: 'FAQ deleted',
-      action: () => contentService.deleteFaq(req.params.id),
     });
   }
 

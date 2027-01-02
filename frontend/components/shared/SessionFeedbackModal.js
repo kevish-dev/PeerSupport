@@ -127,7 +127,7 @@ export default function SessionFeedbackModal({
 
   return (
     <WorkspaceDialog title={isWrite ? "Session feedback" : "Feedback from your mentor"}
-      description={isWrite ? "Share practical next steps. This booking’s earnings stay pending until you submit feedback and the earnings hold clears." : undefined}
+      description={isWrite ? "Share practical next steps. You can request a payout for eligible earnings as soon as you submit feedback." : undefined}
       onClose={onClose} busy={saving}>
       {loading ? <LoadingSkeleton className={workspace.dialogBody} kind={isWrite ? "form" : "details"} label="Loading feedback" /> : loadError ? (
         <div className={`${workspace.dialogBody} ${workspace.stack}`}>

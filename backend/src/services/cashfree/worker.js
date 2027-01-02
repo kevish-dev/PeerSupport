@@ -4,7 +4,7 @@ import { prisma } from '../../config/database.js';
 import { cashfreeEnabled, cashfreeMode, verifyCashfreeWebhook } from '../../config/cashfree.js';
 import { getMaintenanceStatus } from '../MaintenanceService.js';
 import { expireCheckouts, reconcileOrder } from './checkout.js';
-import { eligibleEarnings, releaseCashfreeEarnings, scheduleUnscheduledEarnings } from './earnings.js';
+import { eligibleEarnings, releaseCashfreeEarnings } from './earnings.js';
 import { processCashfreePayout, reconcilePayout } from './payouts.js';
 import { processQueuedRefund, reconcileRefund } from './refunds.js';
 
@@ -136,12 +136,12 @@ export async function runCashfreeWorker() {
       ...payouts.map((payout) => probe('payout', payout.id, () => processCashfreePayout(payout, canPayout, now))),
     ]);
 
-    await scheduleUnscheduledEarnings();
+    // Pick up previously scheduled earnings and payments cleared after review.
     const due = await prisma.payment.findMany({
       where: {
         ...eligibleEarnings(undefined, now), earningPendingMinor: { gt: 0 },
       },
-      select: { id: true }, orderBy: { releaseAfter: 'asc' }, take: 30,
+      select: { id: true }, orderBy: { paidAt: 'asc' }, take: 30,
     });
     for (const payment of due) await probe('release', payment.id, () => releaseCashfreeEarnings(payment.id));
   } finally {

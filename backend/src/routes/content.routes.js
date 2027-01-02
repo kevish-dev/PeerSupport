@@ -1,7 +1,7 @@
 /**
  * Content Routes — /api/content
  *
- * Public reads for blog, FAQ and testimonials; authenticated support tickets.
+ * Public blog and testimonial reads, plus authenticated support tickets.
  * Admin authoring lives under /api/admin/content.
  */
 
@@ -18,7 +18,6 @@ router.get('/posts', contentController.listPosts);
 router.get('/posts/tags', contentController.listTags);
 router.get('/posts/:slug', contentController.getPost);
 
-router.get('/faqs', contentController.listFaqs);
 router.get('/testimonials', contentController.listTestimonials);
 
 // ─── Support tickets (authenticated) ─────────────────────────────────────────

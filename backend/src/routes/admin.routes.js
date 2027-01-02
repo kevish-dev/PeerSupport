@@ -118,7 +118,7 @@ router.patch('/mentor-verification/:callId/no-show',
 router.get('/mentor-verification/:callId', adminController.getVerificationCall);
 router.get('/mentor-verification/mentor/:mentorProfileId', adminController.getVerificationCallsForMentor);
 
-// ─── Content: Blog / FAQ / Testimonials ──────────────────────────────────────
+// ─── Content: Blog / Testimonials ────────────────────────────────────────────
 router.get('/content/posts', contentController.listAllPosts);
 router.post('/content/posts',
   auditStaffAction('ARTICLE_CREATED', 'Article', { resultKey: 'post', resultFields: ['status'] }), contentController.createPost);
@@ -126,14 +126,6 @@ router.patch('/content/posts/:id',
   auditStaffAction('ARTICLE_UPDATED', 'Article', { idParam: 'id', resultKey: 'post', resultFields: ['status'], changedFields: ['title', 'slug', 'excerpt', 'content', 'coverImageUrl', 'tags', 'status'] }), contentController.updatePost);
 router.delete('/content/posts/:id',
   auditStaffAction('ARTICLE_DELETED', 'Article', { idParam: 'id' }), contentController.deletePost);
-
-router.get('/content/faqs', contentController.listAllFaqs);
-router.post('/content/faqs',
-  auditStaffAction('FAQ_CREATED', 'FAQ', { resultKey: 'faq', resultFields: ['isPublished'] }), contentController.createFaq);
-router.patch('/content/faqs/:id',
-  auditStaffAction('FAQ_UPDATED', 'FAQ', { idParam: 'id', resultKey: 'faq', resultFields: ['isPublished'], changedFields: ['question', 'answer', 'category', 'sortOrder', 'isPublished'] }), contentController.updateFaq);
-router.delete('/content/faqs/:id',
-  auditStaffAction('FAQ_DELETED', 'FAQ', { idParam: 'id' }), contentController.deleteFaq);
 
 router.get('/content/testimonials', contentController.listAllTestimonials);
 router.post('/content/testimonials',

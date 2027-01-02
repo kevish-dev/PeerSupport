@@ -322,7 +322,7 @@ export function sessionCompletedMenteeEmail({ menteeName, mentorName, serviceNam
 export function sessionCompletedMentorEmail({ mentorName, menteeName, serviceName, startTime, bookingId }) {
   const body = message({
     eyebrow: 'Session complete', heading: 'Another session, well done',
-    intro: `Hi <strong>${safeText(mentorName, 'there')}</strong> — your session with <strong>${safeText(menteeName, 'your mentee')}</strong> is complete. Share your feedback so the mentee has clear next steps. Your earnings for this booking stay pending until you submit feedback and the earnings hold clears.`,
+    intro: `Hi <strong>${safeText(mentorName, 'there')}</strong> — your session with <strong>${safeText(menteeName, 'your mentee')}</strong> is complete. Share your feedback so the mentee has clear next steps. You can request a payout for eligible earnings as soon as you submit feedback.`,
     children: `${detailCard([
       row('Mentee', safeText(menteeName, 'Your mentee')), row('Session', safeText(serviceName, 'Mentoring session')),
       row('Date', escapeHtml(formatDateIST(startTime))), row('Status', status('Completed', 'blue'), true),
@@ -333,7 +333,7 @@ export function sessionCompletedMentorEmail({ mentorName, menteeName, serviceNam
   return {
     subject: `Session complete: ${String(menteeName || 'your mentee').trim()}`,
     html: layout({ title: 'Session completed', preheader: 'Your mentoring session is complete.', content: body }),
-    text: `Your session with ${menteeName || 'your mentee'} is complete. Submit feedback to make this booking eligible for earnings release: ${safeUrl(feedbackPath('MENTOR', bookingId))}`,
+    text: `Your session with ${menteeName || 'your mentee'} is complete. You can request a payout for eligible earnings as soon as you submit feedback. ${safeUrl(feedbackPath('MENTOR', bookingId))}`,
   };
 }
 
@@ -341,7 +341,7 @@ export function feedbackReminderEmail({ mentorName, menteeName, serviceName, sta
   const path = feedbackPath('MENTOR', bookingId);
   const body = message({
     eyebrow: 'Session feedback', heading: 'Your mentee is waiting for feedback',
-    intro: `Hi <strong>${safeText(mentorName, 'there')}</strong> — please share strengths, areas to improve, and next steps with <strong>${safeText(menteeName, 'your mentee')}</strong>. Your earnings for this booking remain pending until you submit feedback and the earnings hold clears.`,
+    intro: `Hi <strong>${safeText(mentorName, 'there')}</strong> — please share strengths, areas to improve, and next steps with <strong>${safeText(menteeName, 'your mentee')}</strong>. You can request a payout for eligible earnings as soon as you submit feedback.`,
     children: `${detailCard([
       row('Session', safeText(serviceName, 'Mentoring session')),
       row('Date', escapeHtml(formatDateIST(startTime)), true),

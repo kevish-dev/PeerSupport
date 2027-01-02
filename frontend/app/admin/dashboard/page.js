@@ -145,8 +145,6 @@ export default function AdminDashboardPage() {
         ))}
       </section>
 
-      <FinanceCandles from={from} to={to} period={period} revision={revision} />
-
       {loading && <LoadingSkeleton kind="overview" label="Loading dashboard" />}
       {!loading && result.error && (
         <div role="alert" className={`${surface} flex flex-wrap items-center justify-between gap-2 p-4 text-sm`}>
@@ -207,6 +205,8 @@ export default function AdminDashboardPage() {
           </section>
         </div>
       )}
+
+      <FinanceCandles from={from} to={to} period={period} revision={revision} />
     </div>
   );
 }

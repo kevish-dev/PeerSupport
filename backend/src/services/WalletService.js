@@ -1,5 +1,5 @@
 import { cashfreeMode, cashfreeEnabled, rupees, toMinor } from '../config/cashfree.js';
-import { eligibleEarnings, releaseCashfreeEarnings, scheduleCashfreeEarnings } from './cashfree/earnings.js';
+import { eligibleEarnings, releaseCashfreeEarnings } from './cashfree/earnings.js';
 import { financialTransaction } from './cashfree/ledger.js';
 /**
  * Wallet Service
@@ -48,7 +48,7 @@ class WalletService {
     // balances from the display without rewriting the historical ledger.
     const otherMode = cashfreeMode() === 'production' ? 'sandbox' : 'production';
     const otherPayments = { provider: 'CASHFREE', providerMode: otherMode, booking: { mentorProfileId: profile.id } };
-    const [eligible, awaitingFeedback, nextRelease, other, otherPayouts, otherHolds] = await Promise.all([
+    const [eligible, awaitingFeedback, other, otherPayouts, otherHolds] = await Promise.all([
       prisma.payment.aggregate({
         where: {
           ...eligibleEarnings(profile.id), earningAvailableMinor: { gt: 0 },
@@ -61,13 +61,6 @@ class WalletService {
           booking: { mentorProfileId: profile.id, status: 'COMPLETED', feedback: { is: null } },
         },
         _sum: { earningPendingMinor: true, earningAvailableMinor: true },
-      }),
-      prisma.payment.findFirst({
-        where: {
-          ...eligibleEarnings(profile.id), releaseAfter: { gt: new Date() }, earningPendingMinor: { gt: 0 },
-        },
-        orderBy: { releaseAfter: 'asc' },
-        select: { releaseAfter: true, earningPendingMinor: true },
       }),
       prisma.payment.aggregate({
         where: otherPayments, _sum: { earningPendingMinor: true, earningAvailableMinor: true },
@@ -92,8 +85,9 @@ class WalletService {
     return {
       id: wallet.id,
       paymentMode: cashfreeMode(),
-      nextReleaseAt: nextRelease?.releaseAfter ?? null,
-      nextReleaseAmount: rupees(nextRelease?.earningPendingMinor ?? 0),
+      // Older clients expect these fields for the retired session countdown.
+      nextReleaseAt: null,
+      nextReleaseAmount: 0,
       pendingBalance: rupees(Math.max(0, pending)),
       availableBalance: rupees(Math.max(0, available)),
       feedbackHoldBalance: rupees((awaitingFeedback._sum.earningPendingMinor ?? 0) + previouslyReleased),
@@ -155,7 +149,7 @@ class WalletService {
     };
   }
 
-  /** Schedule completed Cashfree earnings, or release eligible legacy earnings. */
+  /** Release eligible earnings when a completed booking already has feedback. */
   async releaseEarningsForCompletedBooking(bookingId) {
     try {
       const booking = await prisma.booking.findUnique({
@@ -166,13 +160,11 @@ class WalletService {
         },
       });
 
-      if (!booking || booking.status !== 'COMPLETED') return false;
+      if (!booking || booking.status !== 'COMPLETED' || !booking.feedback) return false;
       if (booking.payment?.provider === 'CASHFREE') {
-        await scheduleCashfreeEarnings(bookingId);
-        if (booking.feedback) await releaseCashfreeEarnings(booking.payment.id);
-        return true;
+        return await releaseCashfreeEarnings(booking.payment.id);
       }
-      if (!booking.feedback || booking.payment?.paymentStatus !== 'SUCCESS' || booking.payment.needsRefundReview || booking.payment.disputed) return false;
+      if (booking.payment?.paymentStatus !== 'SUCCESS' || booking.payment.needsRefundReview || booking.payment.disputed) return false;
 
       const mentorAmount = booking.payment.mentorAmount;
       if (!mentorAmount || mentorAmount <= 0) return false;

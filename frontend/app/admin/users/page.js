@@ -36,6 +36,16 @@ function DateValue({ value, withTime = false, fallback = "—" }) {
   return <time dateTime={value}>{(withTime ? dateTime : date).format(timestamp)}</time>;
 }
 
+function LastSignIn({ account, detail }) {
+  return (
+    <DateValue
+      value={detail?.lastLoginAt ?? account.lastLoginAt}
+      withTime
+      fallback={account.invitationExpiresAt ? "Never" : "Not recorded"}
+    />
+  );
+}
+
 function AccessBadge({ account }) {
   let label = "Active";
   let tone = "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300";
@@ -98,7 +108,9 @@ function UserRow({ account, onOpen }) {
         <span className="col-start-2 row-start-2 self-start sm:col-auto sm:row-auto sm:self-auto">
           <AccessBadge account={account} />
         </span>
-        <span className={`hidden text-xs sm:block ${muted}`}><DateValue value={account.lastLoginAt} fallback="Never" /></span>
+        <span className={`col-span-2 row-start-3 pl-[3.25rem] text-xs sm:col-auto sm:row-auto sm:pl-0 ${muted}`}>
+          <span className="sm:hidden">Last sign-in · </span><LastSignIn account={account} />
+        </span>
         <ChevronRight size={16} aria-hidden="true" className="col-start-3 row-start-1 self-center text-zinc-400 sm:col-auto sm:row-auto" />
       </button>
     </li>
@@ -386,7 +398,7 @@ function AccountPanel({ account, ownAccount, canManage, onClose, onChanged, onRe
                   ["Role", ROLE_LABELS[account.role] ?? account.role],
                   ["Sign-in method", providers[account.provider] ?? account.provider ?? "—"],
                   ["Account verification", account.isVerified ? "Verified" : "Unverified"],
-                  ["Last sign-in", <DateValue value={account.lastLoginAt} withTime fallback="Never" />],
+                  ["Last sign-in", <LastSignIn account={account} detail={detail} />],
                   ["Joined", <DateValue value={account.createdAt} />],
                   ...(account.invitationExpiresAt ? [["Invitation expires", <DateValue value={account.invitationExpiresAt} withTime />]] : []),
                 ]} />

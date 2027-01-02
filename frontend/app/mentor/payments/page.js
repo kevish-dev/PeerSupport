@@ -138,12 +138,6 @@ export default function MentorPaymentsPage() {
   useRefundStatusRefresh(!loading && Boolean(
     wallet?.reservedBalance || earningsData?.transactions?.some((txn) => isRefundActive(txn.latestRefund))
   ), refreshPayments);
-  useEffect(() => {
-    if (!wallet?.nextReleaseAt) return;
-    const wait = Date.parse(wallet.nextReleaseAt) - Date.now() + 60_000;
-    const timer = setTimeout(refreshPayments, Math.min(2_000_000_000, Math.max(1000, wait)));
-    return () => clearTimeout(timer);
-  }, [wallet, refreshPayments]);
 
   const handleRequestPayout = async () => {
     const amount = parseFloat(payoutAmount);
@@ -193,7 +187,7 @@ export default function MentorPaymentsPage() {
       value: `₹${(wallet?.pendingBalance || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}`,
       subtitle: wallet?.feedbackHoldBalance > 0
         ? `₹${wallet.feedbackHoldBalance.toLocaleString("en-IN", { minimumFractionDigits: 2 })} awaiting session feedback`
-        : "Earnings release after session feedback and the earnings hold",
+        : "Eligible earnings become available as soon as you submit feedback",
       feedbackAction: wallet?.feedbackHoldBalance > 0,
       icon: Clock,
     },
@@ -238,12 +232,6 @@ export default function MentorPaymentsPage() {
       <div className={styles.stack}>
         {wallet?.paymentMode === "sandbox" && (
           <p role="status" className={styles.muted}>Sandbox mode · Payments and withdrawals are simulated.</p>
-        )}
-        {wallet?.nextReleaseAt && (
-          <p role="status" className={styles.muted}>
-            Feedback received. The next hold on ₹{wallet.nextReleaseAmount.toFixed(2)} ends on{" "}
-            {format(new Date(wallet.nextReleaseAt), "dd MMM yyyy, hh:mm a")}.
-          </p>
         )}
         {/* Balance Cards */}
         <section className={styles.metricGrid} aria-label="Earnings and balances">

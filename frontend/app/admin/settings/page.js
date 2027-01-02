@@ -21,7 +21,7 @@ export default function AdminSettingsPage() {
   return (
     <div className="mx-auto max-w-5xl space-y-6">
       <h1 className="text-3xl font-bold tracking-tight">Settings</h1>
-      <Tabs tabs={SECTIONS} value={section} onChange={setSection} />
+      <Tabs tabs={SECTIONS} value={section} onChange={setSection} className="overflow-x-auto" />
       {section === "maintenance" && <MaintenanceSettings />}
       {section === "notifications" && <NotificationSettings />}
       {section === "verification" && <MentorVerificationSettings />}

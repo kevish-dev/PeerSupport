@@ -64,7 +64,7 @@ export const ADMIN_NAV_ITEMS = [
   {
     href: "/admin/content",
     label: "Content",
-    description: "Publish blog articles, curate FAQs & manage homepage testimonials",
+    description: "Publish blog articles and manage homepage testimonials",
     icon: FileText,
     shortcut: "G C",
     key: "content",

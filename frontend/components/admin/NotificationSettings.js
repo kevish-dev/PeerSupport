@@ -1,7 +1,7 @@
 "use client";
 
 import LoadingSkeleton from "../shared/LoadingSkeleton";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { adminApi } from "../../lib/api";
 import { ROLE_LABELS, isStaff } from "../../lib/staffRoles";
@@ -23,7 +23,7 @@ export default function NotificationSettings() {
   const selected = rules.find((rule) => rule.event === event);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 pb-12 sm:pb-0">
       <Card className="space-y-5 p-5 text-gray-900 sm:p-6">
         <h2 className="text-lg font-bold">Email routing</h2>
         {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
@@ -139,37 +139,58 @@ function RuleForm({ rule, onSaved }) {
 }
 
 function EmailDeliveries({ labels }) {
-  const [status, setStatus] = useState("");
-  const [deliveries, setDeliveries] = useState(null);
+  const heading = useRef(null);
+  const [query, setQuery] = useState({ status: "", page: 1 });
+  const [result, setResult] = useState(null);
   const [error, setError] = useState("");
-  const [refresh, setRefresh] = useState(0);
+  const { data: deliveries, pagination } = result ?? {};
+  const page = pagination?.page ?? query.page;
+  const offset = pagination && (page - 1) * pagination.limit;
 
   useEffect(() => {
-    let current = true;
+    const controller = new AbortController();
     setError("");
-    setDeliveries(null);
-    adminApi.listEmailDeliveries({ status }).then(({ data }) => {
-      if (current) setDeliveries(data);
-    }).catch((error) => { if (current) setError(error.message); });
-    return () => { current = false; };
-  }, [status, refresh]);
+    setResult(null);
+    adminApi.listEmailDeliveries({ ...query, limit: 10, signal: controller.signal }).then((response) => {
+      if (!controller.signal.aborted) setResult(response);
+    }).catch((error) => {
+      if (!controller.signal.aborted) setError(error.message);
+    });
+    return () => controller.abort();
+  }, [query]);
+
+  function changePage(nextPage) {
+    setQuery({ status: query.status, page: nextPage });
+    heading.current?.focus({ preventScroll: true });
+    heading.current?.scrollIntoView({
+      block: "start",
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+    });
+  }
 
   return (
     <Card className="space-y-4 p-5 text-gray-900 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-bold">Recent email deliveries</h2>
-        <div className="flex gap-2">
-          <Select className="w-auto" aria-label="Delivery status" value={status} onChange={(e) => setStatus(e.target.value)}>
+        <div>
+          <h2 ref={heading} tabIndex={-1} className="scroll-mt-6 text-lg font-bold">Recent email deliveries</h2>
+          <p aria-live="polite" className="text-xs tabular-nums text-gray-600">
+            {pagination?.total === 1 && "1 delivery"}
+            {pagination?.total > 1 && `${offset + 1}–${offset + deliveries.length} of ${pagination.total} deliveries`}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Select className="w-auto" aria-label="Delivery status" value={query.status} onChange={(e) => setQuery({ status: e.target.value, page: 1 })}>
             <option value="">All statuses</option><option value="PENDING">Pending</option>
+            <option value="PROCESSING">Processing</option>
             <option value="SENT">Sent</option><option value="FAILED">Failed</option>
           </Select>
-          <Button variant="secondary" size="sm" onClick={() => setRefresh(refresh + 1)}>Refresh</Button>
+          <Button variant="secondary" size="sm" onClick={() => setQuery({ status: query.status, page })}>Refresh</Button>
         </div>
       </div>
       {error ? <p role="alert" className="text-sm text-red-700">{error}</p> :
-        deliveries === null ? <LoadingSkeleton kind="rows" label="Loading email deliveries" /> :
+        !deliveries ? <LoadingSkeleton kind="rows" label="Loading email deliveries" /> :
         deliveries.length === 0 ? <p className="text-sm text-gray-600">No email deliveries match this filter.</p> : (
-          <ul className="divide-y">
+          <ul className="divide-y [overflow-wrap:anywhere]">
             {deliveries.map((delivery) => <li className="space-y-1 py-3 text-sm" key={delivery.id}>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <strong>{labels[delivery.event] || delivery.subject}</strong>
@@ -180,6 +201,15 @@ function EmailDeliveries({ labels }) {
             </li>)}
           </ul>
         )}
+      {pagination?.totalPages > 1 && (
+        <nav aria-label="Email delivery pages" className="grid grid-cols-2 items-center gap-2 border-t pt-4 sm:grid-cols-[auto_1fr_auto]">
+          <Button variant="secondary" size="sm" disabled={page === 1} onClick={() => changePage(page - 1)}>Previous</Button>
+          <span className="col-span-2 row-start-1 text-center text-sm tabular-nums text-gray-600 sm:col-auto sm:row-auto">
+            Page {page} of {pagination.totalPages}
+          </span>
+          <Button variant="secondary" size="sm" disabled={page >= pagination.totalPages} onClick={() => changePage(page + 1)}>Next</Button>
+        </nav>
+      )}
     </Card>
   );
 }

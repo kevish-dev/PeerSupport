@@ -1,6 +1,6 @@
 import { prisma } from '../config/database.js';
 
-const eligiblePath = /^\/(?:resources(?:\/[a-z0-9-]+)?|mentors\/[a-f0-9-]{36}|find-mentors|cat-mentorship|cat-mock-analysis|mba-mock-interviews|student-stories|faq)$/i;
+const eligiblePath = /^\/(?:resources(?:\/[a-z0-9-]+)?|mentors\/[a-f0-9-]{36}|find-mentors|cat-mentorship|cat-mock-analysis|mba-mock-interviews|student-stories)$/i;
 
 function configuration() {
   const key = process.env.INDEXNOW_KEY;

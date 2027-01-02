@@ -14,16 +14,6 @@ export const createPostSchema = z.object({
 
 export const updatePostSchema = createPostSchema.partial();
 
-export const faqSchema = z.object({
-  question: z.string().trim().min(5, 'Question is required').max(300),
-  answer: z.string().trim().min(5, 'Answer is required').max(3000),
-  category: z.string().trim().max(60).optional(),
-  sortOrder: z.number().int().min(0).optional(),
-  isPublished: z.boolean().optional(),
-});
-
-export const updateFaqSchema = faqSchema.partial();
-
 export const testimonialSchema = z.object({
   authorName: z.string().trim().min(2, 'Name is required').max(120),
   authorRole: z.string().trim().max(160).nullish(),

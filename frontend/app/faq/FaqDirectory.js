@@ -1,11 +1,10 @@
 "use client";
 
-import LoadingSkeleton from "../../components/shared/LoadingSkeleton";
-import { useEffect, useMemo, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
 import PublicShell from "../../components/public/PublicShell";
-import { contentApi, supportApi } from "../../lib/api";
+import { supportApi } from "../../lib/api";
 import { mentorshipAnswers } from "../../lib/mentorshipAnswers";
 import useAuthStore from "../../store/useAuthStore";
 import { OnboardingField as Field } from "../../components/onboarding/OnboardingFlow";
@@ -15,44 +14,22 @@ import styles from "../../components/public/Public.module.css";
 
 const SUPPORT_CATEGORIES = ["General", "Booking", "Payments", "Mentors", "Technical"];
 
-const normalizeQuestion = (question) => question.trim().toLowerCase().replace(/[?!.]+$/, "").trim();
+const categories = [
+  { value: "all", label: "All", count: mentorshipAnswers.length },
+  ...Array.from(new Set(mentorshipAnswers.map(({ category }) => category)), category => ({
+    value: category,
+    label: category,
+    count: mentorshipAnswers.filter(answer => answer.category === category).length,
+  })),
+];
 
-export default function FaqDirectory({ initialFaqs }) {
-  const [faqs, setFaqs] = useState(initialFaqs || []);
-  const [loading, setLoading] = useState(!initialFaqs);
+export default function FaqDirectory() {
   const [category, setCategory] = useState("all");
   const [contactOpen, setContactOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const answers = useMemo(() => {
-    const published = new Set(faqs.map(({ question }) => normalizeQuestion(question)));
-    return [...mentorshipAnswers.filter(({ question }) => !published.has(normalizeQuestion(question))), ...faqs];
-  }, [faqs]);
-
-  useEffect(() => {
-    if (initialFaqs) return;
-    contentApi
-      .listFaqs()
-      .then((res) => setFaqs(res.data?.faqs || []))
-      .catch(() => setFaqs([]))
-      .finally(() => setLoading(false));
-  }, [initialFaqs]);
-
-  const categories = useMemo(() => {
-    const present = [...new Set(answers.map((f) => f.category))];
-    return [
-      { value: "all", label: "All", count: answers.length },
-      ...present.map((c) => ({
-        value: c,
-        label: c,
-        count: answers.filter((f) => f.category === c).length,
-      })),
-    ];
-  }, [answers]);
-
-  const activeCategory = categories.some(({ value }) => value === category) ? category : "all";
   const search = query.trim().toLowerCase();
-  const visible = answers.filter(({ category: answerCategory, question, answer }) =>
-    (activeCategory === "all" || answerCategory === activeCategory) &&
+  const visible = mentorshipAnswers.filter(({ category: answerCategory, question, answer }) =>
+    (category === "all" || answerCategory === category) &&
     (!search || `${question} ${answer}`.toLowerCase().includes(search))
   );
 
@@ -67,18 +44,17 @@ export default function FaqDirectory({ initialFaqs }) {
         {categories.length > 2 && (
           <div className={`${workspace.switcher} mb-0`} role="group" aria-label="FAQ categories">
             {categories.map(({ value, label, count }) => <button type="button" key={value}
-              aria-pressed={activeCategory === value} onClick={() => setCategory(value)}>{label} ({count})</button>)}
+              aria-pressed={category === value} onClick={() => setCategory(value)}>{label} ({count})</button>)}
           </div>
         )}
       </section>
 
-      {loading && <LoadingSkeleton kind="faq" label="Loading more answers" />}
       <div className={styles.faqList} data-replay-public-copy="">
         {visible.map(({ id, question, answer }) => (
           <details key={id}><summary>{question}</summary><div className={styles.blockText}>{answer}</div></details>
         ))}
       </div>
-      {!loading && visible.length === 0 && (
+      {visible.length === 0 && (
         <p role="status" className={`${workspace.panel} ${workspace.panelPadding}`}>No questions match your search.</p>
       )}
 

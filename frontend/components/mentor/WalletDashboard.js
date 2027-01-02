@@ -129,7 +129,7 @@ export default function WalletDashboard() {
       value: `₹${(wallet?.pendingBalance || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}`,
       subtitle: wallet?.feedbackHoldBalance > 0
         ? `₹${wallet.feedbackHoldBalance.toLocaleString("en-IN", { minimumFractionDigits: 2 })} awaiting session feedback`
-        : "Earnings release after session feedback and the earnings hold",
+        : "Eligible earnings become available as soon as you submit feedback",
       feedbackAction: wallet?.feedbackHoldBalance > 0,
       icon: Clock,
       shadowColor: "#F97316",
